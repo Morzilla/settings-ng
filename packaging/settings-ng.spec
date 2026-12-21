@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: CC0-1.0
+%global commit      7eb3c96b27d43981564bff5b8aa5561a535faf23
+%global shortcommit %(c=%{commit}; echo ${c:0:7})
+%global snapdate    202612220015
+# snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
+
+# Settings NG is a program of its own (ng-settings), beside the system's System Settings, which it leaves as it is.
+# Its own pages (the home, Devices & volumes, Screens) are in a plugin folder of its own, which the program adds to
+# its plugin path: the system's System Settings does not list them.
+%global ngplugins   %{_libdir}/ng-settings/plugins
+
+Name:           settings-ng
+Version:        6.8.4^%{snapdate}git%{shortcommit}
+Release:        1%{?dist}
+Summary:        KDE's System Settings reorganised for the NG desktop
+License:        GPL-2.0-or-later AND LGPL-2.0-only AND GPL-2.0-only
+URL:            https://github.com/Morzilla/settings-ng
+Source0:        %{url}/archive/%{commit}/settings-ng-%{shortcommit}.tar.gz
+
+BuildRequires:  cmake >= 3.16
+BuildRequires:  gcc-c++
+BuildRequires:  extra-cmake-modules
+BuildRequires:  qt6-qtbase-devel
+BuildRequires:  qt6-qtdeclarative-devel
+BuildRequires:  cmake(KF6Auth)
+BuildRequires:  cmake(KF6Crash)
+BuildRequires:  cmake(KF6ItemViews)
+BuildRequires:  cmake(KF6ItemModels)
+BuildRequires:  cmake(KF6KCMUtils)
+BuildRequires:  cmake(KF6I18n)
+BuildRequires:  cmake(KF6KIO)
+BuildRequires:  cmake(KF6Service)
+BuildRequires:  cmake(KF6IconThemes)
+BuildRequires:  cmake(KF6WidgetsAddons)
+BuildRequires:  cmake(KF6WindowSystem)
+BuildRequires:  cmake(KF6XmlGui)
+BuildRequires:  cmake(KF6DBusAddons)
+BuildRequires:  cmake(KF6Config)
+BuildRequires:  cmake(KF6GuiAddons)
+BuildRequires:  cmake(KF6Kirigami)
+BuildRequires:  cmake(KF6JobWidgets)
+BuildRequires:  cmake(KF6Runner)
+BuildRequires:  cmake(KF6ColorScheme)
+BuildRequires:  cmake(KF6CoreAddons)
+BuildRequires:  cmake(PlasmaActivities)
+BuildRequires:  cmake(PlasmaActivitiesStats)
+BuildRequires:  cmake(KF6Screen)
+BuildRequires:  cmake(PlasmaQuick)
+# (what its pages use at run time: Plasma's audio and network modules, Bluetooth, the power data, the screens)
+Requires:       plasma-pa
+Requires:       plasma-nm
+Requires:       kf6-bluez-qt
+Requires:       plasma5support
+Requires:       kscreen
+Requires:       kf6-kcmutils
+Enhances:       breeze-ng
+
+%description
+KDE's System Settings, reorganised for the NG desktop: a program of its own,
+"Settings NG", installed beside System Settings without replacing it.
+
+- Nine categories named for what one wants to do: Network & Connections,
+  Display & Light, Sound, Appearance, Windows & Desktop, Devices, Apps & Files,
+  Privacy & Security, System; Info Center's pages under System, About this
+  system.
+- A home page: a search over every page; Wi-Fi, Bluetooth, battery and sound
+  at a glance; the theme in one click; the pages used most; a few things worth
+  a look.
+- New pages for sound (Devices & volumes) and screens.
+- A plainer sidebar, shorter names, and a way back to the page shown before.
+
+%prep
+%autosetup -n settings-ng-%{commit}
+
+%build
+%cmake -DCMAKE_BUILD_TYPE=Release -DKDE_INSTALL_PLUGINDIR=%{ngplugins} -DBUILD_TESTING=OFF
+%cmake_build
+
+%install
+%cmake_install
+test -x %{buildroot}%{_bindir}/ng-settings
+test -f %{buildroot}%{ngplugins}/plasma/kcms/systemsettings/kcm_ngsettingshome.so
+# (the launchers KDE's build makes for each page would open them in the system's System Settings)
+rm -f %{buildroot}%{_datadir}/applications/kcm_ng*.desktop
+
+%files
+%license LICENSES/*
+%doc README.md
+%{_bindir}/ng-settings
+%{_datadir}/applications/org.ng.settings.desktop
+%{_datadir}/ng-settings
+%dir %{_libdir}/ng-settings
+%{ngplugins}
+
+%changelog
+* Tue Dec 22 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.8.4^202612220015git7eb3c96-1
+- First package
