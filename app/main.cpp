@@ -53,6 +53,9 @@ int main(int argc, char *argv[])
     QCoreApplication::setApplicationName(binaryName);
 
     QApplication application(argc, argv);
+    // Settings NG: its own pages (home, sound, screens) are in a plugin folder of its own, not where the system's
+    // System Settings would list them too
+    QCoreApplication::addLibraryPath(QStringLiteral(NG_PLUGIN_DIR));
     // The ki18n application domain must be set before we make any i18n() calls.
     KLocalizedString::setApplicationDomain(QByteArrayLiteral("systemsettings"));
 

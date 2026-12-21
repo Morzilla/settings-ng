@@ -36,7 +36,7 @@ ecm_target_qml_sources(systemsettings SOURCES
     images/plasma-logo.svg
 )
 
-target_compile_definitions(systemsettings PRIVATE -DPROJECT_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(systemsettings PRIVATE -DPROJECT_VERSION="${PROJECT_VERSION}" -DNG_PLUGIN_DIR="${KDE_INSTALL_FULL_PLUGINDIR}")
 
 target_link_libraries(systemsettings PRIVATE
     systemsettings_debug
