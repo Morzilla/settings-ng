@@ -1,0 +1,17 @@
+# Settings NG: its first page, a module of its own (in place of KDE's Quick Settings)
+find_package(PlasmaActivitiesStats ${PROJECT_DEP_VERSION} REQUIRED)
+find_package(KF6 REQUIRED COMPONENTS KCMUtils)
+
+kcmutils_add_qml_kcm(kcm_ngsettingshome SOURCES nghome.cpp nghome.h)
+target_include_directories(kcm_ngsettingshome PRIVATE ${CMAKE_SOURCE_DIR}/app)
+target_link_libraries(kcm_ngsettingshome PRIVATE
+    Qt::Quick
+    Qt::DBus
+    KF6::I18n
+    KF6::KCMUtilsQuick
+    KF6::ConfigCore
+    KF6::CoreAddons
+    KF6::Service
+    Plasma::ActivitiesStats
+)
+target_compile_definitions(kcm_ngsettingshome PRIVATE -DPROJECT_VERSION="${PROJECT_VERSION}")

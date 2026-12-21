@@ -54,7 +54,7 @@ inline const QHash<QString, Place> &pages()
              "kcm_webshortcuts", "kcm_desktoppaths", "kcm_spellchecking", "kcm_kded"});
         add("ng-privacy", {"kcm_screenlocker", "kcm_app-permissions", "kcm_kwallet", "kcm_feedback", "kcm_firmware_security"});
         add("ng-system",
-            {"kcm_users", "kcm_plasmalogin", "kcm_sddm", "kcm_regionandlang", "kcm_clock", "kcm_powerdevilprofilesconfig", "kcm_updates",
+            {"kcm_users", "kcm_plasmalogin", "kcm_sddm", "kcm_access", "kcm_regionandlang", "kcm_clock", "kcm_powerdevilprofilesconfig", "kcm_updates",
              "kcm_smserver", "kcm_about-distro", "kcm_qtquicksettings", "kcm_debugsettings"});
         return t;
     }();

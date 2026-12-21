@@ -1,0 +1,179 @@
+/*
+    SPDX-FileCopyrightText: 2026 Morzilla
+    SPDX-License-Identifier: GPL-2.0-or-later
+*/
+#include "nghome.h"
+#include "ngcategories.h"
+
+#include <KDesktopFile>
+#include <KConfigGroup>
+#include <KFileUtils>
+#include <KPluginFactory>
+#include <KPluginMetaData>
+#include <KUser>
+
+#include <PlasmaActivities/Stats/ResultSet>
+#include <PlasmaActivities/Stats/Terms>
+
+#include <QCoreApplication>
+#include <QDBusConnection>
+#include <QDBusInterface>
+#include <QDBusReply>
+#include <QFile>
+#include <QHash>
+#include <QProcess>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QTimer>
+
+K_PLUGIN_CLASS_WITH_JSON(NgHome, "kcm_ngsettingshome.json")
+
+namespace
+{
+// the colour of each category's tile (as in the mock-up of 2026-12-21)
+QString tintOf(const QString &category)
+{
+    static const QHash<QString, QString> tints = {
+        {QStringLiteral("ng-network"), QStringLiteral("#3f8fd9")},  {QStringLiteral("ng-display"), QStringLiteral("#6a5ad8")},
+        {QStringLiteral("ng-sound"), QStringLiteral("#d9772f")},    {QStringLiteral("ng-appearance"), QStringLiteral("#c2509a")},
+        {QStringLiteral("ng-windows"), QStringLiteral("#4a55c9")},  {QStringLiteral("ng-devices"), QStringLiteral("#5a6b8c")},
+        {QStringLiteral("ng-apps"), QStringLiteral("#2f9e6a")},     {QStringLiteral("ng-privacy"), QStringLiteral("#b04848")},
+        {QStringLiteral("ng-system"), QStringLiteral("#5d5f7a")},
+    };
+    return tints.value(category, QStringLiteral("#5d5f7a"));
+}
+
+// the names of our categories, in the user's language, from their files
+QHash<QString, QString> categoryNames()
+{
+    QHash<QString, QString> names;
+    const QStringList dirs = QStandardPaths::locateAll(QStandardPaths::AppDataLocation, QStringLiteral("categories"), QStandardPaths::LocateDirectory);
+    const QStringList files = KFileUtils::findAllUniqueFiles(dirs, QStringList(QStringLiteral("*.desktop")));
+    for (const QString &file : files) {
+        const KDesktopFile desktop(file);
+        names.insert(desktop.desktopGroup().readEntry("X-KDE-System-Settings-Category"), desktop.readName());
+    }
+    return names;
+}
+}
+
+NgHome::NgHome(QObject *parent, const KPluginMetaData &data)
+    : KQuickConfigModule(parent, data)
+{
+    setButtons(NoAdditionalButton);
+    const QHash<QString, QString> names = categoryNames();
+    const QList<KPluginMetaData> plugins = KPluginMetaData::findPlugins(QStringLiteral("plasma/kcms/systemsettings"));
+    for (const KPluginMetaData &plugin : plugins) {
+        const QString id = plugin.pluginId();
+        if (plugin.isHidden() || id == QLatin1String("kcm_landingpage") || id == QLatin1String("kcm_ngsettingshome")) {
+            continue;
+        }
+        const NgCategories::Place place = NgCategories::placeOf(plugin);
+        QVariantMap page;
+        page.insert(QStringLiteral("id"), id);
+        page.insert(QStringLiteral("name"), plugin.name());
+        page.insert(QStringLiteral("description"), plugin.description());
+        page.insert(QStringLiteral("keywords"), plugin.value(QStringLiteral("X-KDE-Keywords"), QStringList()).join(QLatin1Char(' ')));
+        page.insert(QStringLiteral("icon"), plugin.iconName());
+        page.insert(QStringLiteral("category"), names.value(place.category, place.category));
+        page.insert(QStringLiteral("tint"), tintOf(place.category));
+        m_pages.append(page);
+    }
+    readFrequent();
+    readNightLight();
+    QDBusConnection::sessionBus().connect(QStringLiteral("org.kde.KWin"),
+                                          QStringLiteral("/org/kde/KWin/NightLight"),
+                                          QStringLiteral("org.freedesktop.DBus.Properties"),
+                                          QStringLiteral("PropertiesChanged"),
+                                          this,
+                                          SLOT(refresh()));
+}
+
+QVariantList NgHome::pages() const
+{
+    return m_pages;
+}
+
+QStringList NgHome::frequent() const
+{
+    return m_frequent;
+}
+
+QString NgHome::userName() const
+{
+    const KUser user;
+    const QString full = user.property(KUser::FullName).toString();
+    return full.isEmpty() ? user.loginName() : full;
+}
+
+QString NgHome::systemLine() const
+{
+    // the distribution's name, as os-release gives it, and Plasma's version
+    QString name;
+    QFile osRelease(QStringLiteral("/etc/os-release"));
+    if (osRelease.open(QIODevice::ReadOnly)) {
+        while (!osRelease.atEnd()) {
+            const QString line = QString::fromUtf8(osRelease.readLine()).trimmed();
+            if (line.startsWith(QLatin1String("NAME="))) {
+                name = line.mid(5).remove(QLatin1Char('"'));
+            } else if (line.startsWith(QLatin1String("VERSION_ID="))) {
+                name += QLatin1Char(' ') + line.mid(11).remove(QLatin1Char('"'));
+            }
+        }
+    }
+    return name + QStringLiteral(" · Plasma ") + QStringLiteral(PROJECT_VERSION);
+}
+
+bool NgHome::nightLight() const
+{
+    return m_nightLight;
+}
+
+void NgHome::open(const QString &pluginId)
+{
+    // the program is unique: started again with a page, the window that is open shows it
+    QProcess::startDetached(QCoreApplication::applicationFilePath(), {pluginId});
+}
+
+void NgHome::refresh()
+{
+    readFrequent();
+    readNightLight();
+}
+
+void NgHome::readFrequent()
+{
+    using namespace KActivities::Stats;
+    using namespace KActivities::Stats::Terms;
+    QStringList found;
+    const ResultSet results(AllResources | Agent(QStringLiteral("org.kde.systemsettings")) | HighScoredFirst | Limit(12));
+    for (const ResultSet::Result &result : results) {
+        const QString id = QUrl(result.resource()).path().remove(QLatin1String(".desktop"));
+        bool known = false;
+        for (const QVariant &page : std::as_const(m_pages)) {
+            known = known || page.toMap().value(QStringLiteral("id")).toString() == id;
+        }
+        if (known && !found.contains(id)) {
+            found.append(id);
+        }
+        if (found.size() == 6) {
+            break;
+        }
+    }
+    if (found != m_frequent) {
+        m_frequent = found;
+        Q_EMIT frequentChanged();
+    }
+}
+
+void NgHome::readNightLight()
+{
+    QDBusInterface nightLight(QStringLiteral("org.kde.KWin"), QStringLiteral("/org/kde/KWin/NightLight"), QStringLiteral("org.kde.KWin.NightLight"));
+    const bool running = nightLight.isValid() && nightLight.property("running").toBool();
+    if (running != m_nightLight) {
+        m_nightLight = running;
+        Q_EMIT nightLightChanged();
+    }
+}
+
+#include "nghome.moc"

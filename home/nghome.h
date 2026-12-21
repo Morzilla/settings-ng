@@ -1,0 +1,48 @@
+/*
+    SPDX-FileCopyrightText: 2026 Morzilla
+    SPDX-License-Identifier: GPL-2.0-or-later
+*/
+#pragma once
+
+#include <KQuickConfigModule>
+
+#include <QVariantList>
+
+// Settings NG's home: the state of the computer at a glance, a search over every page, the pages used most and a few
+// things worth a look. Shown when the program opens, in place of KDE's Quick Settings.
+class NgHome : public KQuickConfigModule
+{
+    Q_OBJECT
+    // every page that can be opened: id, name, description, keywords, icon, category, the category's colour
+    Q_PROPERTY(QVariantList pages READ pages CONSTANT)
+    // the pages used most (ids), most used first
+    Q_PROPERTY(QStringList frequent READ frequent NOTIFY frequentChanged)
+    Q_PROPERTY(QString userName READ userName CONSTANT)
+    Q_PROPERTY(QString systemLine READ systemLine CONSTANT)
+    // whether KWin's night light is on (from its D-Bus interface)
+    Q_PROPERTY(bool nightLight READ nightLight NOTIFY nightLightChanged)
+
+public:
+    NgHome(QObject *parent, const KPluginMetaData &data);
+
+    QVariantList pages() const;
+    QStringList frequent() const;
+    QString userName() const;
+    QString systemLine() const;
+    bool nightLight() const;
+
+    Q_INVOKABLE void open(const QString &pluginId);
+    Q_INVOKABLE void refresh();
+
+Q_SIGNALS:
+    void frequentChanged();
+    void nightLightChanged();
+
+private:
+    void readFrequent();
+    void readNightLight();
+
+    QVariantList m_pages;
+    QStringList m_frequent;
+    bool m_nightLight = false;
+};

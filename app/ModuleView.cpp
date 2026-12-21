@@ -478,7 +478,7 @@ void ModuleView::activeModuleChanged(KPageWidgetItem *current, KPageWidgetItem *
     }
 
     // TODO: if we'll ever need statistics for kinfocenter modules, save them with an URL like "kinfo:"
-    if (d->mSaveStatistics && activeModule->metaData().pluginId() != QStringLiteral("kcm_landingpage")) {
+    if (d->mSaveStatistics && activeModule->metaData().pluginId() != QStringLiteral("kcm_ngsettingshome")) {
         KActivities::ResourceInstance::notifyAccessed(QUrl(QStringLiteral("kcm:") + activeModule->metaData().pluginId()),
                                                       QStringLiteral("org.kde.systemsettings"));
     }

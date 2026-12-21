@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Description": "The first page of Settings NG",
+        "Description[it]": "La prima pagina di Impostazioni NG",
+        "Icon": "go-home",
+        "Name": "Home",
+        "Name[it]": "Home"
+    },
+    "X-KDE-Keywords": "home,start",
+    "X-KDE-Keywords[it]": "home,inizio",
+    "X-KDE-System-Settings-Parent-Category": "rootcategory",
+    "X-KDE-Weight": 1
+}
