@@ -494,9 +494,12 @@ KCM.AbstractKCM {
                 id: single
                 required property var model
                 Layout.fillWidth: true
-                Layout.leftMargin: Kirigami.Units.largeSpacing * 2
-                Layout.rightMargin: Kirigami.Units.largeSpacing * 2
+                // (lined up with the cards of the settings under it: 12 px from the page's edge, and on the right the
+                // room of their scroll bar too; 8 px between them)
+                Layout.leftMargin: 12
+                Layout.rightMargin: 12 + (panelScrollView.QQC2.ScrollBar.vertical.visible ? panelScrollView.QQC2.ScrollBar.vertical.width + 4 : 0)
                 Layout.topMargin: Kirigami.Units.largeSpacing
+                Layout.bottomMargin: 4
                 implicitHeight: singleRow.implicitHeight + Kirigami.Units.gridUnit * 1.5
                 radius: 14
                 readonly property bool dark: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
