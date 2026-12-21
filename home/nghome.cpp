@@ -7,6 +7,7 @@
 
 #include <KDesktopFile>
 #include <KConfigGroup>
+#include <KSharedConfig>
 #include <KFileUtils>
 #include <KPluginFactory>
 #include <KPluginMetaData>
@@ -25,6 +26,7 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QUrl>
 
 K_PLUGIN_CLASS_WITH_JSON(NgHome, "kcm_ngsettingshome.json")
 
@@ -69,6 +71,9 @@ NgHome::NgHome(QObject *parent, const KPluginMetaData &data)
             continue;
         }
         const NgCategories::Place place = NgCategories::placeOf(plugin);
+        if (place.category == QLatin1String("ng-hidden")) {
+            continue; // (a page Settings NG has redrawn in one of its own)
+        }
         QVariantMap page;
         page.insert(QStringLiteral("id"), id);
         const QString ngName = NgCategories::nameOf(id);
@@ -149,7 +154,13 @@ void NgHome::readFrequent()
     QStringList found;
     const ResultSet results(AllResources | Agent(QStringLiteral("org.kde.systemsettings")) | HighScoredFirst | Limit(12));
     for (const ResultSet::Result &result : results) {
-        const QString id = QUrl(result.resource()).path().remove(QLatin1String(".desktop"));
+        QString id = QUrl(result.resource()).path().remove(QLatin1String(".desktop"));
+        // (KDE's pages that Settings NG has redrawn count as its own)
+        if (id == QLatin1String("kcm_kscreen")) {
+            id = QStringLiteral("kcm_ngscreens");
+        } else if (id == QLatin1String("kcm_pulseaudio")) {
+            id = QStringLiteral("kcm_ngsound");
+        }
         bool known = false;
         for (const QVariant &page : std::as_const(m_pages)) {
             known = known || page.toMap().value(QStringLiteral("id")).toString() == id;
@@ -175,6 +186,84 @@ void NgHome::readNightLight()
         m_nightLight = running;
         Q_EMIT nightLightChanged();
     }
+}
+
+namespace
+{
+bool lookInstalled(const QString &id)
+{
+    return !QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("plasma/look-and-feel/") + id + QStringLiteral("/metadata.json")).isEmpty();
+}
+
+QString previewOf(const QString &id)
+{
+    const QString file = QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("plasma/look-and-feel/") + id + QStringLiteral("/contents/previews/preview.png"));
+    return file.isEmpty() ? QString() : QUrl::fromLocalFile(file).toString();
+}
+
+KConfigGroup kdeGroup()
+{
+    return KSharedConfig::openConfig(QStringLiteral("kdeglobals"))->group(QStringLiteral("KDE"));
+}
+}
+
+// the light and the dark theme of the choice: the ones set for the automatic switch, else Breeze NG Aurora's, else
+// Breeze's
+QString NgHome::lightPackage() const
+{
+    const QString set = kdeGroup().readEntry("DefaultLightLookAndFeel", QString());
+    if (!set.isEmpty() && lookInstalled(set)) {
+        return set;
+    }
+    return lookInstalled(QStringLiteral("org.morzilla.breezeng.aurora.light")) ? QStringLiteral("org.morzilla.breezeng.aurora.light") : QStringLiteral("org.kde.breeze.desktop");
+}
+
+QString NgHome::darkPackage() const
+{
+    const QString set = kdeGroup().readEntry("DefaultDarkLookAndFeel", QString());
+    if (!set.isEmpty() && lookInstalled(set)) {
+        return set;
+    }
+    return lookInstalled(QStringLiteral("org.morzilla.breezeng.aurora")) ? QStringLiteral("org.morzilla.breezeng.aurora") : QStringLiteral("org.kde.breezedark.desktop");
+}
+
+QString NgHome::look() const
+{
+    KSharedConfig::openConfig(QStringLiteral("kdeglobals"))->reparseConfiguration();
+    const KConfigGroup group = kdeGroup();
+    if (group.readEntry("AutomaticLookAndFeel", false)) {
+        return QStringLiteral("auto");
+    }
+    const QString current = group.readEntry("LookAndFeelPackage", QString());
+    return current == lightPackage() ? QStringLiteral("light") : current == darkPackage() ? QStringLiteral("dark") : QString();
+}
+
+QString NgHome::lightPreview() const
+{
+    return previewOf(lightPackage());
+}
+
+QString NgHome::darkPreview() const
+{
+    return previewOf(darkPackage());
+}
+
+void NgHome::setLook(const QString &look)
+{
+    KConfigGroup group = kdeGroup();
+    if (look == QLatin1String("auto")) {
+        // (Plasma switches between the two by itself, with the time of day)
+        group.writeEntry("DefaultLightLookAndFeel", lightPackage(), KConfig::Notify);
+        group.writeEntry("DefaultDarkLookAndFeel", darkPackage(), KConfig::Notify);
+        group.writeEntry("AutomaticLookAndFeel", true, KConfig::Notify);
+        group.sync();
+    } else {
+        group.writeEntry("AutomaticLookAndFeel", false, KConfig::Notify);
+        group.sync();
+        QProcess::startDetached(QStringLiteral("plasma-apply-lookandfeel"), {QStringLiteral("-a"), look == QLatin1String("dark") ? darkPackage() : lightPackage()});
+    }
+    QTimer::singleShot(1500, this, &NgHome::lookChanged);
+    Q_EMIT lookChanged();
 }
 
 #include "nghome.moc"

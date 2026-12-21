@@ -304,6 +304,74 @@ KCM.SimpleKCM {
                             }
                         }
                     }
+
+                    // the theme, light, dark or switching by itself with the time of day (mock-up of 2026-12-21)
+                    QQC2.Label { text: root.t("Appearance", "Aspetto"); font.weight: Font.DemiBold; Layout.topMargin: 6 }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 12
+                        Repeater {
+                            model: [
+                                { look: "light", name: root.t("Light", "Chiaro") },
+                                { look: "dark", name: root.t("Dark", "Scuro") },
+                                { look: "auto", name: root.t("Automatic", "Automatico") }
+                            ]
+                            delegate: QQC2.AbstractButton {
+                                id: lookChoice
+                                required property var modelData
+                                readonly property bool chosen: kcm.look === modelData.look
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                                padding: 8
+                                hoverEnabled: true
+                                onClicked: kcm.setLook(modelData.look)
+                                Accessible.name: modelData.name
+                                background: Rectangle {
+                                    radius: 12
+                                    color: root.controlColor
+                                    border.width: lookChoice.chosen ? 2 : 1
+                                    border.color: lookChoice.chosen ? Kirigami.Theme.highlightColor : Qt.rgba(0.27, 0.24, 0.59, 0.12)
+                                }
+                                contentItem: ColumnLayout {
+                                    spacing: 6
+                                    Item {
+                                        Layout.fillWidth: true
+                                        implicitHeight: Kirigami.Units.gridUnit * 3.5
+                                        clip: true
+                                        Image {
+                                            anchors.fill: parent
+                                            fillMode: Image.PreserveAspectCrop
+                                            source: lookChoice.modelData.look === "dark" ? kcm.darkPreview : kcm.lightPreview
+                                        }
+                                        // (automatic: the dark one over the right half)
+                                        Item {
+                                            visible: lookChoice.modelData.look === "auto"
+                                            anchors.top: parent.top
+                                            anchors.bottom: parent.bottom
+                                            anchors.right: parent.right
+                                            width: parent.width / 2
+                                            clip: true
+                                            Image {
+                                                anchors.top: parent.top
+                                                anchors.bottom: parent.bottom
+                                                anchors.right: parent.right
+                                                width: parent.width * 2
+                                                fillMode: Image.PreserveAspectCrop
+                                                source: kcm.darkPreview
+                                            }
+                                        }
+                                    }
+                                    QQC2.Label {
+                                        Layout.fillWidth: true
+                                        horizontalAlignment: Text.AlignHCenter
+                                        text: lookChoice.modelData.name
+                                        font.weight: lookChoice.chosen ? Font.DemiBold : Font.Normal
+                                        color: lookChoice.chosen ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 

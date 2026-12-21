@@ -21,6 +21,10 @@ class NgHome : public KQuickConfigModule
     Q_PROPERTY(QString systemLine READ systemLine CONSTANT)
     // whether KWin's night light is on (from its D-Bus interface)
     Q_PROPERTY(bool nightLight READ nightLight NOTIFY nightLightChanged)
+    // the quick choice of the theme: "light", "dark", "auto" or "" (another theme), and the two themes' previews
+    Q_PROPERTY(QString look READ look NOTIFY lookChanged)
+    Q_PROPERTY(QString lightPreview READ lightPreview CONSTANT)
+    Q_PROPERTY(QString darkPreview READ darkPreview CONSTANT)
 
 public:
     NgHome(QObject *parent, const KPluginMetaData &data);
@@ -31,12 +35,18 @@ public:
     QString systemLine() const;
     bool nightLight() const;
 
+    QString look() const;
+    QString lightPreview() const;
+    QString darkPreview() const;
+
     Q_INVOKABLE void open(const QString &pluginId);
+    Q_INVOKABLE void setLook(const QString &look);
     Q_INVOKABLE void refresh();
 
 Q_SIGNALS:
     void frequentChanged();
     void nightLightChanged();
+    void lookChanged();
 
 private:
     void readFrequent();
@@ -45,4 +55,6 @@ private:
     QVariantList m_pages;
     QStringList m_frequent;
     bool m_nightLight = false;
+    QString lightPackage() const;
+    QString darkPackage() const;
 };
