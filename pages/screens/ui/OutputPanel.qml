@@ -94,6 +94,26 @@ Kirigami.Form {
             }
         }
 
+        // Settings NG: the size of text and windows as a choice of a few steps (mock-up of 2026-12-21); the scale below
+        // keeps every value in between
+        Kirigami.FormEntry {
+            title: Qt.locale().name.startsWith("it") ? "Dimensione di testo e finestre:" : "Size of text and windows:"
+            contentItem: RowLayout {
+                spacing: Kirigami.Units.smallSpacing
+                Repeater {
+                    model: [100, 125, 150, 175, 200]
+                    delegate: QQC2.Button {
+                        required property int modelData
+                        text: modelData + "%"
+                        checkable: true
+                        checked: Math.round(element.scale * 100) === modelData
+                        onClicked: element.scale = modelData / 100
+                        Accessible.name: text
+                    }
+                }
+            }
+        }
+
         Kirigami.FormEntry {
             title: i18nd("kcm_kscreen", "Scale:")
             visible: element.replicationSourceIndex == 0

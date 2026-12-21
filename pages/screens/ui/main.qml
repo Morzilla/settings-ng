@@ -486,6 +486,70 @@ KCM.AbstractKCM {
             visible: screenContainer.visible
         }
 
+        // Settings NG: with one screen KDE shows no picture of it; a card says which screen it is (mock-up of
+        // 2026-12-21)
+        Repeater {
+            model: kcm.multipleScreensAvailable ? 0 : kcm.outputModel
+            delegate: Rectangle {
+                id: single
+                required property var model
+                Layout.fillWidth: true
+                Layout.leftMargin: Kirigami.Units.largeSpacing * 2
+                Layout.rightMargin: Kirigami.Units.largeSpacing * 2
+                Layout.topMargin: Kirigami.Units.largeSpacing
+                implicitHeight: singleRow.implicitHeight + Kirigami.Units.gridUnit * 1.5
+                radius: 14
+                readonly property bool dark: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
+                color: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(1, 1, 1, 0.45)
+                border.color: dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.85)
+                RowLayout {
+                    id: singleRow
+                    anchors.fill: parent
+                    anchors.margins: Kirigami.Units.gridUnit * 0.75
+                    spacing: Kirigami.Units.gridUnit
+                    Rectangle {
+                        implicitWidth: Kirigami.Units.gridUnit * 7
+                        implicitHeight: Math.round(implicitWidth * (single.model.size.height > 0 ? single.model.size.height / single.model.size.width : 0.5625))
+                        radius: 6
+                        border.width: 3
+                        border.color: Kirigami.Theme.highlightColor
+                        gradient: Gradient {
+                            GradientStop { position: 0; color: Qt.lighter(Kirigami.Theme.highlightColor, 1.9) }
+                            GradientStop { position: 1; color: Qt.lighter(Kirigami.Theme.highlightColor, 1.5) }
+                        }
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        Kirigami.Heading {
+                            level: 4
+                            text: single.model.internal ? (Qt.locale().name.startsWith("it") ? "Schermo integrato" : "Built-in screen") : single.model.display
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            opacity: 0.7
+                            text: {
+                                const r = single.model.resolution;
+                                const rates = single.model.refreshRates;
+                                // (already a text, "60,01 Hz")
+                                const rate = rates && single.model.refreshRateIndex >= 0 ? rates[single.model.refreshRateIndex] : "";
+                                const name = single.model.internal && single.model.display !== (Qt.locale().name.startsWith("it") ? "Schermo integrato" : "Built-in screen") ? single.model.display : "";
+                                return [name, r ? r.width + " × " + r.height : "", rate ? String(rate) : ""].filter(x => x.length > 0).join(" · ");
+                            }
+                        }
+                    }
+                    QQC2.Label {
+                        Layout.maximumWidth: Kirigami.Units.gridUnit * 13
+                        wrapMode: Text.Wrap
+                        opacity: 0.7
+                        font: Kirigami.Theme.smallFont
+                        text: Qt.locale().name.startsWith("it") ? "Collega un altro schermo: comparirà qui accanto, e potrai spostarlo trascinandolo." : "Plug in another screen: it will show up here, and you can drag it into place."
+                    }
+                }
+            }
+        }
+
         QQC2.ScrollView {
             id: panelScrollView
             Layout.fillWidth: true
