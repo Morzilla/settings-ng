@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Description": "Where the sound goes, what hears you, and each app's volume",
+        "Description[it]": "Dove si sente, cosa ti sente e il volume di ogni app",
+        "Icon": "audio-volume-high",
+        "Name": "Devices & volumes",
+        "Name[it]": "Dispositivi e volumi"
+    },
+    "X-KDE-Keywords": "audio,sound,volume,speakers,headphones,microphone,output,input",
+    "X-KDE-Keywords[it]": "audio,suono,volume,altoparlanti,cuffie,microfono,uscita,ingresso",
+    "X-KDE-System-Settings-Parent-Category": "audio",
+    "X-KDE-Weight": 1
+}

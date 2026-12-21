@@ -238,7 +238,7 @@ KCM.SimpleKCM {
                 title: root.t("Sound", "Suono")
                 value: root.sink ? Math.round(root.sink.volume / 65536 * 100) + "%" + (root.sink.muted ? root.t(", muted", ", muto") : "") : root.t("No output", "Nessuna uscita")
                 detail: root.sink ? root.sink.description : ""
-                onClicked: kcm.open("kcm_pulseaudio")
+                onClicked: kcm.open("kcm_ngsound")
             }
         }
 
@@ -270,7 +270,7 @@ KCM.SimpleKCM {
                         Repeater {
                             model: {
                                 const ids = kcm.frequent.length >= 3 ? kcm.frequent
-                                          : ["kcm_keyboard", "kcm_kscreen", "kcm_pulseaudio", "kcm_mouse", "kcm_networkmanagement", "kcm_printer_manager"];
+                                          : ["kcm_keyboard", "kcm_kscreen", "kcm_ngsound", "kcm_mouse", "kcm_networkmanagement", "kcm_printer_manager"];
                                 return ids.map(id => root.page(id)).filter(p => p !== undefined).slice(0, 6);
                             }
                             delegate: QQC2.AbstractButton {

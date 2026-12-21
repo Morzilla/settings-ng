@@ -80,6 +80,7 @@ ecm_qt_declare_logging_category(systemsettings_debug
 add_subdirectory(app)
 add_subdirectory(categories)
 add_subdirectory(home)
+add_subdirectory(pages/sound)
 # Settings NG: the program and its categories only; the handbook, the KRunner plugin, the logging categories and the
 # translations stay the system's System Settings' (its strings are found in its catalogue, "systemsettings")
 
