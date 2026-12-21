@@ -10,5 +10,6 @@ install(FILES
     ng-apps.desktop
     ng-privacy.desktop
     ng-system.desktop
+    ng-info.desktop
     DESTINATION ${KDE_INSTALL_DATADIR}/ng-settings/categories
 )

@@ -58,7 +58,9 @@ inline const QHash<QString, Place> &pages()
         add("ng-hidden", {"kcm_kscreen"});
         add("ng-system",
             {"kcm_users", "kcm_plasmalogin", "kcm_sddm", "kcm_access", "kcm_regionandlang", "kcm_clock", "kcm_powerdevilprofilesconfig", "kcm_updates",
-             "kcm_smserver", "kcm_about-distro", "kcm_qtquicksettings", "kcm_debugsettings"});
+             "kcm_smserver", "kcm_qtquicksettings", "kcm_debugsettings"});
+        // (About this system: the overview first, then Info Center's technical pages, in their own order)
+        add("ng-info", {"kcm_about-distro", "kcm_energyinfo", "kcm_memory", "kcm_cpu", "kcm_disks"});
         return t;
     }();
     return table;
@@ -115,7 +117,7 @@ inline QString nameOf(const QString &pluginId)
         {QStringLiteral("kcm_kwallet"), {"Passwords", "Password"}},
         {QStringLiteral("kcm_feedback"), {"Reports to KDE", "Segnalazioni a KDE"}},
         {QStringLiteral("kcm_regionandlang"), {"Language & region", "Lingua e regione"}},
-        {QStringLiteral("kcm_about-distro"), {"About this system", "Informazioni sul sistema"}},
+        {QStringLiteral("kcm_about-distro"), {"Overview", "Panoramica"}},
     };
     const auto found = names.constFind(pluginId);
     if (found == names.constEnd()) {
@@ -129,6 +131,10 @@ inline Place placeOf(const KPluginMetaData &metaData)
 {
     if (const auto known = pages().constFind(metaData.pluginId()); known != pages().constEnd()) {
         return *known;
+    }
+    // (a page of Info Center's: About this system)
+    if (!metaData.value(QStringLiteral("X-KDE-KInfoCenter-Category")).isEmpty() && metaData.value(QStringLiteral("X-KDE-System-Settings-Parent-Category")).isEmpty()) {
+        return Place{QStringLiteral("ng-info"), 1000 + metaData.value(QStringLiteral("X-KDE-Weight"), 100)};
     }
     QString kde = metaData.value(QStringLiteral("X-KDE-System-Settings-Parent-Category-V2"));
     if (kde.isEmpty()) {

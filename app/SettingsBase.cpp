@@ -8,6 +8,8 @@
 
 #include "SettingsBase.h"
 #include "ngcategories.h"
+
+#include <QSet>
 #include "ModuleView.h"
 #include "SidebarMode.h"
 #include "kcmmetadatahelpers.h"
@@ -95,8 +97,21 @@ bool SettingsBase::event(QEvent *e)
 void SettingsBase::initApplication()
 {
     // Prepare the menu of all modules
-    auto source = m_mode == SidebarMode::InfoCenter ? MetaDataSource::KInfoCenter : MetaDataSource::SystemSettings;
+    // Settings NG: Info Center's pages too, under System, About this system (see ngcategories.h)
+    auto source = m_mode == SidebarMode::InfoCenter ? MetaDataSource::KInfoCenter : MetaDataSource::All;
     pluginModules = findKCMsMetaData(source) << findExternalKCMModules(source);
+    {
+        // (a page found in both places, once)
+        QSet<QString> seen;
+        QList<KPluginMetaData> unique;
+        for (const auto &metaData : std::as_const(pluginModules)) {
+            if (!seen.contains(metaData.pluginId())) {
+                seen.insert(metaData.pluginId());
+                unique << metaData;
+            }
+        }
+        pluginModules = unique;
+    }
 
     const QStringList dirs = QStandardPaths::locateAll(QStandardPaths::AppDataLocation, QStringLiteral("categories"), QStandardPaths::LocateDirectory);
     categories = KFileUtils::findAllUniqueFiles(dirs, QStringList(QStringLiteral("*.desktop")));

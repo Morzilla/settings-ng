@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Service
+X-KDE-System-Settings-Category=ng-info
+X-KDE-System-Settings-Parent-Category=ng-system
+X-KDE-System-Settings-Category-Module=kcm_about-distro
+X-KDE-Weight=900
+Icon=help-about
+
+Name=About this system
+Name[it]=Informazioni sul sistema
+Comment=The computer, its parts and what runs on it
+Comment[it]=Il computer, le sue parti e ciò che ci gira
