@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Service
+X-KDE-System-Settings-Category=ng-display
+X-KDE-System-Settings-Parent-Category=
+X-KDE-Weight=20
+Icon=preferences-desktop-display
+
+Name=Display & Light
+Name[it]=Schermo e luce
+Comment=Screens, night light, colour
+Comment[it]=Schermi, luce notturna, colore

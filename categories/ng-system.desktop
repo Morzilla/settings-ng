@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Service
+X-KDE-System-Settings-Category=ng-system
+X-KDE-System-Settings-Parent-Category=
+X-KDE-Weight=90
+Icon=preferences-system
+
+Name=System
+Name[it]=Sistema
+Comment=Users, language, power, updates
+Comment[it]=Utenti, lingua, energia, aggiornamenti

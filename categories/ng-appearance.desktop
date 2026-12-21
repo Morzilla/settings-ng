@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Service
+X-KDE-System-Settings-Category=ng-appearance
+X-KDE-System-Settings-Parent-Category=
+X-KDE-Weight=40
+Icon=preferences-desktop-theme
+
+Name=Appearance
+Name[it]=Aspetto
+Comment=Theme, wallpaper, fonts, icons
+Comment[it]=Tema, sfondo, caratteri, icone

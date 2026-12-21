@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Service
+X-KDE-System-Settings-Category=ng-windows
+X-KDE-System-Settings-Parent-Category=
+X-KDE-Weight=50
+Icon=preferences-system-windows
+
+Name=Windows & Desktop
+Name[it]=Finestre e desktop
+Comment=Window behaviour, desktops, notifications
+Comment[it]=Comportamento delle finestre, desktop, notifiche

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Service
+X-KDE-System-Settings-Category=ng-network
+X-KDE-System-Settings-Parent-Category=
+X-KDE-Weight=10
+Icon=preferences-system-network
+
+Name=Network & Connections
+Name[it]=Rete e connessioni
+Comment=Wi-Fi, Bluetooth, sharing, accounts
+Comment[it]=Wi‑Fi, Bluetooth, condivisione, account

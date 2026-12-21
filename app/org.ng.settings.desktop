@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Exec=ng-settings %u
+Icon=preferences-system
+Name=Settings NG
+Name[it]=Impostazioni NG
+GenericName=System Settings
+GenericName[it]=Impostazioni di sistema
+Comment=The settings of the NG desktop
+Comment[it]=Le impostazioni del desktop NG
+Categories=Qt;KDE;Settings;
+Keywords=settings;configuration;preferences;
+Keywords[it]=impostazioni;configurazione;preferenze;
+StartupNotify=true
+X-DBUS-StartupType=Unique

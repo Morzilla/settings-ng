@@ -79,16 +79,8 @@ ecm_qt_declare_logging_category(systemsettings_debug
 
 add_subdirectory(app)
 add_subdirectory(categories)
-if(KF6DocTools_FOUND)
-    add_subdirectory(doc)
-    kdoctools_install(po)
-endif()
-add_subdirectory(runner)
-add_subdirectory(appiumtests)
-
-ecm_qt_install_logging_categories(EXPORT SYSTEMSETTINGS FILE systemsettings.categories DESTINATION ${KDE_INSTALL_LOGGINGCATEGORIESDIR})
-
-ki18n_install(po)
+# Settings NG: the program and its categories only; the handbook, the KRunner plugin, the logging categories and the
+# translations stay the system's System Settings' (its strings are found in its catalogue, "systemsettings")
 
 # add clang-format target for all our real source files
 file(GLOB_RECURSE ALL_CLANG_FORMAT_SOURCE_FILES *.cpp *.h)

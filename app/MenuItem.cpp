@@ -159,6 +159,11 @@ int MenuItem::weight()
     return d->weight;
 }
 
+void MenuItem::setWeight(int weight)
+{
+    d->weight = weight;
+}
+
 bool MenuItem::menu() const
 {
     return d->menu;

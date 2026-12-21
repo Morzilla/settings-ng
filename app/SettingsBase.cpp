@@ -7,6 +7,7 @@
  */
 
 #include "SettingsBase.h"
+#include "ngcategories.h"
 #include "ModuleView.h"
 #include "SidebarMode.h"
 #include "kcmmetadatahelpers.h"
@@ -207,9 +208,13 @@ void SettingsBase::initMenuList(MenuItem *parent)
         QString categoryv2;
         if (m_mode == SidebarMode::InfoCenter) {
             category = metaData.value(QStringLiteral("X-KDE-KInfoCenter-Category"));
-        } else {
+        } else if (metaData.pluginId() == QLatin1String("kcm_landingpage")) {
+            // (the home page keeps its own place: it is not listed, see homeModule)
             category = metaData.value(QStringLiteral("X-KDE-System-Settings-Parent-Category"));
             categoryv2 = metaData.value(QStringLiteral("X-KDE-System-Settings-Parent-Category-V2"));
+        } else {
+            // Settings NG: the page's place in our categories, not in KDE's (see ngcategories.h)
+            category = NgCategories::placeOf(metaData).category;
         }
         const QString parentCategoryKcm = parent->systemsettingsCategoryModule();
         bool isCategoryOwner = false;
@@ -225,6 +230,9 @@ void SettingsBase::initMenuList(MenuItem *parent)
                 auto infoItem = new MenuItem(false, parent);
                 infoItem->setMetaData(metaData);
                 infoItem->setCategoryOwner(isCategoryOwner);
+                if (m_mode == SidebarMode::SystemSettings && metaData.pluginId() != QLatin1String("kcm_landingpage")) {
+                    infoItem->setWeight(NgCategories::placeOf(metaData).weight);
+                }
 
                 if (m_mode == SidebarMode::InfoCenter && metaData.pluginId() == QStringLiteral("kcm_about-distro")) {
                     homeModule = infoItem;

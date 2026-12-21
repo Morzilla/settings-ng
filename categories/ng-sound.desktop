@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Service
+X-KDE-System-Settings-Category=ng-sound
+X-KDE-System-Settings-Parent-Category=
+X-KDE-Weight=30
+Icon=audio-volume-high
+
+Name=Sound
+Name[it]=Suono
+Comment=Outputs, inputs, system sounds
+Comment[it]=Uscite, ingressi, suoni del sistema

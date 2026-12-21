@@ -133,6 +133,7 @@ public:
      *
      * @returns The weight of the service
      */
+    void setWeight(int weight); // Settings NG: the order of a page in our categories
     int weight();
 
     /**

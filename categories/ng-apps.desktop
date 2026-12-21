@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Service
+X-KDE-System-Settings-Category=ng-apps
+X-KDE-System-Settings-Parent-Category=
+X-KDE-Weight=70
+Icon=preferences-desktop-default-applications
+
+Name=Apps & Files
+Name[it]=App e file
+Comment=Default apps, shortcuts, search
+Comment[it]=App predefinite, scorciatoie, ricerca

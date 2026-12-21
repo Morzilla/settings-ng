@@ -8,6 +8,7 @@
  */
 
 #include <KAboutData>
+#include <QLocale>
 #include <KCrash>
 #include <QApplication>
 #include <QCommandLineParser>
@@ -31,7 +32,9 @@ int main(int argc, char *argv[])
     // Make sure the binary name is either kinfocenter or systemsettings,
     // Anything else will just be considered as "systemsettings"
     const QString executableName = QString::fromUtf8(argv[0]);
-    QString binaryName = QStringLiteral("systemsettings");
+    // Settings NG: its own name, so that its categories, its configuration and its window are its own and the system's
+    // System Settings, installed beside it, is left as it is
+    QString binaryName = QStringLiteral("ng-settings");
     SidebarMode::ApplicationMode mode = SidebarMode::SystemSettings;
     if (executableName.endsWith(QLatin1String("kinfocenter"))) {
         binaryName = QStringLiteral("kinfocenter");
@@ -68,18 +71,16 @@ int main(int argc, char *argv[])
         application.setWindowIcon(QIcon::fromTheme(QStringLiteral("hwinfo")));
 
     } else {
-        aboutData = KAboutData(QStringLiteral("systemsettings"),
-                               i18n("System Settings"),
+        const bool italian = QLocale().language() == QLocale::Italian;
+        aboutData = KAboutData(QStringLiteral("ng-settings"),
+                               italian ? QStringLiteral("Impostazioni") : QStringLiteral("Settings"),
                                QStringLiteral(PROJECT_VERSION),
-                               i18n("Central configuration center by KDE."),
+                               italian ? QStringLiteral("Le impostazioni del desktop NG, basate su Impostazioni di sistema di KDE.")
+                                       : QStringLiteral("The settings of the NG desktop, based on KDE's System Settings."),
                                KAboutLicense::GPL,
                                i18n("(c) 2009, Ben Cooksley"));
 
-        if (qEnvironmentVariableIsSet("KDE_FULL_SESSION")) {
-            aboutData.setDesktopFileName(QStringLiteral("systemsettings"));
-        } else {
-            aboutData.setDesktopFileName(QStringLiteral("kdesystemsettings"));
-        }
+        aboutData.setDesktopFileName(QStringLiteral("org.ng.settings"));
 
         application.setWindowIcon(QIcon::fromTheme(QStringLiteral("preferences-system")));
     }

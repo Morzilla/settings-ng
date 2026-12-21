@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Service
+X-KDE-System-Settings-Category=ng-devices
+X-KDE-System-Settings-Parent-Category=
+X-KDE-Weight=60
+Icon=computer
+
+Name=Devices
+Name[it]=Dispositivi
+Comment=Keyboard, mouse, printers, disks
+Comment[it]=Tastiera, mouse, stampanti, dischi

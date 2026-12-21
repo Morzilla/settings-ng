@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Service
+X-KDE-System-Settings-Category=ng-privacy
+X-KDE-System-Settings-Parent-Category=
+X-KDE-Weight=80
+Icon=preferences-security
+
+Name=Privacy & Security
+Name[it]=Privacy e sicurezza
+Comment=Screen lock, permissions, passwords
+Comment[it]=Blocco dello schermo, permessi, password
