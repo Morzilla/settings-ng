@@ -134,6 +134,7 @@ public:
      * @returns The weight of the service
      */
     void setWeight(int weight); // Settings NG: the order of a page in our categories
+    void setName(const QString &name); // Settings NG: our own name for a page
     int weight();
 
     /**

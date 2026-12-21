@@ -15,6 +15,7 @@
 #include <KPluginMetaData>
 
 #include <QHash>
+#include <QLocale>
 #include <QString>
 
 namespace NgCategories
@@ -91,6 +92,34 @@ inline QString fromKdeCategory(const QString &kde)
         {QStringLiteral("session"), QStringLiteral("ng-system")},
     };
     return map.value(kde, QStringLiteral("ng-system"));
+}
+
+// Settings NG's own name for a page, shorter or plainer than KDE's (as in the mock-up of 2026-12-21); empty: KDE's
+inline QString nameOf(const QString &pluginId)
+{
+    struct Names {
+        const char *en;
+        const char *it;
+    };
+    static const QHash<QString, Names> names = {
+        {QStringLiteral("kcm_kscreen"), {"Screens", "Schermi"}},
+        {QStringLiteral("kcm_networkmanagement"), {"Wi‑Fi & networks", "Wi‑Fi e reti"}},
+        {QStringLiteral("kcm_pulseaudio"), {"Devices & volumes", "Dispositivi e volumi"}},
+        {QStringLiteral("kcm_soundtheme"), {"System sounds", "Suoni del sistema"}},
+        {QStringLiteral("kcm_nighttime"), {"Day and night", "Giorno e notte"}},
+        {QStringLiteral("kcm_lookandfeel"), {"Theme", "Tema"}},
+        {QStringLiteral("kcm_powerdevilprofilesconfig"), {"Power & battery", "Energia e batteria"}},
+        {QStringLiteral("kcm_componentchooser"), {"Default apps", "App predefinite"}},
+        {QStringLiteral("kcm_kwallet"), {"Passwords", "Password"}},
+        {QStringLiteral("kcm_feedback"), {"Reports to KDE", "Segnalazioni a KDE"}},
+        {QStringLiteral("kcm_regionandlang"), {"Language & region", "Lingua e regione"}},
+        {QStringLiteral("kcm_about-distro"), {"About this system", "Informazioni sul sistema"}},
+    };
+    const auto found = names.constFind(pluginId);
+    if (found == names.constEnd()) {
+        return QString();
+    }
+    return QString::fromUtf8(QLocale().language() == QLocale::Italian ? found->it : found->en);
 }
 
 // the category of a page in Settings NG, and its weight in it

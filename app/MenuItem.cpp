@@ -164,6 +164,11 @@ void MenuItem::setWeight(int weight)
     d->weight = weight;
 }
 
+void MenuItem::setName(const QString &name)
+{
+    d->name = name;
+}
+
 bool MenuItem::menu() const
 {
     return d->menu;

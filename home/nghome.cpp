@@ -71,7 +71,8 @@ NgHome::NgHome(QObject *parent, const KPluginMetaData &data)
         const NgCategories::Place place = NgCategories::placeOf(plugin);
         QVariantMap page;
         page.insert(QStringLiteral("id"), id);
-        page.insert(QStringLiteral("name"), plugin.name());
+        const QString ngName = NgCategories::nameOf(id);
+        page.insert(QStringLiteral("name"), ngName.isEmpty() ? plugin.name() : ngName);
         page.insert(QStringLiteral("description"), plugin.description());
         page.insert(QStringLiteral("keywords"), plugin.value(QStringLiteral("X-KDE-Keywords"), QStringList()).join(QLatin1Char(' ')));
         page.insert(QStringLiteral("icon"), plugin.iconName());
