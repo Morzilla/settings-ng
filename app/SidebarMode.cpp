@@ -138,6 +138,8 @@ public:
     MenuItem *homeItem = nullptr;
     KPluginMetaData metaData;
     QString startupModule;
+    QStringList history; // (Settings NG: the pages shown before)
+    bool goingBack = false;
     QStringList startupModuleArgs;
     bool showToolTips = true;
     ApplicationMode applicationMode = SystemSettings;
@@ -313,6 +315,18 @@ void SidebarMode::loadModule(const QModelIndex &activeModule, const QStringList 
 
     if (!d->moduleView->resolveChanges()) {
         return;
+    }
+
+    // Settings NG: the page that was open, to go back to
+    if (!d->goingBack) {
+        const QString shown = d->moduleView->activeModuleMetadata().pluginId();
+        if (!shown.isEmpty() && shown != mi->metaData().pluginId() && (d->history.isEmpty() || d->history.constLast() != shown)) {
+            d->history.append(shown);
+            if (d->history.size() > 50) {
+                d->history.removeFirst();
+            }
+            Q_EMIT canGoBackChanged();
+        }
     }
 
     d->moduleView->closeModules();
@@ -729,6 +743,26 @@ bool SidebarMode::eventFilter(QObject *watched, QEvent *event)
     }
 
     return QObject::eventFilter(watched, event);
+}
+
+bool SidebarMode::canGoBack() const
+{
+    return !d->history.isEmpty();
+}
+
+void SidebarMode::goBack()
+{
+    while (!d->history.isEmpty()) {
+        const QString id = d->history.takeLast();
+        MenuItem *item = rootItem()->descendantForModule(id);
+        if (item) {
+            d->goingBack = true;
+            loadModule(d->model->indexForItem(item));
+            d->goingBack = false;
+            break;
+        }
+    }
+    Q_EMIT canGoBackChanged();
 }
 
 void SidebarMode::giveFocus()

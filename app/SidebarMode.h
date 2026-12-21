@@ -82,6 +82,8 @@ class SidebarMode : public QObject
     Q_PROPERTY(qreal headerHeight READ headerHeight WRITE setHeaderHeight NOTIFY headerHeightChanged)
     // TODO Plasma 6.6 use new Kirigami api instead
     Q_PROPERTY(qreal devicePixelRatio READ devicePixelRatio NOTIFY devicePixelRatioChanged)
+    // Settings NG: the pages shown before, to go back to (as a browser's back)
+    Q_PROPERTY(bool canGoBack READ canGoBack NOTIFY canGoBackChanged)
 
 public:
     enum ApplicationMode {
@@ -138,6 +140,8 @@ public:
      * Helper function to move focus to the next/previous QQuickWidget
      */
     Q_INVOKABLE void focusNext();
+    bool canGoBack() const;
+    Q_INVOKABLE void goBack();
     Q_INVOKABLE void focusPrevious();
 
     void setStartupModule(const QString &startupModule);
@@ -166,6 +170,7 @@ private:
     MenuItem *homeItem() const;
 
 Q_SIGNALS:
+    void canGoBackChanged();
     void activeCategoryRowChanged();
     void activeSubCategoryRowChanged();
     void activeSearchRowChanged();

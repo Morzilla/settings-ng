@@ -74,6 +74,22 @@ Kirigami.ScrollablePage {
                 event.accepted = false; // Pass to KeyNavigation.down
             }
 
+            // Settings NG: back to the page shown before (as a browser's back; Alt+Left too)
+            QQC2.ToolButton {
+                visible: systemsettings.canGoBack
+                icon.name: LayoutMirroring.enabled ? "go-next" : "go-previous"
+                display: QQC2.AbstractButton.IconOnly
+                text: Qt.locale().name.startsWith("it") ? "Indietro" : "Back"
+                onClicked: systemsettings.goBack()
+                QQC2.ToolTip.text: text
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                Shortcut {
+                    sequences: [StandardKey.Back]
+                    onActivated: systemsettings.goBack()
+                }
+            }
+
             Kirigami.SearchField {
                 id: searchField
 
