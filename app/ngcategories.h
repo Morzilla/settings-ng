@@ -39,7 +39,7 @@ inline const QHash<QString, Place> &pages()
         add("ng-network",
             {"kcm_networkmanagement", "kcm_bluetooth", "kcm_kdeconnect", "kcm_krdpserver", "kcm_samba", "kcm_proxy", "kcm_kaccounts",
              "kcm_push_notifications", "kcm_netpref", "kcm_cookies", "kcm_smb"});
-        add("ng-display", {"kcm_kscreen", "kcm_nightlight", "kcm_nighttime", "kcm_colord", "kcm_touchscreen", "kcm_kwintouchscreen"});
+        add("ng-display", {"kcm_ngscreens", "kcm_nightlight", "kcm_nighttime", "kcm_colord", "kcm_touchscreen", "kcm_kwintouchscreen"});
         add("ng-sound", {"kcm_ngsound", "kcm_soundtheme", "kcm_audiocd", "kcm_cddb", "kcm_pulseaudio"});
         add("ng-appearance",
             {"kcm_lookandfeel", "kcm_colors", "kcm_wallpaper", "kcm_fonts", "kcm_fontinst", "kcm_icons", "kcm_cursortheme", "kcm_style",
@@ -54,6 +54,8 @@ inline const QHash<QString, Place> &pages()
             {"kcm_componentchooser", "kcm_filetypes", "kcm_keys", "kcm_autostart", "kcm_baloofile", "kcm_plasmasearch", "kcm_recentFiles",
              "kcm_webshortcuts", "kcm_desktoppaths", "kcm_spellchecking", "kcm_kded"});
         add("ng-privacy", {"kcm_screenlocker", "kcm_app-permissions", "kcm_kwallet", "kcm_feedback", "kcm_firmware_security"});
+        // (pages that Settings NG has redrawn in a page of its own, which takes their place: not listed)
+        add("ng-hidden", {"kcm_kscreen"});
         add("ng-system",
             {"kcm_users", "kcm_plasmalogin", "kcm_sddm", "kcm_access", "kcm_regionandlang", "kcm_clock", "kcm_powerdevilprofilesconfig", "kcm_updates",
              "kcm_smserver", "kcm_about-distro", "kcm_qtquicksettings", "kcm_debugsettings"});
@@ -102,7 +104,7 @@ inline QString nameOf(const QString &pluginId)
         const char *it;
     };
     static const QHash<QString, Names> names = {
-        {QStringLiteral("kcm_kscreen"), {"Screens", "Schermi"}},
+        {QStringLiteral("kcm_ngscreens"), {"Screens", "Schermi"}},
         {QStringLiteral("kcm_networkmanagement"), {"Wi‑Fi & networks", "Wi‑Fi e reti"}},
         {QStringLiteral("kcm_pulseaudio"), {"Advanced audio", "Audio avanzato"}},
         {QStringLiteral("kcm_soundtheme"), {"System sounds", "Suoni del sistema"}},
