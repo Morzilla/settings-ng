@@ -19,8 +19,16 @@ Card {
     // the card is on a network, and it is the one that gives internet: it cannot do both
     readonly property bool busy: !on && !page.handler.hotspotSupported
     readonly property bool online: kcm.links.some(link => link.state === "connected")
+    // turned on by something else: Plasma's name and password are not its own
+    readonly property bool foreign: (info.on ?? false) && !page.handler.hotspotActive && info.path !== stopped
+    // (Plasma's own, on its way off)
+    property string stopped
     property bool open
 
+    // (a network's name has room for 32 bytes, and an accent takes two)
+    function bytesOf(text) {
+        return Array.from(text).reduce((sum, c) => sum + (c.codePointAt(0) < 0x80 ? 1 : c.codePointAt(0) < 0x800 ? 2 : c.codePointAt(0) < 0x10000 ? 3 : 4), 0);
+    }
     function t(en, it) {
         return page.t(en, it);
     }
@@ -46,6 +54,7 @@ Card {
             if (on) {
                 card.page.handler.createHotspot();
             } else if (card.page.handler.hotspotActive) {
+                card.stopped = card.info.path ?? "";
                 card.page.handler.stopHotspot();
             } else {
                 // (turned on by something else)
@@ -68,9 +77,15 @@ Card {
         checked: card.open && !card.busy
         onToggled: card.open = checked
     }
+    Hint {
+        visible: card.open && !card.busy && card.foreign
+        Layout.leftMargin: 50
+        text: card.t("Something else turned this hotspot on: its password is where it was set up, or in the advanced connections.",
+                     "Questo hotspot lo ha acceso qualcos'altro: la sua password è dove è stato impostato, o nelle connessioni avanzate.")
+    }
     // (read only when asked for: Plasma makes up a password the first time it is)
     Loader {
-        active: card.open && !card.busy
+        active: card.open && !card.busy && !card.foreign
         visible: active
         Layout.fillWidth: true
         Layout.leftMargin: 50
@@ -107,6 +122,7 @@ Card {
             RowLayout {
                 id: saver
                 property bool saved
+                readonly property bool long: card.bytesOf(nameField.text.trim()) > 32
                 readonly property bool changed: nameField.text !== given.name || passwordField.text !== given.password
                 // (as saved: the settings do not say when they change)
                 QtObject {
@@ -122,7 +138,7 @@ Card {
                 QQC2.Button {
                     text: card.t("Save", "Salva")
                     visible: !card.on
-                    enabled: saver.changed && nameField.text.trim().length > 0 && passwordField.text.length >= 8
+                    enabled: saver.changed && nameField.text.trim().length > 0 && !saver.long && passwordField.text.length >= 8
                     onClicked: {
                         PlasmaNM.Configuration.hotspotName = nameField.text.trim();
                         PlasmaNM.Configuration.hotspotPassword = passwordField.text;
@@ -133,6 +149,7 @@ Card {
                 }
                 Hint {
                     text: card.on ? card.t("To change them, turn the hotspot off", "Per cambiarli spegni l'hotspot")
+                        : saver.long ? card.t("The name is too long: accents and symbols count double or more", "Il nome è troppo lungo: accenti e simboli contano il doppio o più")
                         : passwordField.text.length < 8 ? card.t("At least 8 characters", "Almeno 8 caratteri")
                         : saver.saved && !saver.changed ? card.t("Saved", "Salvati") : ""
                 }
