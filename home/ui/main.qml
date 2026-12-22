@@ -202,6 +202,9 @@ KCM.SimpleKCM {
             Kirigami.SearchField {
                 id: searchField
                 focusSequence: "" // (Ctrl+F belongs to the sidebar's search)
+                // the answers follow the text by themselves; "accepted" (which opens the first) only on Enter, or a
+                // pause in typing, or a click on an example, would jump to a page
+                autoAccept: false
                 Layout.alignment: Qt.AlignHCenter
                 Layout.preferredWidth: Math.min(Kirigami.Units.gridUnit * 36, root.width - Kirigami.Units.gridUnit * 4)
                 placeholderText: root.t("Say it in your own words: “the screen is too bright in the evening”", "Dillo con parole tue: «lo schermo è troppo luminoso la sera»")
