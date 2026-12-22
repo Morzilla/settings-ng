@@ -195,10 +195,42 @@ GuidedPath {
                         QQC2.Label { Layout.preferredWidth: Kirigami.Units.gridUnit * 2.5; horizontalAlignment: Text.AlignRight; text: program.percent + "%"; font.weight: Font.DemiBold }
                     }
                 }
+                // (the first look takes a few seconds: rows still to fill, so that the card does not jump when they come)
+                Repeater {
+                    model: path.saver.programsKnown ? 0 : 3
+                    delegate: RowLayout {
+                        id: waiting
+                        required property int index
+                        Layout.fillWidth: true
+                        spacing: 12
+                        Accessible.ignored: true
+                        SequentialAnimation on opacity {
+                            running: waiting.visible && Kirigami.Units.longDuration > 1
+                            loops: Animation.Infinite
+                            NumberAnimation { from: 1; to: 0.45; duration: 700; easing.type: Easing.InOutSine }
+                            NumberAnimation { from: 0.45; to: 1; duration: 700; easing.type: Easing.InOutSine }
+                        }
+                        Rectangle { implicitWidth: 24; implicitHeight: 24; radius: 7; color: path.veil }
+                        Item {
+                            Layout.preferredWidth: Kirigami.Units.gridUnit * 10
+                            implicitHeight: 10
+                            Rectangle { width: parent.width * [0.8, 0.55, 0.68][waiting.index]; height: 10; radius: 5; color: path.veil }
+                        }
+                        Rectangle { Layout.fillWidth: true; implicitHeight: 6; radius: 3; color: path.veil }
+                        Item { Layout.preferredWidth: Kirigami.Units.gridUnit * 2.5 }
+                    }
+                }
+                RowLayout {
+                    visible: !path.saver.programsKnown
+                    Layout.fillWidth: true
+                    spacing: 8
+                    QQC2.BusyIndicator { implicitWidth: 22; implicitHeight: 22; running: visible }
+                    PathHint { page: path; text: path.t("Watching for a few seconds…", "Guardo per qualche secondo…") }
+                }
                 PathHint {
                     page: path
-                    visible: path.saver.programs.length === 0
-                    text: path.saver.programsKnown ? path.t("None in particular: they are all almost at rest.", "Nessuno in particolare: sono tutti quasi fermi.") : path.t("Watching for a few seconds…", "Guardo per qualche secondo…")
+                    visible: path.saver.programsKnown && path.saver.programs.length === 0
+                    text: path.t("None in particular: they are all almost at rest.", "Nessuno in particolare: sono tutti quasi fermi.")
                 }
                 PathHint {
                     page: path

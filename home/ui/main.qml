@@ -329,8 +329,8 @@ KCM.SimpleKCM {
                     wrapMode: Text.Wrap
                     color: root.hint
                     font: Kirigami.Theme.smallFont
-                    text: root.t("Already know where to go? Switch on Advanced at the foot of the sidebar: every page, by category.",
-                                 "Sai già dove andare? Accendi Avanzata in fondo alla barra laterale: tutte le pagine, per categoria.")
+                    text: root.t("Already know where to go? Every page is in the sidebar, by category.",
+                                 "Sai già dove andare? Tutte le pagine sono nella barra laterale, per categoria.")
                 }
             }
 
