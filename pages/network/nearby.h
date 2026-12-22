@@ -22,6 +22,7 @@ struct Network {
     int signal = 0; // (percent)
     int lock = Open;
     bool wep = false;
+    bool sae = false; // (WPA3 alone: its password may be of any length)
     bool known = false;
     int state = Idle;
     bool gone = false; // (no longer heard, but kept in its place while the list is held)
@@ -52,6 +53,7 @@ public:
         BarsRole,
         LockRole,
         WepRole,
+        SaeRole,
         KnownRole,
         StateRole,
         GoneRole,
