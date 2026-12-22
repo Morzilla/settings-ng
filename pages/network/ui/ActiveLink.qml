@@ -37,6 +37,9 @@ ColumnLayout {
         code = "";
         codePassword = "";
         noCode = false;
+        if (page.sharing === path) {
+            page.sharing = "";
+        }
         refused.visible = false;
     }
     function forgetOrNot(yes) {
@@ -76,7 +79,9 @@ ColumnLayout {
     Connections {
         target: row.page.handler
         function onWifiCodeReceived(data, ssid, password) {
-            if (row.open && ssid === row.link.name) {
+            // (every row hears it, and two may have the same name: Plasma answers the last request only)
+            if (row.open && row.page.sharing === row.path) {
+                row.page.sharing = "";
                 // (without the password, as with a closed wallet, Plasma gives a code that lets nobody in)
                 row.noCode = data.length === 0 || ((row.link.locked ?? false) && !password);
                 row.code = row.noCode ? "" : data;
@@ -213,6 +218,7 @@ ColumnLayout {
                         row.code = "";
                         row.codePassword = "";
                     } else {
+                        row.page.sharing = row.path;
                         row.page.handler.requestWifiCode(row.link.connection, row.link.name, row.link.security);
                     }
                 }

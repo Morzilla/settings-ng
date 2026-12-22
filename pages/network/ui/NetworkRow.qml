@@ -16,12 +16,19 @@ Rectangle {
     required property int bars
     required property int lock // 0 open, 1 a password, 2 a company's
     required property bool wep
+    required property bool sae
     required property bool known
     required property int networkState // 0 idle, 1 connecting, 2 connected
     required property bool gone
     required property string connection
     required property string device
     required property string accessPoint
+
+    // What a password is typed for. Behind the same name another card, with a connection of its own, may come first
+    // meanwhile: the password is not for that one.
+    property var target: here
+    readonly property var here: ({ name: networkName, known: known, connection: connection, device: device, accessPoint: accessPoint })
+    onHereChanged: Qt.callLater(aim) // (all of it changes, one thing after the other)
 
     readonly property bool connecting: networkState === 1
     readonly property bool connected: networkState === 2
@@ -37,6 +44,11 @@ Rectangle {
 
     function t(en, it) {
         return page.t(en, it);
+    }
+    function aim() {
+        if (field.text.length === 0 || !target.connection || !here.connection || target.connection === here.connection) {
+            target = here;
+        }
     }
     function choose() {
         if (connecting || connected || gone) {
@@ -58,7 +70,7 @@ Rectangle {
             takeFocus();
         }
         page.opened = "";
-        page.join({ name: networkName, known: known, connection: connection, device: device, accessPoint: accessPoint }, "");
+        page.join(here, "");
     }
     function takeFocus() {
         page.refocus = "";
@@ -72,7 +84,7 @@ Rectangle {
     function send() {
         if (field.acceptableInput && !connecting) {
             retype = true; // (the field stays, whatever comes of it)
-            page.join({ name: networkName, known: known, connection: connection, device: device, accessPoint: accessPoint }, field.text);
+            page.join(target, field.text);
         }
     }
 
@@ -83,6 +95,7 @@ Rectangle {
             }
         } else {
             field.text = "";
+            aim();
             field.showPassword = false;
             retype = false;
         }
@@ -193,7 +206,7 @@ Rectangle {
                     Accessible.name: Accessible.description
                     Accessible.description: row.t("Password of %1", "Password di %1").arg(row.networkName)
                     // (what these networks take: shorter or longer cannot be right)
-                    validator: RegularExpressionValidator { regularExpression: row.wep ? /^(?:.{5}|[0-9a-fA-F]{10}|.{13}|[0-9a-fA-F]{26})$/ : /^.{8,64}$/ }
+                    validator: RegularExpressionValidator { regularExpression: row.wep ? /^(?:.{5}|[0-9a-fA-F]{10}|.{13}|[0-9a-fA-F]{26})$/ : row.sae ? /^.+$/ : /^.{8,64}$/ }
                     onAccepted: row.send()
                     Keys.onEscapePressed: row.close()
                 }
@@ -206,14 +219,14 @@ Rectangle {
                     flat: true
                     text: row.t("Cancel", "Annulla")
                     // (the first time it stops the attempt: what was typed stays, to be put right)
-                    onClicked: row.connecting ? kcm.giveUp() : row.close()
+                    onClicked: row.trying ? kcm.giveUp() : row.close()
                 }
                 Item { Layout.fillWidth: true; Layout.preferredWidth: 0 }
             }
             // (one line for all there is to say, so that the page does not jump)
             Hint {
                 readonly property bool bad: !row.connecting && !typing && row.failure.length > 0
-                readonly property bool typing: row.wantsPassword && !row.wep && field.text.length > 0 && field.text.length < 8
+                readonly property bool typing: row.wantsPassword && !row.wep && !row.sae && field.text.length > 0 && field.text.length < 8
                 visible: row.wantsPassword || bad
                 font: Kirigami.Theme.defaultFont
                 color: bad ? look.bad : look.hint

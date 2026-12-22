@@ -12,6 +12,7 @@
 #include <KConfigGroup>
 #include <KSharedConfig>
 #include <KFileUtils>
+#include <KJsonUtils>
 #include <KPluginFactory>
 #include <KPluginMetaData>
 #include <KUser>
@@ -83,7 +84,10 @@ NgHome::NgHome(QObject *parent, const KPluginMetaData &data)
         const QString ngName = NgCategories::nameOf(id);
         page.insert(QStringLiteral("name"), ngName.isEmpty() ? plugin.name() : ngName);
         page.insert(QStringLiteral("description"), plugin.description());
-        page.insert(QStringLiteral("keywords"), plugin.value(QStringLiteral("X-KDE-Keywords"), QStringList()).join(QLatin1Char(' ')));
+        // (in English and in the user's language, as in the sidebar's search)
+        page.insert(QStringLiteral("keywords"),
+                    QString(plugin.value(QStringLiteral("X-KDE-Keywords"), QString()) + QLatin1Char(' ')
+                            + KJsonUtils::readTranslatedString(plugin.rawData(), QStringLiteral("X-KDE-Keywords"))));
         page.insert(QStringLiteral("icon"), plugin.iconName());
         page.insert(QStringLiteral("category"), names.value(place.category, place.category));
         page.insert(QStringLiteral("tint"), tintOf(place.category));

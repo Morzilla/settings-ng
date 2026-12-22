@@ -12,6 +12,7 @@
 
 #include <QDBusPendingCall>
 #include <QElapsedTimer>
+#include <QSet>
 #include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
@@ -62,10 +63,11 @@ public:
     Nearby *nearby();
     QString trying() const;
 
-    // follows the attempt that Plasma's module is about to make, and says how it ends: joined() or joinFailed()
-    Q_INVOKABLE void follow(const QString &name);
-    // a saved network whose password has changed: the new one is kept, then it is tried
-    Q_INVOKABLE void joinWithNewPassword(const QString &name, const QString &password);
+    // follows the attempt that Plasma's module is about to make with a new network, and says how it ends: joined() or
+    // joinFailed()
+    Q_INVOKABLE void follow(const QString &name, const QString &device);
+    // the same for a saved one, tried from here; with a new password, if there is one: it stays only if it is right
+    Q_INVOKABLE void joinSaved(const QString &name, const QString &connection, const QString &device, const QString &accessPoint, const QString &password = {});
     Q_INVOKABLE void giveUp();
 
     // "autoconnect" or "metered" of a saved network, leaving the rest and the passwords as they are
@@ -85,35 +87,54 @@ Q_SIGNALS:
     void joined(const QString &name);
     // reason: "password", "timeout", "address", "gone", "start" or "other"
     void joinFailed(const QString &name, const QString &reason);
+    // something of a failed or cancelled attempt is still there: NetworkManager did not let it be taken away
+    void notUndone(const QString &name);
     void optionFailed();
     // NetworkManager did not let a port be connected (its device) or something be turned off (its active connection)
     void refused(const QString &what);
 
 private Q_SLOTS:
     void later();
+    void savedAdded(const QString &path);
     void deviceState(NetworkManager::Device::State now, NetworkManager::Device::State before, NetworkManager::Device::StateChangeReason reason);
     void vpnState(NetworkManager::VpnConnection::State state, NetworkManager::VpnConnection::StateChangeReason reason);
 
 private:
-    using Change = std::function<void(NMVariantMapMap &)>;
+    // changes the settings, given the secrets of before if they were asked for; false: leave them as they are
+    using Change = std::function<bool(NMVariantMapMap &, const QVariantMap &)>;
+    // what a change does to the password
+    enum class Secrets { Kept, Replaced, PutBack };
 
     void read();
     void readWifi();
     void listen();
     struct Attempt {
-        QString name;
-        QString device;
+        quint64 id = 0; // (the name alone does not tell an attempt from the next)
+        QString name{};
+        QString device{};
         bool isNew = false;
         bool begun = false; // (NetworkManager has started on it)
-        QString connection;
-        QString active;
+        bool newPassword = false; // (of a known network)
+        QString connection{};
+        QString uuid{};
+        QString active{};
+        QVariantMap previous{}; // (its password of before)
+        int awaited = 0; // (new connections that Plasma's module has asked for and that have not appeared yet)
+        QElapsedTimer since{}; // (when it was given up)
     };
+    void begin(Attempt attempt);
+    bool isAttempt(const NetworkManager::Device *device);
+    void activate(const QString &accessPoint);
     void endAttempt(const QString &reason);
-    bool undo(const Attempt &attempt, bool remove);
-    void dropLate();
+    void undo(const Attempt &attempt, bool remove);
+    void forget(const QString &connection, const QString &name);
+    void leave(const QString &active, const QString &name);
+    void putBack(const QString &connection, const QString &name);
+    void tidyLeftovers();
     // reads the saved connection, changes it and writes it back; done(false) if it could not
-    void amend(const QString &connection, const Change &change, const std::function<void(bool)> &done);
-    void amendNow(const QString &connection, const Change &change, const std::function<void(bool)> &done);
+    void amend(const QString &connection, const Change &change, Secrets secrets, const std::function<void(bool)> &done);
+    void amendNow(const QString &connection, const Change &change, Secrets secrets, const std::function<void(bool)> &done);
+    void whenAnswered(const QDBusPendingCall &call, const std::function<void(const QDBusPendingCall &)> &then);
     void whenRefused(const QDBusPendingCall &call, const std::function<void()> &then);
 
     Nearby m_nearby;
@@ -121,9 +142,11 @@ private:
     QTimer m_patience;
     QTimer m_vpnPatience;
     Attempt m_attempt;
-    Attempt m_dropped; // (ended before NetworkManager had begun on it)
-    QElapsedTimer m_droppedAt;
-    QString m_removed; // (the connection of a failed attempt, that NetworkManager takes a moment to delete)
+    quint64 m_attempts = 0;
+    QList<Attempt> m_dropped; // (given up before their connection had appeared)
+    QHash<QString, Attempt> m_leftovers; // (by uuid; NetworkManager went away in the middle of them)
+    QHash<QString, Attempt> m_previous; // (by connection: whose password is to be put back, unless the new one proves right)
+    QSet<QString> m_removed; // (the connections of failed attempts, that NetworkManager takes a moment to delete)
     QHash<QString, QList<std::function<void()>>> m_amends; // (by connection; the first is being done)
     bool m_running = false;
     bool m_wifiCard = false;
