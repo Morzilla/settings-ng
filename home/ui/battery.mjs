@@ -14,3 +14,14 @@ export function hoursAndMinutes(seconds) {
 export function lowerLight(now) {
     return Math.max(10, Math.min(50, Math.round(now * 0.7 / 5) * 5));
 }
+
+// The profile to propose for when it is plugged in again: the one in use now. Not if it is the saving one it goes to on
+// battery too: it was left there the last time, and there would be nothing to go back to.
+export function returnProfile(now, onBattery, profiles) {
+    return now === "power-saver" && onBattery === now && profiles.includes("balanced") ? "balanced" : now;
+}
+
+// and the light: the one of now, if it is higher than on battery
+export function returnLight(now, onBattery) {
+    return now > onBattery ? now : Math.max(80, onBattery);
+}
