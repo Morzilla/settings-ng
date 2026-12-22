@@ -88,6 +88,7 @@ Rectangle {
             tint: look.bad
             text: details.t("Your panels, with their widgets, and what is on the desktop are deleted for good: “Undo” does not bring them back.",
                             "I tuoi pannelli, con i loro widget, e quello che c'è sulla scrivania vengono eliminati per sempre: «Annulla» non li riporta.")
+                  + (kcm.manyActivities ? details.t(" Nor the wallpapers of your other activities.", " E nemmeno gli sfondi delle altre attività.") : "")
         }
         RowLayout {
             Layout.alignment: Qt.AlignRight

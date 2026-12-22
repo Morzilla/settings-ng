@@ -53,11 +53,19 @@ class NgLook : public KQuickConfigModule
     Q_PROPERTY(QVariantMap pieces READ pieces NOTIFY changed)
     // what is being done: "theme", "mode", "accent", "undo"; empty: nothing
     Q_PROPERTY(QString busy READ busy NOTIFY busyChanged)
-    // what did not work, the same words
+    // what did not work: the same words, or why nothing was changed: "files" (KDE's cannot be written), "journal" (the way
+    // back could not be kept), "desktop" (Plasma does not answer), "denied" (by who manages the computer); "half": an undo
+    // that stopped half way
     Q_PROPERTY(QString failure READ failure NOTIFY busyChanged)
-    // what can be taken back, newest first: "kind", "name", "layout", "replaced" (the
-    // parts chosen on their own that it replaced)
+    // what can be taken back, newest first: "kind", "name", "layout", "unknown" (a wallpaper that could not be read
+    // before), "replaced" (the parts chosen on their own that it replaced)
     Q_PROPERTY(QVariantList undoable READ undoable NOTIFY undoableChanged)
+    // the wallpaper that an undo has still to put back, empty when there is none: "why" ("shell": Plasma does not answer,
+    // "activity": it is another activity's, "screen": its screen is not there, "there": it can be done), "name" (of the
+    // activity), "kept" (whether it is remembered once the page is closed)
+    Q_PROPERTY(QVariantMap owed READ owed NOTIFY undoableChanged)
+    // each activity has its own wallpapers, and new panels take them all away
+    Q_PROPERTY(bool manyActivities READ manyActivities NOTIFY wallpaperChanged)
 
 public:
     NgLook(QObject *parent, const KPluginMetaData &data);
@@ -79,6 +87,8 @@ public:
     QString busy() const;
     QString failure() const;
     QVariantList undoable() const;
+    QVariantMap owed() const;
+    bool manyActivities() const;
 
     Q_INVOKABLE void setMode(const QString &mode);
     // the theme of the day or of the night, while the change is automatic
@@ -88,7 +98,9 @@ public:
     Q_INVOKABLE void setAccent(const QString &source, const QColor &colour = QColor());
     // the last "count" changes
     Q_INVOKABLE void undo(int count);
-    Q_INVOKABLE void keep(); // (no more undo)
+    Q_INVOKABLE void putWallpaper(); // (the one owed)
+    // no more undo; after a change that was not made at all, only the message goes
+    Q_INVOKABLE void keep();
     Q_INVOKABLE void openPage(const QString &pluginId);
     Q_INVOKABLE void refresh();
 
@@ -112,9 +124,19 @@ private:
     void settle(int waited);
     void finish(const LookUndo::Shot &after);
     void fail();
+    // nothing was changed: why
+    void refuse(const QString &why);
+    bool isAllowed(const QString &page);
+    // the change or the undo is over
+    void rest();
+    // sends the owed wallpapers to Plasma and looks whether it has them, "times" times at the most
+    void putOwed(int times, int pause, const QList<LookUndo::Owed> &sent = {});
+    // settles the ones that Plasma has, says why of the others, and gives the ones that can be sent
+    QList<LookUndo::Owed> judgeOwed(const QList<LookUndo::Owed> &sent = {});
     void read();
     void readNext();
     void askWallpapers(const std::function<void()> &done);
+    void askScreens(const std::function<void()> &done);
     QVariantMap describeWallpaper(const QVariantMap &answer) const;
 
     QList<NgThemes::Theme> m_installed;
@@ -137,7 +159,12 @@ private:
     QString m_failure;
 
     LookUndo m_undo;
-    LookUndo::Wallpapers m_wallpapers;
+    LookUndo::Wallpapers m_wallpapers; // of the activity in use
+    QString m_activity;
+    QStringList m_activities; // all of them
+    bool m_shellAnswers = false;
+    QString m_owedWhy;
+    QString m_owedActivity; // its name
     // the change that is being made
     struct {
         LookUndo::Pending what;
