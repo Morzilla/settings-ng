@@ -86,7 +86,8 @@ KDE's System Settings, reorganised for the NG desktop: a program of its own,
   at a glance; the theme in one click; the pages used most; a few things worth
   a look.
 - A page for the look: light or dark, the colour, the themes and the wallpaper,
-  with an undo that puts everything back.
+  with an undo that puts the settings back as they were (not the panels, if one
+  has asked for the theme's: the page says so before).
 - New pages for sound (Devices & volumes), screens, the night light, Bluetooth,
   mouse and touchpad, and power and battery.
 - Check-up: how the computer is doing, and a history of the settings that

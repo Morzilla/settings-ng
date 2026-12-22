@@ -556,6 +556,17 @@ KCM.SimpleKCM {
                                 }
                             }
                         }
+                        QQC2.Label {
+                            visible: kcm.lookFailure.length > 0
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            font: Kirigami.Theme.smallFont
+                            Accessible.role: Accessible.AlertMessage
+                            Accessible.name: text
+                            text: kcm.lookFailure === "journal"
+                                ? root.t("Nothing was changed: how it is now could not be saved, and there would be no undo. The disk may be full.", "Non è cambiato niente: non si è potuto salvare com'è adesso, e non si potrebbe annullare. Forse il disco è pieno.")
+                                : root.t("It could not be applied.", "Non si è potuto applicare.")
+                        }
                         // the way back, and what else has changed
                         QQC2.Label {
                             readonly property var words: ({
