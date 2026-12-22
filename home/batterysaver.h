@@ -18,7 +18,7 @@
 
 // The guided path "Make the battery last longer": what is using it, and what KDE does when the computer runs on
 // battery (PowerDevil's own settings, the "Battery" ones), with an undo. PowerDevil does not put the profile and the
-// brightness back when it is plugged in again, unless they are set for that too: the page says so.
+// brightness back when it is plugged in again, unless they are set for that too (the "AC" ones): the page can do it.
 class BatterySaver : public QObject
 {
     Q_OBJECT
@@ -41,8 +41,8 @@ class BatterySaver : public QObject
     // the brightness of the computer's own screen now, in per cent; -1: there is none that can be changed
     Q_PROPERTY(int brightness READ brightness NOTIFY changed)
     // what is set for when it runs on battery: "profile" (empty: none), "brightness" (-1: none), "dim" and "off"
-    // (seconds; 0: never), "locked" (by who manages the computer); and for when it is plugged in "pluggedProfile" and
-    // "pluggedBrightness", only to say what happens then
+    // (seconds; 0: never), "locked" (by who manages the computer); and for when it is plugged in "pluggedProfile",
+    // "pluggedBrightness" and "pluggedLocked"
     Q_PROPERTY(QVariantMap settings READ settings NOTIFY changed)
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY changed)
