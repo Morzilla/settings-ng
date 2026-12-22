@@ -9,7 +9,9 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+#include "batterysaver.h"
 #include "reading.h"
+#include "secondscreen.h"
 
 // Settings NG's home: the state of the computer at a glance, a search over every page, the pages used most and a few
 // things worth a look. Shown when the program opens, in place of KDE's Quick Settings.
@@ -32,6 +34,9 @@ class NgHome : public KQuickConfigModule
     Q_PROPERTY(QString darkPreview READ darkPreview CONSTANT)
     // the guided path "Read text and windows better"
     Q_PROPERTY(Reading *reading READ reading CONSTANT)
+    // the guided paths "Use a second screen" and "Make the battery last longer"
+    Q_PROPERTY(SecondScreen *secondScreen READ secondScreen CONSTANT)
+    Q_PROPERTY(BatterySaver *batterySaver READ batterySaver CONSTANT)
 
 public:
     NgHome(QObject *parent, const KPluginMetaData &data);
@@ -47,6 +52,8 @@ public:
     QString lightPreview() const;
     QString darkPreview() const;
     Reading *reading();
+    SecondScreen *secondScreen();
+    BatterySaver *batterySaver();
 
     Q_INVOKABLE void open(const QString &pluginId);
     Q_INVOKABLE void setLook(const QString &look);
@@ -73,6 +80,8 @@ private:
     bool m_checking = false;
     bool m_checkAgain = false;
     Reading *m_reading = nullptr;
+    SecondScreen *m_secondScreen = nullptr;
+    BatterySaver *m_batterySaver = nullptr;
     QString lightPackage() const;
     QString darkPackage() const;
 };

@@ -56,11 +56,11 @@ KCM.SimpleKCM {
     readonly property var groups: [
         { name: t("Connect", "Collegare"), goals: [
             goal("Bluetooth headphones or speakers", "Cuffie o altoparlanti Bluetooth", "pair them, find them again", "associarle, ritrovarle", "#4a55c9", "network-bluetooth-symbolic", "kcm_bluetooth",
-                 "bluetooth headset earbuds pair associa cuffie auricolari non si sentono audio"),
+                 "bluetooth headset earbuds pair associa cuffie auricolari non si sentono audio", "Headphones.qml"),
             goal("Add a printer", "Aggiungere una stampante", "also on the network", "anche in rete", "#5a6b8c", "printer-symbolic", "kcm_printer_manager",
                  "printer print stampa stampare scanner"),
             goal("Use a second screen", "Usare un secondo schermo", "beside, the same, or only that one", "accanto, uguale o solo quello", "#6a5ad8", "video-display-symbolic", "kcm_ngscreens",
-                 "monitor display projector proiettore tv televisore hdmi duplica estendi schermo esterno"),
+                 "monitor display projector proiettore tv televisore hdmi duplica estendi schermo esterno", "SecondScreen.qml"),
             goal("Connect to a network", "Collegarsi a una rete", "Wi‑Fi, cable, phone hotspot", "Wi‑Fi, cavo, hotspot del telefono", "#3f8fd9", "network-wireless-symbolic", "kcm_networkmanagement",
                  "wifi wi-fi internet rete password hotspot ethernet cavo vpn non va internet")
         ] },
@@ -72,7 +72,7 @@ KCM.SimpleKCM {
             goal("Rest the eyes in the evening", "Riposare gli occhi la sera", "warm light by itself", "luce calda da sola", "#6a5ad8", "redshift-status-on", "kcm_nightlight",
                  "night light evening warm blue eyes bright sera notte luce calda occhi blu luminoso troppo luminoso"),
             goal("Make the battery last longer", "Far durare di più la batteria", "what uses it, what to change", "cosa consuma, cosa cambiare", "#2f9e6a", "battery-symbolic", "kcm_powerdevilprofilesconfig",
-                 "battery power energy sleep suspend batteria energia dura poco consumo sospensione spegnimento")
+                 "battery power energy sleep suspend batteria energia dura poco consumo sospensione spegnimento", "BatteryLonger.qml")
         ] },
         { name: t("Work faster", "Lavorare più veloce"), goals: [
             goal("Keyboard shortcuts", "Scorciatoie da tastiera", "learn and change them", "impararle e cambiarle", "#5a6b8c", "input-keyboard-symbolic", "kcm_keys",

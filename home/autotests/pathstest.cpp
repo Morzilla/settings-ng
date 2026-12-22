@@ -1,0 +1,590 @@
+/*
+    SPDX-FileCopyrightText: 2026 Morzilla
+    SPDX-License-Identifier: GPL-2.0-or-later
+*/
+// The logic of the guided paths: the second screen on configurations made here (no screen is touched), the battery on
+// a scratch folder and a private bus with a stand-in for PowerDevil and UPower, the headphones' small module.
+#include "batterysaver.h"
+#include "secondscreen.h"
+
+#include <KConfig>
+#include <KConfigGroup>
+#include <KScreen/Mode>
+#include <KScreen/Output>
+#include <KScreen/Screen>
+
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusVariant>
+#include <QDBusVirtualObject>
+#include <QDir>
+#include <QFile>
+#include <QJSEngine>
+#include <QProcess>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+
+using namespace Qt::StringLiterals;
+
+namespace
+{
+KScreen::OutputPtr output(int id, const QString &name, const QSize &size, const QPoint &pos, bool enabled, int priority, KScreen::Output::Type type = KScreen::Output::HDMI)
+{
+    const KScreen::ModePtr mode(new KScreen::Mode);
+    mode->setId(u"m%1"_s.arg(id));
+    mode->setSize(size);
+    mode->setRefreshRate(60);
+    const KScreen::OutputPtr out(new KScreen::Output);
+    out->setId(id);
+    out->setName(name);
+    out->setType(type);
+    out->setConnected(true);
+    out->setCapabilities(KScreen::Output::Capability::Disable);
+    out->setModes({{mode->id(), mode}});
+    out->setPreferredModes({mode->id()});
+    if (enabled) {
+        out->setCurrentModeId(mode->id());
+    }
+    out->setPos(pos);
+    out->setPriority(priority);
+    out->setEnabled(enabled);
+    return out;
+}
+
+KScreen::ConfigPtr desk(const QList<KScreen::OutputPtr> &outputs)
+{
+    const KScreen::ConfigPtr config(new KScreen::Config);
+    const KScreen::ScreenPtr screen(new KScreen::Screen);
+    screen->setMaxSize({16000, 16000});
+    screen->setMaxActiveOutputsCount(8);
+    config->setScreen(screen);
+    for (const auto &out : outputs) {
+        config->addOutput(out);
+    }
+    return config;
+}
+
+// a laptop at 125 % with a television plugged in and off
+KScreen::ConfigPtr laptop()
+{
+    const auto panel = output(1, u"eDP-1"_s, {1920, 1200}, {0, 0}, true, 1, KScreen::Output::Panel);
+    panel->setScale(1.25);
+    return desk({panel, output(2, u"HDMI-A-1"_s, {3840, 2160}, {0, 0}, false, 0)});
+}
+
+KScreen::OutputPtr named(const KScreen::ConfigPtr &config, const QString &name)
+{
+    for (const auto &out : config->outputs()) {
+        if (out->name() == name) {
+            return out;
+        }
+    }
+    return {};
+}
+
+// all that must come back, in words
+QString stateOf(const KScreen::ConfigPtr &config)
+{
+    QStringList all;
+    for (const auto &out : config->outputs()) {
+        if (!out->isConnected()) {
+            continue;
+        }
+        const auto source = out->replicationSource() ? config->output(out->replicationSource())->name() : u"-"_s;
+        all << (out->isEnabled() ? u"%1 %2 %3,%4 x%5 p%6 =%7"_s.arg(out->name(), out->currentModeId()).arg(out->pos().x()).arg(out->pos().y()).arg(out->scale()).arg(out->priority()).arg(source)
+                                 : QString(out->name() + u" off"_s));
+    }
+    all.sort();
+    return all.join(u"; "_s);
+}
+
+// the path with a desk of its own in place of the screens
+class Desk : public SecondScreen
+{
+public:
+    KScreen::ConfigPtr real = laptop();
+    QString refuse;
+    QStringList detached;
+    bool answers = true;
+
+    Desk()
+    {
+        m_timer.setInterval(10);
+        readScreens();
+    }
+    void readScreens() override
+    {
+        screensRead(real->clone(), {});
+    }
+    void applyScreens(const KScreen::ConfigPtr &config) override
+    {
+        if (refuse.isEmpty()) {
+            real = config->clone();
+        }
+        if (answers) {
+            screensApplied(std::exchange(refuse, {}));
+        }
+    }
+    void restoreDetached(const QStringList &arguments) override
+    {
+        detached = arguments;
+    }
+    void pull(const QString &name)
+    {
+        // (as KWin does: the screen that is left is turned on)
+        named(real, name)->setConnected(false);
+        named(real, name)->setEnabled(false);
+        readScreens();
+    }
+};
+
+// PowerDevil, its screen brightness and UPower, as far as the path needs them
+class FakePower : public QDBusVirtualObject
+{
+public:
+    QString config;
+    bool deaf = false;
+    bool battery = true;
+    uint state = 2;
+    QString profile = u"balanced"_s;
+    int brightness = 8000;
+    QStringList calls;
+
+    QString introspect(const QString &) const override
+    {
+        return {};
+    }
+    QString set(const QString &group, const QString &key) const
+    {
+        return KConfig(config, KConfig::SimpleConfig).group(u"Battery"_s).group(group).readEntry(key, QString());
+    }
+    bool handleMessage(const QDBusMessage &message, const QDBusConnection &bus) override
+    {
+        const QString member = message.member();
+        const QString path = message.path();
+        const auto answer = [&](const QVariant &value) {
+            return bus.send(message.createReply(value));
+        };
+        if (path.startsWith("/org/kde/Solid"_L1) && deaf) {
+            return bus.send(message.createErrorReply(QDBusError::ServiceUnknown, u"no"_s));
+        }
+        if (path == "/org/freedesktop/UPower/devices/DisplayDevice"_L1) {
+            return answer(QVariantMap{{u"Type"_s, battery ? 2u : 0u}, {u"IsPresent"_s, battery}, {u"Percentage"_s, 63.0}, {u"State"_s, state}, {u"EnergyRate"_s, 8.4}, {u"TimeToEmpty"_s, qlonglong(state == 2 ? 9000 : 0)}});
+        }
+        if (member == "refreshStatus"_L1) {
+            // (as PowerDevil on battery: what has a value is applied, the rest stays where it is)
+            calls << member;
+            if (state == 2) {
+                const QString wanted = set(u"Performance"_s, u"PowerProfile"_s);
+                profile = wanted.isEmpty() ? profile : wanted;
+                if (set(u"Display"_s, u"UseProfileSpecificDisplayBrightness"_s) == "true"_L1) {
+                    brightness = set(u"Display"_s, u"DisplayBrightness"_s).toInt() * 100;
+                }
+            }
+            return bus.send(message.createReply());
+        }
+        if (member == "profileChoices"_L1) {
+            return answer(QStringList{u"power-saver"_s, u"balanced"_s, u"performance"_s});
+        }
+        if (member == "currentProfile"_L1) {
+            return answer(path.endsWith("PowerProfile"_L1) ? profile : u"Battery"_s);
+        }
+        if (member == "setProfile"_L1) {
+            calls << member;
+            profile = message.arguments().at(0).toString();
+            return bus.send(message.createReply());
+        }
+        if (member == "SetBrightness"_L1) {
+            calls << member;
+            brightness = message.arguments().at(0).toInt();
+            return bus.send(message.createReply());
+        }
+        if (member == "GetAll"_L1 && path == "/org/kde/ScreenBrightness"_L1) {
+            return answer(QVariantMap{{u"DisplaysDBusNames"_s, QStringList{u"display0"_s, u"display1"_s}}});
+        }
+        if (member == "GetAll"_L1 && path.startsWith("/org/kde/ScreenBrightness/"_L1)) {
+            const bool own = path.endsWith(u'1');
+            return answer(QVariantMap{{u"IsInternal"_s, own}, {u"Brightness"_s, own ? brightness : 1}, {u"MaxBrightness"_s, own ? 10000 : 100}});
+        }
+        return bus.send(message.createErrorReply(QDBusError::UnknownMethod, member));
+    }
+};
+}
+
+class PathsTest : public QObject
+{
+    Q_OBJECT
+
+    QTemporaryDir m_dir;
+    QProcess m_bus;
+    FakePower m_power;
+
+    QString rc() const
+    {
+        return m_dir.path() + u"/config/powerdevilrc"_s;
+    }
+    QByteArray saved() const
+    {
+        QFile file(rc());
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    }
+    void save(const QByteArray &text)
+    {
+        QVERIFY(QDir().mkpath(m_dir.path() + u"/config"_s));
+        QFile file(rc());
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(text);
+    }
+
+private Q_SLOTS:
+    void initTestCase()
+    {
+        QFile conf(m_dir.path() + u"/bus.conf"_s);
+        QVERIFY(conf.open(QIODevice::WriteOnly));
+        conf.write("<!DOCTYPE busconfig PUBLIC \"-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN\" \"http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd\">\n"
+                   "<busconfig><type>session</type><listen>unix:dir=" + m_dir.path().toUtf8() + "</listen><auth>EXTERNAL</auth><policy context=\"default\">"
+                   "<allow send_destination=\"*\" eavesdrop=\"true\"/><allow eavesdrop=\"true\"/><allow own=\"*\"/></policy></busconfig>\n");
+        conf.close();
+        m_bus.start(u"dbus-daemon"_s, {u"--config-file="_s + conf.fileName(), u"--print-address"_s, u"--nofork"_s});
+        QVERIFY(m_bus.waitForReadyRead(5000));
+        const QByteArray address = m_bus.readLine().trimmed();
+        qputenv("DBUS_SESSION_BUS_ADDRESS", address);
+        qputenv("DBUS_SYSTEM_BUS_ADDRESS", address);
+        qputenv("XDG_CONFIG_HOME", QFile::encodeName(m_dir.path() + u"/config"_s));
+        qputenv("XDG_CONFIG_DIRS", QFile::encodeName(m_dir.path() + u"/system"_s));
+        qputenv("XDG_CACHE_HOME", QFile::encodeName(m_dir.path() + u"/cache"_s));
+        m_power.config = rc();
+        QDBusConnection fake = QDBusConnection::connectToBus(QString::fromLatin1(address), u"fake"_s);
+        QVERIFY(fake.registerVirtualObject(u"/"_s, &m_power, QDBusConnection::SubPath));
+        for (const QString &name : {u"org.freedesktop.UPower"_s, u"org.kde.Solid.PowerManagement"_s, u"org.kde.Solid.PowerManagement.PolicyAgent"_s, u"org.kde.ScreenBrightness"_s}) {
+            QVERIFY(fake.registerService(name));
+        }
+    }
+    void init()
+    {
+        m_power.deaf = false;
+        m_power.battery = true;
+        m_power.state = 2;
+        m_power.profile = u"balanced"_s;
+        m_power.brightness = 8000;
+        m_power.calls.clear();
+    }
+    void cleanupTestCase()
+    {
+        QDBusConnection::disconnectFromBus(u"fake"_s);
+        m_bus.terminate();
+        QVERIFY(m_bus.waitForFinished(5000));
+    }
+
+    // --- the second screen ---
+
+    void arrangement_data()
+    {
+        QTest::addColumn<QString>("use");
+        QTest::addColumn<QString>("state");
+        // (1920x1200 at 125 % takes 1536x960 of the desktop)
+        QTest::newRow("right") << u"right"_s << u"HDMI-A-1 m2 1536,0 x1 p3 =-; eDP-1 m1 0,0 x1.25 p1 =-"_s;
+        QTest::newRow("left") << u"left"_s << u"HDMI-A-1 m2 0,0 x1 p3 =-; eDP-1 m1 3840,0 x1.25 p1 =-"_s;
+        QTest::newRow("same") << u"same"_s << u"HDMI-A-1 m2 0,0 x1 p3 =eDP-1; eDP-1 m1 0,0 x1.25 p1 =-"_s;
+        QTest::newRow("only") << u"only"_s << u"HDMI-A-1 m2 0,0 x1 p1 =-; eDP-1 off"_s;
+    }
+    void arrangement()
+    {
+        QFETCH(QString, use);
+        QFETCH(QString, state);
+        const auto config = laptop();
+        QCOMPARE(SecondScreen::useOf(config, u"eDP-1"_s, u"HDMI-A-1"_s), u"off"_s);
+        QVERIFY(SecondScreen::arrange(config, u"eDP-1"_s, u"HDMI-A-1"_s, use));
+        QCOMPARE(stateOf(config), state);
+        QCOMPARE(SecondScreen::useOf(config, u"eDP-1"_s, u"HDMI-A-1"_s), use);
+        // from each one to every other
+        for (const QString &other : {u"right"_s, u"left"_s, u"same"_s, u"only"_s}) {
+            const auto next = config->clone();
+            QVERIFY(SecondScreen::arrange(next, u"eDP-1"_s, u"HDMI-A-1"_s, other));
+            QCOMPARE(SecondScreen::useOf(next, u"eDP-1"_s, u"HDMI-A-1"_s), other);
+        }
+    }
+
+    void arrangementRefused()
+    {
+        const auto config = laptop();
+        const QString before = stateOf(config);
+        QVERIFY(!SecondScreen::arrange(config, u"eDP-1"_s, u"DP-9"_s, u"right"_s));
+        QVERIFY(!SecondScreen::arrange(config, u"eDP-1"_s, u"eDP-1"_s, u"right"_s));
+        QCOMPARE(stateOf(config), before);
+        const auto fixed = config->clone();
+        named(fixed, u"eDP-1"_s)->setCapabilities({}); // (it cannot be turned off)
+        QVERIFY(!SecondScreen::arrange(fixed, u"eDP-1"_s, u"HDMI-A-1"_s, u"only"_s));
+        named(config, u"HDMI-A-1"_s)->setModes({});
+        QVERIFY(!SecondScreen::arrange(config, u"eDP-1"_s, u"HDMI-A-1"_s, u"right"_s));
+    }
+
+    // a third screen is neither covered nor moved from its place beside the first
+    void threeScreens()
+    {
+        const auto config = desk({output(1, u"DP-1"_s, {1920, 1080}, {0, 0}, true, 1), output(2, u"DP-2"_s, {1920, 1080}, {1920, 0}, true, 2), output(3, u"DP-3"_s, {1280, 1024}, {}, false, 0)});
+        auto right = config->clone();
+        QVERIFY(SecondScreen::arrange(right, u"DP-1"_s, u"DP-3"_s, u"right"_s));
+        QCOMPARE(named(right, u"DP-3"_s)->pos(), QPoint(3840, 0));
+        auto left = config->clone();
+        QVERIFY(SecondScreen::arrange(left, u"DP-1"_s, u"DP-3"_s, u"left"_s));
+        QCOMPARE(named(left, u"DP-3"_s)->pos(), QPoint(0, 0));
+        QCOMPARE(named(left, u"DP-1"_s)->pos(), QPoint(1280, 0));
+        QCOMPARE(named(left, u"DP-2"_s)->pos(), QPoint(3200, 0));
+    }
+
+    void tryGoesBack()
+    {
+        Desk path;
+        QCOMPARE(path.first(), u"eDP-1"_s);
+        QCOMPARE(path.second(), u"HDMI-A-1"_s);
+        const QString before = stateOf(path.real);
+        for (const QString &use : {u"right"_s, u"same"_s, u"only"_s}) {
+            path.tryUse(use);
+            QCOMPARE(path.trying(), 15);
+            QCOMPARE(path.now(), use);
+            QTRY_COMPARE_WITH_TIMEOUT(path.trying(), 0, 3000);
+            QCOMPARE(stateOf(path.real), before);
+            QCOMPARE(path.now(), u"off"_s);
+            QVERIFY(!path.canUndo());
+        }
+        path.tryUse(u"only"_s);
+        path.stopTrying();
+        QCOMPARE(stateOf(path.real), before);
+    }
+
+    void keptThenUndone()
+    {
+        Desk path;
+        const QString before = stateOf(path.real);
+        path.tryUse(u"left"_s);
+        path.keep();
+        QCOMPARE(path.trying(), 0);
+        QTest::qWait(300); // (longer than a whole try)
+        QCOMPARE(path.now(), u"left"_s);
+        QVERIFY(path.canUndo());
+        path.leave(); // (kept: nothing is taken back)
+        QVERIFY(path.detached.isEmpty());
+
+        path.undo();
+        QCOMPARE(path.now(), u"left"_s); // (the undo ended with the page)
+        path.tryUse(u"same"_s);
+        path.keep();
+        path.undo();
+        QCOMPARE(path.now(), u"left"_s);
+        QVERIFY(!path.canUndo());
+        QVERIFY(stateOf(path.real) != before);
+    }
+
+    void leftDuringATry()
+    {
+        Desk path;
+        path.tryUse(u"only"_s);
+        path.leave();
+        QCOMPARE(path.trying(), 0);
+        QCOMPARE(path.detached, (QStringList{u"output.eDP-1.enable"_s, u"output.eDP-1.mode.m1"_s, u"output.eDP-1.position.0,0"_s, u"output.eDP-1.mirror.none"_s, u"output.eDP-1.priority.1"_s, u"output.HDMI-A-1.disable"_s}));
+    }
+
+    void unpluggedDuringATry()
+    {
+        Desk path;
+        path.tryUse(u"only"_s);
+        path.pull(u"HDMI-A-1"_s);
+        QCOMPARE(path.trying(), 0);
+        QVERIFY(path.unplugged());
+        QVERIFY(named(path.real, u"eDP-1"_s)->isEnabled());
+        QVERIFY(path.second().isEmpty());
+        QVERIFY(!path.canUndo());
+    }
+
+    // what is there now is not what was there before: one screen at least stays on
+    void restoreNeverDark()
+    {
+        const auto before = laptop();
+        QVERIFY(SecondScreen::arrange(before, u"eDP-1"_s, u"HDMI-A-1"_s, u"only"_s));
+        const auto now = laptop();
+        named(now, u"HDMI-A-1"_s)->setConnected(false);
+        SecondScreen::restore(now, before);
+        QVERIFY(named(now, u"eDP-1"_s)->isEnabled());
+    }
+
+    void refusedByTheScreens()
+    {
+        Desk path;
+        const QString before = stateOf(path.real);
+        path.refuse = u"no"_s;
+        path.tryUse(u"right"_s);
+        QCOMPARE(path.trying(), 0);
+        QCOMPARE(path.error(), u"no"_s);
+        QCOMPARE(stateOf(path.real), before);
+        QVERIFY(!path.canUndo());
+        // while they have not answered nothing can be kept
+        path.answers = false;
+        path.tryUse(u"right"_s);
+        path.keep();
+        QVERIFY(path.trying() > 0);
+    }
+
+    // --- the battery ---
+
+    void batteryFacts()
+    {
+        save({});
+        BatterySaver saver;
+        saver.start();
+        QTRY_VERIFY(saver.ready() && saver.brightness() >= 0 && !saver.profiles().isEmpty());
+        QVERIFY(saver.hasBattery());
+        QCOMPARE(saver.facts(), (QVariantMap{{u"percent"_s, 63}, {u"onBattery"_s, true}, {u"watts"_s, 8.4}, {u"seconds"_s, 9000}}));
+        QCOMPARE(saver.brightness(), 80); // (the computer's own screen, not the other one)
+        QCOMPARE(saver.settings(), (QVariantMap{{u"profile"_s, QString()}, {u"brightness"_s, -1}, {u"dim"_s, 120}, {u"off"_s, 300}, {u"locked"_s, false}}));
+        // plugged in: what goes in is not what is used, and is not told as such
+        m_power.state = 1;
+        saver.start();
+        QTRY_COMPARE(saver.facts(), (QVariantMap{{u"percent"_s, 63}, {u"onBattery"_s, false}}));
+        m_power.battery = false;
+        saver.start();
+        QTRY_VERIFY(!saver.hasBattery());
+        QVERIFY(saver.facts().isEmpty());
+    }
+
+    void batteryApplyAndUndo()
+    {
+        const QByteArray mine = "[AC][Display]\nDimDisplayIdleTimeoutSec=600\n\n[Battery][Display]\nDimDisplayIdleTimeoutSec=240\n";
+        save(mine);
+        BatterySaver saver;
+        saver.start();
+        QTRY_VERIFY(saver.ready() && saver.brightness() == 80 && saver.currentProfile() == "balanced"_L1);
+        saver.apply({{u"profile"_s, u"power-saver"_s}, {u"brightness"_s, 40}, {u"dim"_s, 60}, {u"off"_s, 0}});
+        QVERIFY(saver.busy());
+        QTRY_VERIFY(!saver.busy());
+        QCOMPARE(saver.error(), QString());
+        QCOMPARE(saver.settings(), (QVariantMap{{u"profile"_s, u"power-saver"_s}, {u"brightness"_s, 40}, {u"dim"_s, 60}, {u"off"_s, 0}, {u"locked"_s, false}}));
+        QTRY_COMPARE(saver.currentProfile(), u"power-saver"_s);
+        QTRY_COMPARE(saver.brightness(), 40);
+        QVERIFY(saved().contains("DimDisplayIdleTimeoutSec=600")); // (the plugged in ones are not touched)
+
+        saver.undo();
+        QTRY_VERIFY(!saver.busy());
+        QCOMPARE(KConfig(rc(), KConfig::SimpleConfig).group(u"Battery"_s).group(u"Display"_s).entryMap(), (QMap<QString, QString>{{u"DimDisplayIdleTimeoutSec"_s, u"240"_s}}));
+        QVERIFY(KConfig(rc(), KConfig::SimpleConfig).group(u"Battery"_s).group(u"Performance"_s).entryMap().isEmpty());
+        QTRY_COMPARE(m_power.profile, u"balanced"_s);
+        QTRY_COMPARE(m_power.brightness, 8000);
+        QVERIFY(!saver.canUndo());
+    }
+
+    // only what is asked is written, and what the user moved meanwhile is left alone
+    void batteryUndoLeavesTheRest()
+    {
+        save({});
+        BatterySaver saver;
+        saver.start();
+        QTRY_VERIFY(saver.brightness() == 80 && !saver.currentProfile().isEmpty());
+        saver.apply({{u"brightness"_s, 40}});
+        QVERIFY(!saved().contains("Dim"));
+        QVERIFY(!saved().contains("PowerProfile"));
+        QTRY_VERIFY(!saver.busy());
+        QCOMPARE(m_power.brightness, 4000);
+        m_power.brightness = 6000;
+        saver.undo();
+        QTRY_VERIFY(!saver.busy());
+        QTest::qWait(200);
+        QCOMPARE(m_power.brightness, 6000);
+        QVERIFY(!m_power.calls.contains(u"SetBrightness"_s));
+        QVERIFY(!m_power.calls.contains(u"setProfile"_s));
+    }
+
+    void batteryServiceSilent()
+    {
+        save({});
+        m_power.deaf = true;
+        BatterySaver saver;
+        saver.start();
+        QTRY_VERIFY(saver.ready());
+        saver.apply({{u"dim"_s, 30}});
+        QTRY_VERIFY(!saver.busy());
+        QCOMPARE(saver.error(), u"service"_s);
+        QCOMPARE(saver.settings()[u"dim"_s], QVariant(30));
+        QVERIFY(saver.canUndo());
+    }
+
+    void batteryLocked()
+    {
+        save("[Battery][Performance]\nPowerProfile[$i]=balanced\n");
+        const QByteArray before = saved();
+        BatterySaver saver;
+        QCOMPARE(saver.settings()[u"locked"_s], QVariant(true));
+        saver.apply({{u"profile"_s, u"power-saver"_s}, {u"dim"_s, 30}});
+        QCOMPARE(saver.error(), u"write"_s);
+        QVERIFY(!saver.canUndo());
+        QCOMPARE(saved(), before);
+    }
+
+    void programs()
+    {
+        QCOMPARE(BatterySaver::programOf(u"app-org.kde.kate-1234.scope"_s), u"org.kde.kate"_s);
+        QCOMPARE(BatterySaver::programOf(u"app-flatpak-org.telegram.desktop-99.scope"_s), u"org.telegram.desktop"_s);
+        QCOMPARE(BatterySaver::programOf(u"app-visual\\x2dstudio-5.scope"_s), u"visual-studio"_s);
+        QCOMPARE(BatterySaver::programOf(u"app-org.kde.dolphin@1a2b.service"_s), u"org.kde.dolphin"_s);
+        QCOMPARE(BatterySaver::programOf(u"app-firefox@autostart.service"_s), u"firefox"_s);
+        QCOMPARE(BatterySaver::programOf(u"obex.service"_s), QString());
+        const QString folder = m_dir.path() + u"/app.slice"_s;
+        const auto put = [&folder](const QString &unit, const QByteArray &text) {
+            QVERIFY(QDir().mkpath(folder + u'/' + unit));
+            QFile file(folder + u'/' + unit + u"/cpu.stat"_s);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write(text);
+        };
+        put(u"app-org.kde.kate-1.scope"_s, "usage_usec 1000\nuser_usec 900\n");
+        put(u"app-org.kde.kate-2.scope"_s, "usage_usec 500\n");
+        put(u"obex.service"_s, "usage_usec 7\n");
+        QCOMPARE(BatterySaver::processorTimes(folder), (QHash<QString, quint64>{{u"org.kde.kate"_s, 1500}}));
+        QVERIFY(BatterySaver::processorTimes({}).isEmpty());
+    }
+
+    // --- the headphones ---
+
+    void headphones()
+    {
+        QJSEngine engine;
+        const QJSValue module = engine.importModule(QStringLiteral(HEADPHONES));
+        QVERIFY2(!module.isError(), qPrintable(module.toString()));
+        const auto call = [&](const QString &name, const QVariantList &arguments) {
+            QJSValueList list;
+            for (const QVariant &argument : arguments) {
+                list << engine.toScriptValue(argument);
+            }
+            const QJSValue result = module.property(name).call(list);
+            return result.isError() ? QVariant(result.toString()) : result.toVariant();
+        };
+        const QString a2dp = u"0000110b-0000-1000-8000-00805f9b34fb"_s;
+        const QString le = u"0000184e-0000-1000-8000-00805f9b34fb"_s;
+        const auto isAudio = [&](uint deviceClass, const QString &icon, const QStringList &uuids) {
+            return call(u"isAudio"_s, {deviceClass, icon, uuids}).toBool();
+        };
+        QVERIFY(isAudio(0x240404, {}, {}));
+        QVERIFY(!isAudio(0x5a020c, u"phone"_s, {a2dp})); // (a phone sends sound)
+        QVERIFY(!isAudio(0x002580, u"input-mouse"_s, {}));
+        QVERIFY(isAudio(0, u"audio-headphones"_s, {}));
+        QVERIFY(isAudio(0, {}, {le}));
+        QVERIFY(isAudio(0, {}, {a2dp.toUpper()}));
+        QVERIFY(!isAudio(0, {}, {}));
+
+        const QString address = u"AA:BB:CC:DD:EE:FF"_s;
+        const auto isOutput = [&](const QString &name, const QVariantMap &properties) {
+            return call(u"isOutputOf"_s, {address, name, properties}).toBool();
+        };
+        QVERIFY(isOutput(u"bluez_output.AA_BB_CC_DD_EE_FF.1"_s, {}));
+        QVERIFY(isOutput(u"bluez_output.aa:bb:cc:dd:ee:ff"_s, {}));
+        QVERIFY(isOutput(u"bluez_sink.AA_BB_CC_DD_EE_FF.a2dp_sink"_s, {}));
+        QVERIFY(!isOutput(u"bluez_output.AA_BB_CC_DD_EE_F0.1"_s, {}));
+        QVERIFY(!isOutput(u"alsa_output.pci-0000_00_1f.3.analog-stereo"_s, {}));
+        QVERIFY(isOutput(u"x"_s, {{u"api.bluez5.address"_s, address}}));
+        QVERIFY(!call(u"isOutputOf"_s, {QString(), QString(), QVariantMap()}).toBool());
+        QCOMPARE(call(u"reasonOf"_s, {16}).toString(), u"refused"_s);
+        QCOMPARE(call(u"reasonOf"_s, {98}).toString(), u"silent"_s);
+    }
+};
+
+QTEST_GUILESS_MAIN(PathsTest)
+#include "pathstest.moc"

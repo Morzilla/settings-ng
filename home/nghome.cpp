@@ -290,6 +290,22 @@ Reading *NgHome::reading()
     return m_reading;
 }
 
+SecondScreen *NgHome::secondScreen()
+{
+    if (!m_secondScreen) {
+        m_secondScreen = new SecondScreen(this);
+    }
+    return m_secondScreen;
+}
+
+BatterySaver *NgHome::batterySaver()
+{
+    if (!m_batterySaver) {
+        m_batterySaver = new BatterySaver(this);
+    }
+    return m_batterySaver;
+}
+
 void NgHome::setLook(const QString &look)
 {
     KConfigGroup group = kdeGroup();
