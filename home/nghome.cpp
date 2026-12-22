@@ -21,6 +21,7 @@
 #include <PlasmaActivities/Stats/Terms>
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusInterface>
@@ -285,15 +286,65 @@ QStringList NgHome::lookReplaced() const
     return m_lookReplaced;
 }
 
+QString NgHome::lookFailure() const
+{
+    return m_lookFailure;
+}
+
 void NgHome::setLook(const QString &look)
 {
     if (!m_lookWanted.isEmpty()) {
         m_lookNext = look;
         return;
     }
-    if (look == NgThemes::mode()) {
+    const bool unfinished = LookUndo::ofUser().pending().has_value();
+    if (!unfinished && look == NgThemes::mode()) {
         return;
     }
+    m_lookWanted = look;
+    m_lookChangedHere = false;
+    m_lookReplaced.clear();
+    m_lookFailure.clear();
+    Q_EMIT lookChanged();
+    if (unfinished) {
+        endLook(0);
+    } else {
+        changeLook(look);
+    }
+}
+
+void NgHome::endLook(int waited)
+{
+    constexpr int Pause = 350;
+    constexpr int Quiet = 2500; // (who follows a change writes a little after it)
+    LookUndo undo = LookUndo::ofUser();
+    const auto pending = undo.pending();
+    const bool old = pending && QDateTime::currentMSecsSinceEpoch() - pending->time > 6000;
+    if (pending && (NgThemes::isWorking() || (!old && waited < Quiet))) {
+        QTimer::singleShot(Pause, this, [this, waited = NgThemes::isWorking() ? 0 : waited + Pause] {
+            endLook(waited);
+        });
+        return;
+    }
+    if (pending) {
+        const LookUndo::Shot now = undo.shot();
+        if (LookUndo::isDone(*pending, now)) {
+            // (whether the wallpapers changed is not known here: the undo looks before it puts one back)
+            undo.record(pending->kind, pending->name, pending->before, now, pending->layout ? pending->wallpapers : LookUndo::Wallpapers(), pending->layout,
+                        NgThemes::replaced(pending->own), pending->activity, pending->unknown);
+        } else {
+            undo.drop();
+        }
+    }
+    if (m_lookWanted == NgThemes::mode()) {
+        restLook();
+    } else {
+        changeLook(m_lookWanted);
+    }
+}
+
+void NgHome::changeLook(const QString &look)
+{
     // (the way back is noted for the page "Look", which offers it: also when this page is left at once)
     const NgThemes::Pair pair = NgThemes::pair(NgThemes::installed());
     const NgThemes::Theme theme = look == QLatin1String("auto") ? NgThemes::Theme() : NgThemes::theme(look == QLatin1String("dark") ? pair.dark : pair.light);
@@ -303,31 +354,36 @@ void NgHome::setLook(const QString &look)
     pending.name = theme.name;
     pending.own = NgThemes::ownParts();
     pending.expected = LookUndo::expectedOf(theme.id, theme.parts.value(QStringLiteral("colours")));
-    undo.begin(pending);
-
-    m_lookWanted = look;
-    m_lookChangedHere = false;
-    m_lookReplaced.clear();
-    Q_EMIT lookChanged();
-    NgThemes::setMode(look, this, [this](bool) {
+    if (!undo.begin(pending)) {
+        m_lookFailure = QStringLiteral("journal");
+        restLook();
+        return;
+    }
+    NgThemes::setMode(look, this, [this](bool well) {
         // (KWin, and Plasma for the theme of the hour, write a little later)
-        QTimer::singleShot(2500, this, &NgHome::noteLook);
+        QTimer::singleShot(2500, this, [this, well] {
+            noteLook(well);
+        });
     });
 }
 
-void NgHome::noteLook()
+void NgHome::noteLook(bool well)
 {
     LookUndo undo = LookUndo::ofUser();
     if (const auto pending = undo.pending()) {
-        const LookUndo::Shot now = undo.shot();
-        if (LookUndo::isDone(*pending, now)) {
-            m_lookReplaced = NgThemes::replaced(pending->own);
-            undo.record(pending->kind, pending->name, pending->before, now, {}, false, m_lookReplaced);
-            m_lookChangedHere = true;
-        } else {
-            undo.drop();
-        }
+        // (also when it did not go well: half of it may have been done, and can be taken back too)
+        const QStringList replaced = NgThemes::replaced(pending->own);
+        m_lookChangedHere = undo.record(pending->kind, pending->name, pending->before, undo.shot(), {}, false, replaced);
+        m_lookReplaced = m_lookChangedHere ? replaced : QStringList();
     }
+    if (!well) {
+        m_lookFailure = QStringLiteral("apply");
+    }
+    restLook();
+}
+
+void NgHome::restLook()
+{
     m_lookWanted.clear();
     Q_EMIT lookChanged();
     if (const QString next = std::exchange(m_lookNext, QString()); !next.isEmpty()) {

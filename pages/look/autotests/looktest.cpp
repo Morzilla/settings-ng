@@ -13,14 +13,47 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <cerrno>
+#include <cstdio>
+#include <dlfcn.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
 using namespace Qt::StringLiterals;
 
 namespace
 {
+// the disk refuses, at the moment a file takes its place, the ones whose path ends like this
+QByteArray refused;
+QByteArray closing; // a folder that may not be written any more from the first refusal on
+
+bool isRefused(const char *path)
+{
+    if (refused.isEmpty() || !QByteArray(path).endsWith(refused)) {
+        return false;
+    }
+    if (!closing.isEmpty()) {
+        chmod(closing.constData(), 0500);
+    }
+    errno = EROFS;
+    return true;
+}
+
 const QByteArray Globals =
     "[Colors:Window]\nBackgroundNormal=39,41,45\n\n[General]\nColorSchemeHash=aaa\nfont[$d]\n\n[KDE]\nLookAndFeelPackage=ng.dark\n\n[KFileDialog Settings]\nSort by=Name\n";
 const QByteArray ThemeGlobals = "[General]\nColorScheme=NgDark\n\n[KDE]\nwidgetStyle=BreezeNG\n";
 const QByteArray Ng = "[Common]\nAuroraBodyOpacity=49\nVariant=Aurora\n";
+}
+
+extern "C" Q_DECL_EXPORT int rename(const char *from, const char *to) noexcept
+{
+    static const auto real = reinterpret_cast<int (*)(const char *, const char *)>(dlsym(RTLD_NEXT, "rename"));
+    return isRefused(to) ? -1 : real(from, to);
+}
+extern "C" Q_DECL_EXPORT int unlink(const char *path) noexcept
+{
+    static const auto real = reinterpret_cast<int (*)(const char *)>(dlsym(RTLD_NEXT, "unlink"));
+    return isRefused(path) ? -1 : real(path);
 }
 
 class LookTest : public QObject
@@ -74,6 +107,8 @@ class LookTest : public QObject
 private Q_SLOTS:
     void init()
     {
+        refused.clear();
+        closing.clear();
         m_dir = std::make_unique<QTemporaryDir>();
         QDir().mkpath(m_dir->filePath(u"config"_s));
         qputenv("XDG_CONFIG_HOME", m_dir->filePath(u"config"_s).toUtf8());
@@ -97,8 +132,7 @@ private Q_SLOTS:
         QCOMPARE(undo.steps().size(), 1);
 
         QList<NgHistory::Change> changes;
-        LookUndo::Wallpapers walls;
-        QVERIFY(undo.undo(1, &changes, &walls));
+        QVERIFY(undo.undo(1, &changes) == LookUndo::Outcome::Done);
         QCOMPARE(get(config(u"kdedefaults/kdeglobals"_s)), ThemeGlobals);
         QCOMPARE(get(config(u"kdedefaults/package"_s)), "ng.dark"_ba);
         QCOMPARE(get(config(u"kdedefaults/plasmarc"_s)), "(none)"_ba); // (it was not there)
@@ -131,15 +165,14 @@ private Q_SLOTS:
             again.prune(again.shot());
             QCOMPARE(again.steps().size(), 2);
             QList<NgHistory::Change> changes;
-            LookUndo::Wallpapers walls;
-            QVERIFY(again.undo(first, &changes, &walls));
+            QVERIFY(again.undo(first, &changes) == LookUndo::Outcome::Done);
             QVERIFY(!changes.isEmpty());
-            QCOMPARE(walls.value(0).value(u"Image"_s).toString(), first == 1 ? u"of one"_s : u"mine"_s);
+            QCOMPARE(again.owed().value(0).wallpaper.value(u"Image"_s).toString(), first == 1 ? u"of one"_s : u"mine"_s);
             QCOMPARE(get(config(u"kdedefaults/package"_s)), first == 1 ? "one"_ba : "ng.dark"_ba);
             again.prune(again.shot());
             QCOMPARE(again.steps().size(), 2 - first);
             if (first == 1) {
-                QVERIFY(again.undo(1, &changes, &walls));
+                QVERIFY(again.undo(1, &changes) == LookUndo::Outcome::Done);
             }
             QCOMPARE(get(config(u"kdedefaults/kdeglobals"_s)), ThemeGlobals);
             QCOMPARE(again.shot().files.value(u"kdedefaults/kdeglobals"_s), start.files.value(u"kdedefaults/kdeglobals"_s));
@@ -165,8 +198,7 @@ private Q_SLOTS:
         QCOMPARE(undo.steps().size(), 0);
         set("7,8,9");
         QList<NgHistory::Change> changes;
-        LookUndo::Wallpapers walls;
-        QVERIFY(undo.undo(1, &changes, &walls));
+        QVERIFY(undo.undo(1, &changes) == LookUndo::Outcome::Done);
         QCOMPARE(get(config(u"kdeglobals"_s)), Globals);
     }
 
@@ -212,8 +244,7 @@ private Q_SLOTS:
         undo.prune(undo.shot());
         QCOMPARE(undo.steps().size(), 1);
         QList<NgHistory::Change> changes;
-        LookUndo::Wallpapers walls;
-        QVERIFY(undo.undo(1, &changes, &walls));
+        QVERIFY(undo.undo(1, &changes) == LookUndo::Outcome::Done);
         QCOMPARE(get(config(u"kdedefaults/kdeglobals"_s)), ThemeGlobals);
         QCOMPARE(get(config(u"kdedefaults/package"_s)), "ng.dark"_ba);
         QCOMPARE(get(config(u"kdedefaults/plasmarc"_s)), "(none)"_ba);
@@ -229,7 +260,7 @@ private Q_SLOTS:
         put(config(u"kdeglobals"_s), automatic(own));
         undo.record(u"mode"_s, QString(), again, undo.shot(), {}, false);
         put(config(u"kdeglobals"_s), automatic(own).replace("Theme=mine", "Theme=newer"));
-        QVERIFY(undo.undo(1, &changes, &walls));
+        QVERIFY(undo.undo(1, &changes) == LookUndo::Outcome::Done);
         QCOMPARE(undo.shot().files.value(u"kdeglobals"_s).value(u"Icons"_s).value(u"Theme"_s).raw, u"newer"_s);
     }
 
@@ -242,7 +273,7 @@ private Q_SLOTS:
         {
             LookUndo undo(m_dir->filePath(u"config"_s), store());
             before = undo.shot();
-            undo.begin({.kind = u"theme"_s, .name = u"Other"_s, .wallpapers = walls, .own = {{u"icons"_s, u"mine"_s}}, .expected = LookUndo::expectedOf(u"other"_s, u"other"_s)});
+            QVERIFY(undo.begin({.kind = u"theme"_s, .name = u"Other"_s, .wallpapers = walls, .own = {{u"icons"_s, u"mine"_s}}, .expected = LookUndo::expectedOf(u"other"_s, u"other"_s)}));
         }
         LookUndo undo(m_dir->filePath(u"config"_s), store());
         QVERIFY(undo.pending());
@@ -261,9 +292,8 @@ private Q_SLOTS:
         QCOMPARE(again.steps().size(), 1);
         QCOMPARE(again.steps().constFirst().replaced, QStringList{u"icons"_s});
         QList<NgHistory::Change> changes;
-        LookUndo::Wallpapers back;
-        QVERIFY(again.undo(1, &changes, &back));
-        QCOMPARE(back.value(0).value(u"Color"_s).value<QColor>(), QColor(47, 111, 106));
+        QVERIFY(again.undo(1, &changes) == LookUndo::Outcome::Done);
+        QCOMPARE(again.owed().value(0).wallpaper.value(u"Color"_s).value<QColor>(), QColor(47, 111, 106));
         QCOMPARE(get(config(u"kdedefaults/kdeglobals"_s)), ThemeGlobals);
         QCOMPARE(get(config(u"kdedefaults/plasmarc"_s)), "(none)"_ba);
         QVERIFY(get(config(u"kdeglobals"_s)).contains("Sort by=Date"));
@@ -283,14 +313,145 @@ private Q_SLOTS:
             QSKIP("run by root");
         }
         QList<NgHistory::Change> changes;
-        LookUndo::Wallpapers walls;
-        QVERIFY(!undo.undo(1, &changes, &walls));
+        QVERIFY(undo.undo(1, &changes) == LookUndo::Outcome::Nothing);
         QVERIFY(changes.isEmpty());
         QCOMPARE(undo.shot(), after);
         QCOMPARE(undo.steps().size(), 1);
         QVERIFY(locked.setPermissions(QFile::ReadOwner | QFile::WriteOwner));
-        QVERIFY(undo.undo(1, &changes, &walls));
+        QVERIFY(undo.undo(1, &changes) == LookUndo::Outcome::Done);
         QCOMPARE(get(config(u"kdedefaults/kdeglobals"_s)), ThemeGlobals);
+    }
+
+    // a file that fails once others have taken their places: those go back too
+    void midway_data()
+    {
+        QTest::addColumn<QByteArray>("file");
+        QTest::newRow("settings") << "kdedefaults/kdeglobals"_ba;
+        QTest::newRow("one that goes") << "kdedefaults/plasmarc"_ba;
+        QTest::newRow("note") << "kdedefaults/package"_ba;
+    }
+    void midway()
+    {
+        QFETCH(QByteArray, file);
+        LookUndo undo(m_dir->filePath(u"config"_s), store());
+        const auto before = undo.shot();
+        applyOther("other");
+        put(config(u"breezengrc"_s), "[Common]\nVariant=Soft\n");
+        undo.record(u"theme"_s, u"Other"_s, before, undo.shot(), {}, false);
+        const auto after = undo.shot();
+        QList<NgHistory::Change> changes;
+        refused = file;
+        QVERIFY(undo.undo(1, &changes) == LookUndo::Outcome::Nothing);
+        QVERIFY(changes.isEmpty() && !undo.isHalf());
+        QCOMPARE(undo.shot(), after);
+        // (and the program closed and opened again can still go back)
+        refused.clear();
+        LookUndo again(m_dir->filePath(u"config"_s), store());
+        again.prune(again.shot());
+        QCOMPARE(again.steps().size(), 1);
+        QVERIFY(again.undo(1, &changes) == LookUndo::Outcome::Done);
+        QCOMPARE(get(config(u"kdedefaults/kdeglobals"_s)), ThemeGlobals);
+        QCOMPARE(again.shot().files.value(u"breezengrc"_s), before.files.value(u"breezengrc"_s));
+    }
+
+    // ...and when they cannot: it is known, also to the program opened again, and trying again finishes it
+    void half()
+    {
+        LookUndo undo(m_dir->filePath(u"config"_s), store());
+        const auto before = undo.shot();
+        applyOther("other");
+        undo.record(u"theme"_s, u"Other"_s, before, undo.shot(), {{0, {{u"wallpaperPlugin"_s, u"org.kde.image"_s}, {u"Image"_s, u"mine"_s}}}}, true);
+        QList<NgHistory::Change> changes;
+        const auto after = undo.shot();
+        refused = "kdedefaults/package";
+        // the folder closes as soon as one is refused
+        closing = config(u"kdedefaults"_s).toUtf8();
+        const auto outcome = undo.undo(1, &changes);
+        closing.clear();
+        QFile::setPermissions(config(u"kdedefaults"_s), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        for (const QString &lock : {u"kdeglobals.lock"_s, u"plasmarc.lock"_s}) {
+            QFile::remove(config(u"kdedefaults/"_s + lock)); // (it could not go either)
+        }
+        QVERIFY(outcome == LookUndo::Outcome::Half);
+        QVERIFY(undo.isHalf() && undo.owed().isEmpty());
+        QVERIFY(undo.shot() != after);
+
+        refused.clear();
+        LookUndo again(m_dir->filePath(u"config"_s), store());
+        QVERIFY(again.isHalf());
+        again.prune(again.shot());
+        QCOMPARE(again.steps().size(), 1);
+        QVERIFY(again.undo(1, &changes) == LookUndo::Outcome::Done);
+        QVERIFY(!again.isHalf());
+        QCOMPARE(get(config(u"kdedefaults/kdeglobals"_s)), ThemeGlobals);
+        QCOMPARE(get(config(u"kdedefaults/plasmarc"_s)), "(none)"_ba);
+        QCOMPARE(get(config(u"kdedefaults/package"_s)), "ng.dark"_ba);
+        QCOMPARE(again.owed().size(), 1);
+    }
+
+    // where the way back cannot be kept, a change is not to begin; and one does not take the place of another
+    void notKept()
+    {
+        LookUndo undo(m_dir->filePath(u"config"_s), store());
+        const auto before = undo.shot();
+        applyOther("one");
+        undo.record(u"theme"_s, u"One"_s, before, undo.shot(), {}, false);
+        const QByteArray kept = get(store());
+        refused = "undo.json";
+        QVERIFY(!undo.begin({.kind = u"mode"_s}));
+        QVERIFY(!undo.pending() && !undo.isKept());
+        QCOMPARE(get(store()), kept);
+        QCOMPARE(undo.steps().size(), 1);
+        refused.clear();
+        QVERIFY(undo.begin({.kind = u"theme"_s, .name = u"first"_s}));
+        LookUndo other(m_dir->filePath(u"config"_s), store());
+        QVERIFY(!other.begin({.kind = u"mode"_s, .name = u"second"_s}));
+        QCOMPARE(other.pending()->name, u"first"_s);
+
+        // what could not be written is not lost by reading the file again
+        undo.drop();
+        refused = "undo.json";
+        QList<NgHistory::Change> changes;
+        QVERIFY(undo.undo(1, &changes) == LookUndo::Outcome::Done);
+        QVERIFY(!undo.isKept());
+        undo.reload();
+        QVERIFY(undo.steps().isEmpty());
+        refused.clear();
+        undo.reload();
+        QVERIFY(undo.isKept() && !QFile::exists(store()));
+    }
+
+    // a wallpaper stays owed, for its own activity, until it is said to be there
+    void owed()
+    {
+        const QVariantMap mine{{u"wallpaperPlugin"_s, u"org.kde.slideshow"_s}, {u"SlidePaths"_s, QStringList{u"/a"_s, u"/b"_s}}};
+        const QVariantMap other{{u"wallpaperPlugin"_s, u"org.kde.image"_s}, {u"Image"_s, u"other"_s}};
+        LookUndo undo(m_dir->filePath(u"config"_s), store());
+        const auto before = undo.shot();
+        applyOther("one");
+        undo.record(u"theme"_s, u"One"_s, before, undo.shot(), {{0, mine}, {1, other}}, true, {}, u"home"_s, true);
+        QVERIFY(undo.steps().constFirst().unknown);
+        QList<NgHistory::Change> changes;
+        LookUndo again(m_dir->filePath(u"config"_s), store());
+        QVERIFY(again.undo(1, &changes) == LookUndo::Outcome::Done);
+
+        LookUndo later(m_dir->filePath(u"config"_s), store());
+        QVERIFY(later.steps().isEmpty());
+        QCOMPARE(later.owed().size(), 2);
+        const auto first = later.owed().at(later.owed().at(0).screen);
+        QCOMPARE(first.activity, u"home"_s);
+        QCOMPARE(first.wallpaper, mine);
+        QVERIFY(first.wallpaper.value(u"SlidePaths"_s).typeId() == QMetaType::QStringList);
+        // new panels meanwhile: the way back from them leads to the one owed, not to the one there is
+        QVERIFY(later.begin({.kind = u"theme"_s, .wallpapers = {{0, other}}, .activity = u"home"_s, .layout = true}));
+        QCOMPARE(later.pending()->wallpapers.value(0), mine);
+        later.drop();
+        QVERIFY(later.begin({.kind = u"theme"_s, .wallpapers = {{0, other}}, .activity = u"work"_s, .layout = true}));
+        QCOMPARE(later.pending()->wallpapers.value(0), other);
+        later.drop();
+        later.settle(first);
+        later.settle(later.owed().constFirst());
+        QVERIFY(!QFile::exists(store()));
     }
 
     // what the user has chosen besides the theme
@@ -305,6 +466,36 @@ private Q_SLOTS:
         QVERIFY(NgThemes::replaced(own).isEmpty());
         put(config(u"kdeglobals"_s), Globals);
         QCOMPARE(NgThemes::replaced(own), QStringList{u"icons"_s});
+    }
+
+    // sisters by their names, in both directions
+    void sisters_data()
+    {
+        QTest::addColumn<QString>("light");
+        QTest::addColumn<QString>("dark");
+        QTest::newRow("dash") << u"Example"_s << u"Example-dark"_s;
+        QTest::newRow("dash, light") << u"Example-light"_s << u"Example"_s;
+        QTest::newRow("both") << u"Example-Light"_s << u"Example-Dark"_s;
+        QTest::newRow("line") << u"Example_light"_s << u"Example_dark"_s;
+        QTest::newRow("dot") << u"ng.light"_s << u"ng"_s;
+        QTest::newRow("word") << u"org.kde.x.desktop"_s << u"org.kde.xdark.desktop"_s;
+    }
+    void sisters()
+    {
+        QFETCH(QString, light);
+        QFETCH(QString, dark);
+        put(m_dir->filePath(u"data/color-schemes/D.colors"_s), "[Colors:Window]\nBackgroundNormal=39,41,45\n");
+        put(m_dir->filePath(u"data/color-schemes/L.colors"_s), "[Colors:Window]\nBackgroundNormal=240,240,240\n");
+        addTheme(light, "[kdeglobals][General]\nColorScheme=L\n");
+        addTheme(dark, "[kdeglobals][General]\nColorScheme=D\n");
+        addTheme(u"org.kde.breezedark.desktop"_s, "[kdeglobals][General]\nColorScheme=D\n");
+        addTheme(u"org.kde.breeze.desktop"_s, "[kdeglobals][General]\nColorScheme=L\n");
+        for (const QString &now : {light, dark}) {
+            put(config(u"kdeglobals"_s), "[KDE]\nLookAndFeelPackage=" + now.toUtf8() + '\n');
+            const auto pair = NgThemes::pair(NgThemes::installed());
+            QCOMPARE(pair.light, light);
+            QCOMPARE(pair.dark, dark);
+        }
     }
 
     void themes()
