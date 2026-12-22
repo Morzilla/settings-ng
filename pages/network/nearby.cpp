@@ -27,6 +27,8 @@ QVariant Nearby::data(const QModelIndex &index, int role) const
         return network.lock;
     case WepRole:
         return network.wep;
+    case SaeRole:
+        return network.sae;
     case KnownRole:
         return network.known;
     case StateRole:
@@ -51,6 +53,7 @@ QHash<int, QByteArray> Nearby::roleNames() const
         {BarsRole, "bars"},
         {LockRole, "lock"},
         {WepRole, "wep"},
+        {SaeRole, "sae"},
         {KnownRole, "known"},
         {StateRole, "networkState"},
         {GoneRole, "gone"},
