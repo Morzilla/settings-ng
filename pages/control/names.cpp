@@ -671,7 +671,11 @@ QVariantMap NgNames::describe(const Change &change)
         // [Libinput][vendor][product][name of the device]
         const QString device = brief(group.section(u'/', 3));
         title = found && found->en ? t(found->en, found->it) + u" ("_s + device + u')' : t("Setting “%1” of %2", "Impostazione «%1» di %2").arg(change.key, device);
-        map.insert(u"page"_s, group.contains("touchpad"_L1, Qt::CaseInsensitive) ? u"kcm_touchpad"_s : u"kcm_mouse"_s);
+        // (what the page "Mouse & touchpad" does not have is on KDE's)
+        static const QStringList ours{u"PointerAcceleration"_s, u"ScrollFactor"_s, u"NaturalScroll"_s, u"TapToClick"_s, u"DisableWhileTyping"_s, u"DisableEventsOnExternalMouse"_s, u"LeftHanded"_s, u"Enabled"_s};
+        const bool touchpad = group.contains("touchpad"_L1, Qt::CaseInsensitive);
+        const bool redrawn = ours.contains(change.key) && !(touchpad && change.key == "LeftHanded"_L1);
+        map.insert(u"page"_s, redrawn ? u"kcm_ngpointer"_s : touchpad ? u"kcm_touchpad"_s : u"kcm_mouse"_s);
     } else if (found && found->en) {
         title = t(found->en, found->it);
         if (file == "powerdevilrc"_L1) {

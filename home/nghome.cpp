@@ -202,6 +202,8 @@ void NgHome::readFrequent()
             id = QStringLiteral("kcm_nglook");
         } else if (id == QLatin1String("kcm_bluetooth")) {
             id = QStringLiteral("kcm_ngbluetooth");
+        } else if (id == QLatin1String("kcm_mouse") || id == QLatin1String("kcm_touchpad")) {
+            id = QStringLiteral("kcm_ngpointer");
         }
         bool known = false;
         for (const QVariant &page : std::as_const(m_pages)) {

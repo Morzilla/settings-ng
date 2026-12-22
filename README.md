@@ -28,6 +28,12 @@ pages themselves are KDE's own settings modules; Settings NG decides where each 
 - **Bluetooth**: your devices with their battery, connected or not by one button; adding one, with the code to compare in
   the page itself; the name and the visibility of this computer. Received files, several adapters and the rest stay on
   KDE's page, listed as "Advanced Bluetooth". See `pages/bluetooth/`.
+- **Mouse & touchpad**: a tab for each kind of pointing device that is there (touchpad, mouse, TrackPoint), with its
+  speeds, the direction of scrolling as pictures, tap to click, the pauses of the touchpad, the left hand, and a place to
+  try them. A pointer is not turned off when it is the only one; with only a mouse left (or something else that
+  can be unplugged) it comes back on by itself after 15 seconds unless one says that the other one works, also if the page is closed or crashes (a small program,
+  `ng-settings-pointer-guard`, waits for that). Acceleration, other buttons and click areas stay on KDE's two pages,
+  listed as "Advanced mouse" and "Advanced touchpad". It needs Plasma on Wayland. See `pages/pointer/`.
 - **Sidebar**: each category is a row with a coloured icon; only the open one shows its pages.
 - **Shorter names** for some pages (Screens, Devices & volumes, Power & battery…).
 

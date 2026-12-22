@@ -252,6 +252,14 @@ private Q_SLOTS:
     {
         const QVariantMap mouse = words(u"kcminputrc"_s, u"Libinput\x1d" "1133\x1d" "16500\x1d" "Logitech G305"_s, u"PointerAcceleration"_s, Value(), value(u"0.4"_s));
         QCOMPARE(mouse[u"title"_s].toString(), u"Velocità del puntatore (Logitech G305)"_s);
+        QCOMPARE(mouse[u"page"_s].toString(), u"kcm_ngpointer"_s);
+        const QVariantMap areas = words(u"kcminputrc"_s, u"Libinput\x1d" "2\x1d" "7\x1d" "Synaptics TouchPad"_s, u"ClickMethod"_s, Value(), value(u"2"_s));
+        QCOMPARE(areas[u"page"_s].toString(), u"kcm_touchpad"_s);
+        // (the left hand: on our page for a mouse or a TrackPoint, on KDE's for a touchpad)
+        const QVariantMap stick = words(u"kcminputrc"_s, u"Libinput\x1d" "2\x1d" "10\x1d" "TPPS/2 Elan TrackPoint"_s, u"LeftHanded"_s, Value(), value(u"true"_s));
+        QCOMPARE(stick[u"page"_s].toString(), u"kcm_ngpointer"_s);
+        const QVariantMap pad = words(u"kcminputrc"_s, u"Libinput\x1d" "2\x1d" "7\x1d" "Synaptics TouchPad"_s, u"LeftHanded"_s, Value(), value(u"true"_s));
+        QCOMPARE(pad[u"page"_s].toString(), u"kcm_touchpad"_s);
         const QVariantMap accent = words(u"kdeglobals"_s, u"General"_s, u"AccentColor"_s, Value(), value(u"61,174,233"_s));
         QCOMPARE(accent[u"toColour"_s].value<QColor>(), QColor(61, 174, 233));
         QVERIFY(!accent.contains(u"fromColour"_s));

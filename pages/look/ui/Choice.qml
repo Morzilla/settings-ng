@@ -20,6 +20,8 @@ QQC2.AbstractButton {
     property bool dimmed
     // what it opens is open below
     property bool open
+    // where the arrows go, if not simply to the next one: (1 or -1) => ...
+    property var step
     // height for width, of the picture
     property real ratio: 0.5625
 
@@ -34,8 +36,8 @@ QQC2.AbstractButton {
     Accessible.description: note
     Accessible.checkable: true
     Accessible.checked: chosen
-    Keys.onRightPressed: nextItemInFocusChain(true)?.forceActiveFocus(Qt.TabFocusReason)
-    Keys.onLeftPressed: nextItemInFocusChain(false)?.forceActiveFocus(Qt.BacktabFocusReason)
+    Keys.onRightPressed: step ? step(1) : nextItemInFocusChain(true)?.forceActiveFocus(Qt.TabFocusReason)
+    Keys.onLeftPressed: step ? step(-1) : nextItemInFocusChain(false)?.forceActiveFocus(Qt.BacktabFocusReason)
     Keys.onReturnPressed: click()
     Keys.onEnterPressed: click()
 

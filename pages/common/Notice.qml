@@ -13,6 +13,8 @@ Rectangle {
     id: notice
     default property alias actions: buttons.data
     property string text
+    // the same for who hears it, if the text changes by itself (a countdown)
+    property string spoken: text
     property string icon: "dialog-warning-symbolic"
     property color tint: look.warning
     Layout.fillWidth: true
@@ -21,7 +23,7 @@ Rectangle {
     color: Qt.alpha(tint, look.dark ? 0.16 : 0.12)
     border.color: Qt.alpha(tint, 0.35)
     Accessible.role: Accessible.AlertMessage
-    Accessible.name: text
+    Accessible.name: spoken
 
     Look { id: look; around: notice }
     RowLayout {
