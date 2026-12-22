@@ -57,7 +57,7 @@ RowLayout {
         visible: row.editing
         Layout.fillWidth: true
         Layout.maximumWidth: Kirigami.Units.gridUnit * 20
-        maximumLength: 60
+        maximumLength: Math.max(60, row.name.length) // (a longer one it has already is not cut)
         placeholderText: row.page.t("Its own name", "Il suo nome di fabbrica")
         Accessible.name: row.hint
         onAccepted: row.end(true)

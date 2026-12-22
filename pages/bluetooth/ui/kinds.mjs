@@ -31,7 +31,7 @@ export function nameOf(audio, deviceClass, icon, appearance) {
     const minor = (deviceClass >> 2) & 0x3f;
     const look = appearance >> 6; // (what a Low Energy device says it is: its category)
     // (a television plays sound too, and is not a pair of headphones)
-    if (icon === "video-display" || (major === 4 && minor >= 11 && minor <= 16)) {
+    if (icon === "video-display" || (major === 4 && minor >= 11 && minor <= 16 && byIcon[icon] !== "camera")) {
         return "screen";
     }
     if (audio) {

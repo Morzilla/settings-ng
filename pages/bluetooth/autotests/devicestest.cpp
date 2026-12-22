@@ -141,6 +141,7 @@ private Q_SLOTS:
         QCOMPARE(kind(true, 0x240414, u"audio-card"_s, 0), u"speaker"_s);
         QCOMPARE(kind(true, 0, {}, 0), u"headphones"_s);
         QCOMPARE(kind(true, 0x08043c, u"video-display"_s, 0), u"screen"_s);
+        QCOMPARE(kind(false, 0x000430, u"camera-video"_s, 0), u"camera"_s);
         QCOMPARE(kind(false, 0x002580, u"input-mouse"_s, 0), u"mouse"_s);
         QCOMPARE(kind(false, 0, u"input-keyboard"_s, 0x3c1), u"keyboard"_s);
         QCOMPARE(kind(false, 0x5a020c, u"phone"_s, 0), u"phone"_s);

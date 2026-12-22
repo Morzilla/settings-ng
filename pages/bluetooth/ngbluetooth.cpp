@@ -46,6 +46,7 @@ constexpr int ToPair = 90000;
 constexpr int SearchTime = 60000;
 constexpr uint VisibleSeconds = 180;
 
+// (every radio of them: with another one free, the Bluetooth can be turned on)
 bool hardBlocked()
 {
     const QDir radios(u"/sys/class/rfkill"_s);
@@ -54,9 +55,16 @@ bool hardBlocked()
         QFile source(radios.filePath(entry + u'/' + file));
         return source.open(QIODevice::ReadOnly) ? source.readAll().trimmed() : QByteArray();
     };
-    return std::any_of(entries.cbegin(), entries.cend(), [&word](const QString &entry) {
-        return word(entry, "type"_L1) == "bluetooth" && word(entry, "hard"_L1) == "1";
-    });
+    bool any = false;
+    for (const QString &entry : entries) {
+        if (word(entry, "type"_L1) == "bluetooth") {
+            if (word(entry, "hard"_L1) != "1") {
+                return false;
+            }
+            any = true;
+        }
+    }
+    return any;
 }
 
 // (nor is a code wrong where there was none)
@@ -580,11 +588,15 @@ void NgBluetooth::connectDevice(const QString &path)
     const int number = ++m_number;
     m_attempts.insert(path, {number, u"connecting"_s});
     m_failures.remove(path);
-    if (value(path, Device, "Blocked"_L1).toBool()) {
+    const bool blocked = value(path, Device, "Blocked"_L1).toBool();
+    if (blocked) {
         set(path, Device, u"Blocked"_s, false);
     }
     later();
-    call(path, Device, u"Connect"_s, {}, ToConnect, [this, path, number](const QDBusError &error) {
+    call(path, Device, u"Connect"_s, {}, ToConnect, [this, path, number, blocked](const QDBusError &error) {
+        if (blocked && error.isValid() && !value(path, Device, "Connected"_L1).toBool()) {
+            set(path, Device, u"Blocked"_s, true); // (as it was: it was let in only to connect now)
+        }
         if (m_attempts.value(path).number != number) {
             return;
         }
@@ -718,7 +730,7 @@ void NgBluetooth::joinPaired(const QString &path)
 {
     setPairing(u"connect"_s);
     // (without this it could not come back by itself when it is turned on)
-    set(path, Device, u"Trusted"_s, true);
+    setTrusted(path, true);
     const int number = m_pairNumber;
     call(path, Device, u"Connect"_s, {}, ToConnect, [this, path, number](const QDBusError &error) {
         if (number != m_pairNumber || m_pairing.isEmpty()) {
@@ -785,6 +797,10 @@ void NgBluetooth::cancelPairing()
     const QString path = m_pairing.value(u"path"_s).toString();
     const bool already = m_pairing.value(u"stage"_s) == "connect"_L1;
     m_agent.refuse();
+    if (already && value(path, Device, "Connected"_L1).toBool()) {
+        endPairing({}); // (it has connected meanwhile: a mouse or a keyboard may be in use already)
+        return;
+    }
     call(path, Device, already ? u"Disconnect"_s : u"CancelPairing"_s, {}, Quick);
     endPairing(already ? u"later"_s : u"cancel"_s);
 }
@@ -834,10 +850,18 @@ void NgBluetooth::setVisible(bool visible)
             Q_EMIT changed();
         }
     };
-    if (visible) {
-        set(adapter, Adapter, u"DiscoverableTimeout"_s, VisibleSeconds);
+    if (!visible) {
+        set(adapter, Adapter, u"Discoverable"_s, false, done);
+        return;
     }
-    set(adapter, Adapter, u"Discoverable"_s, visible, done);
+    // (visible only once its end is sure: without the limit it would stay so for as long as the adapter is set to)
+    set(adapter, Adapter, u"DiscoverableTimeout"_s, VisibleSeconds, [this, adapter, done](const QDBusError &error) {
+        if (error.isValid()) {
+            done(error);
+        } else {
+            set(adapter, Adapter, u"Discoverable"_s, true, done);
+        }
+    });
 }
 
 // --- elsewhere

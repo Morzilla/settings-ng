@@ -160,7 +160,7 @@ Rectangle {
                         if (fresh.running) {
                             return;
                         }
-                        if (row.connected && row.input && row.action.length === 0) {
+                        if (row.connected && row.input) { // (also while it is still "connecting": it may work already)
                             row.cutting = true;
                             Qt.callLater(() => leave.forceActiveFocus(Qt.TabFocusReason));
                         } else if (row.connected || row.action === "connecting") {
