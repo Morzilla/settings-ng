@@ -225,12 +225,17 @@ Kirigami.ScrollablePage {
                 width: ListView.view.width
                 // (the home's own section, the root one, has no row; in the guided mode the categories are not listed, a
                 // search still finds every page)
-                visible: ng !== undefined && (systemsettings.advanced || mainColumn.searchMode)
-                height: visible ? implicitHeight : 0
+                // (not through "visible" alone: the list keeps rows of sections aside and shows them again by itself when it
+                // needs one, over the binding. In the guided mode categories came back that way, with no page to open)
+                readonly property bool shown: ng !== undefined && (systemsettings.advanced || mainColumn.searchMode)
+                visible: shown
+                onVisibleChanged: if (visible && !shown) visible = Qt.binding(() => shown)
+                height: shown ? implicitHeight : 0
+                opacity: shown ? 1 : 0
                 topPadding: Kirigami.Units.smallSpacing + 1
                 bottomPadding: Kirigami.Units.smallSpacing + 1
                 hoverEnabled: !mainColumn.searchMode
-                enabled: !mainColumn.searchMode
+                enabled: shown && !mainColumn.searchMode
                 onClicked: mainColumn.openSection === section ? mainColumn.openSection = "" : mainColumn.openCategory(section)
                 Accessible.name: section
                 contentItem: RowLayout {
