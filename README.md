@@ -22,9 +22,11 @@ pages themselves are KDE's own settings modules; Settings NG decides where each 
   `pages/network/`; the parts that such pages share (cards, rows, colours) are in `pages/common/`.
 - **Look**: light, dark or automatic, the accent colour, the installed themes as pictures, the wallpaper and what is in
   use for the rest (icons, pointer, typeface…), on one page. Before a theme is applied it says what changes; the panels
-  stay unless one asks; and "Undo" puts back exactly what was there, Breeze NG's settings included (it works on KDE's
-  files as they are written, see `pages/look/lookundo.cpp`). KDE's page, to get and remove themes, is listed as "Get
-  or remove themes". See `pages/look/`.
+  stay unless one asks; and "Undo" puts back the settings exactly as they were, Breeze NG's included (it works on KDE's
+  files as they are written, see `pages/look/lookundo.cpp`), and the wallpaper. What it cannot bring back, if one asks
+  for the theme's panels, are the panels and what was on the desktop (nor the wallpapers of other activities): the page
+  says so before. If how things are now cannot be saved, nothing is changed. KDE's page, to get and remove themes, is
+  listed as "Get or remove themes". See `pages/look/`.
 - **Bluetooth**: your devices with their battery, connected or not by one button; adding one, with the code to compare in
   the page itself; the name and the visibility of this computer. Received files, several adapters and the rest stay on
   KDE's page, listed as "Advanced Bluetooth". See `pages/bluetooth/`.
