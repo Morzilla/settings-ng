@@ -487,8 +487,8 @@ KCM.SimpleKCM {
                         spacing: 2
                         QQC2.Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: root.t("Keep a history of the changes", "Tieni la cronologia delle modifiche"); font.weight: Font.Medium }
                         Hint {
-                            text: root.t("It notes which KDE settings change, what they were and when, for 90 days, in a folder of this computer that only you can read (~/.local/share/ng-settings/history).",
-                                         "Annota quali impostazioni di KDE cambiano, com'erano prima e quando, per 90 giorni, in una cartella di questo computer che puoi leggere solo tu (~/.local/share/ng-settings/history).")
+                            text: root.t("It notes which KDE settings change, what they were and when, for 90 days, in a folder of this computer that only you can read (~/.local/state/ng-settings/history).",
+                                         "Annota quali impostazioni di KDE cambiano, com'erano prima e quando, per 90 giorni, in una cartella di questo computer che puoi leggere solo tu (~/.local/state/ng-settings/history).")
                         }
                     }
                     QQC2.Switch {
