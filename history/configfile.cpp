@@ -227,10 +227,17 @@ bool ConfigFile::save() const
     if (isNew) {
         file.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
     }
-    for (const Line &line : m_lines) {
-        file.write(line.text.toUtf8() + '\n');
-    }
+    file.write(text());
     return file.commit();
+}
+
+QByteArray ConfigFile::text() const
+{
+    QByteArray text;
+    for (const Line &line : m_lines) {
+        text += line.text.toUtf8() + '\n';
+    }
+    return text;
 }
 
 Groups ConfigFile::groups() const

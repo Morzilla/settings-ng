@@ -160,7 +160,9 @@ LookUndo::Wallpapers wallpapersFromJson(const QJsonObject &object)
         QVariantMap wallpaper;
         const QJsonObject values = it.value().toObject();
         for (auto entry = values.begin(); entry != values.end(); ++entry) {
-            wallpaper.insert(entry.key(), entry->isObject() ? QVariant(QColor::fromRgba(QRgb((*entry)["rgba"_L1].toInteger()))) : entry->toVariant());
+            wallpaper.insert(entry.key(), entry->isObject() ? QVariant(QColor::fromRgba(QRgb((*entry)["rgba"_L1].toInteger())))
+                                              : entry->isArray() ? QVariant(entry->toVariant().toStringList()) // (Plasma takes no other list)
+                                                                 : entry->toVariant());
         }
         wallpapers.insert(it.key().toInt(), wallpaper);
     }
@@ -172,6 +174,58 @@ bool canBeWritten(const QString &path)
     const QFileInfo file(ConfigFile::resolved(path));
     return QFileInfo(file.path()).isWritable() && (!file.exists() || file.isWritable());
 }
+
+// One of the files of an undo. All of them are written beside first, which is where a full disk or a file that may not
+// be written show up; then they take their places, one after the other
+struct Put {
+    QString path;
+    std::optional<QByteArray> before; // none: it was not there
+    std::optional<QByteArray> after; // none: it goes
+    std::unique_ptr<QSaveFile> file;
+
+    static std::unique_ptr<QSaveFile> written(const QString &path, const QByteArray &data)
+    {
+        const QString target = ConfigFile::resolved(path);
+        const bool isNew = !QFile::exists(target);
+        auto file = std::make_unique<QSaveFile>(target);
+        if (!file->open(QIODevice::WriteOnly)) {
+            return nullptr;
+        }
+        if (isNew) {
+            file->setPermissions(QFile::ReadOwner | QFile::WriteOwner);
+        }
+        return file->write(data) == data.size() && file->flush() ? std::move(file) : nullptr;
+    }
+    bool prepare()
+    {
+        QFile old(path);
+        if (old.exists()) {
+            if (!old.open(QIODevice::ReadOnly)) {
+                return false;
+            }
+            before = old.readAll();
+        }
+        if (!canBeWritten(path)) {
+            return false;
+        }
+        if (after) {
+            file = written(path, *after);
+        }
+        return !after || file;
+    }
+    bool commit()
+    {
+        return after ? file->commit() : !QFile::exists(path) || QFile::remove(path);
+    }
+    bool takeBack() const
+    {
+        if (!before) {
+            return !QFile::exists(path) || QFile::remove(path);
+        }
+        const auto old = written(path, *before);
+        return old && old->commit();
+    }
+};
 }
 
 LookUndo::LookUndo(const QString &configFolder, const QString &store)
@@ -189,7 +243,8 @@ LookUndo LookUndo::ofUser()
 
 void LookUndo::reload()
 {
-    if (QFileInfo::exists(m_store)) {
+    // (what could not be written is only here)
+    if ((m_kept || save()) && QFileInfo::exists(m_store)) {
         load();
     }
 }
@@ -243,13 +298,28 @@ bool fits(const QVariantMap &marks, const QVariantMap &now)
 }
 }
 
-void LookUndo::begin(Pending pending)
+bool LookUndo::begin(Pending pending)
 {
+    if (m_pending) {
+        return false;
+    }
     pending.before = shot();
     pending.time = QDateTime::currentMSecsSinceEpoch();
+    const auto screens = pending.wallpapers.size();
     pending.wallpapers = plain(pending.wallpapers);
+    pending.unknown = pending.unknown || pending.wallpapers.size() < screens;
+    for (const Owed &owed : std::as_const(m_owed)) {
+        // (the one there now is not the one to come back to)
+        if (pending.layout && owed.activity == pending.activity) {
+            pending.wallpapers.insert(owed.screen, owed.wallpaper);
+        }
+    }
     m_pending = pending;
-    save();
+    if (!save()) {
+        m_pending.reset();
+        return false;
+    }
+    return true;
 }
 
 const std::optional<LookUndo::Pending> &LookUndo::pending() const
@@ -281,7 +351,7 @@ bool LookUndo::isDone(const Pending &pending, const Shot &now)
 }
 
 bool LookUndo::record(const QString &kind, const QString &name, const Shot &before, const Shot &after, const Wallpapers &wallpapers, bool layout,
-                      const QStringList &replaced)
+                      const QStringList &replaced, const QString &activity, bool unknown)
 {
     const bool wasPending = m_pending.has_value();
     m_pending.reset();
@@ -304,6 +374,8 @@ bool LookUndo::record(const QString &kind, const QString &name, const Shot &befo
     step.layout = layout;
     step.replaced = replaced;
     step.wallpapers = plain(wallpapers);
+    step.activity = activity;
+    step.unknown = unknown;
     for (const QString &file : files()) {
         const Groups was = before.files.value(file);
         const Groups now = after.files.value(file);
@@ -347,6 +419,7 @@ bool LookUndo::record(const QString &kind, const QString &name, const Shot &befo
         }
         return false;
     }
+    m_half = false; // (the way back begins from this change now)
     // (one colour after the other is one choice: back is before the first)
     if (kind == "accent"_L1 && !m_steps.isEmpty() && m_steps.constLast().kind == kind) {
         Step &last = m_steps.last();
@@ -385,8 +458,8 @@ const QList<LookUndo::Step> &LookUndo::steps() const
 
 void LookUndo::prune(const Shot &now)
 {
-    // (a change half way looks like one made elsewhere)
-    if (m_steps.isEmpty() || m_pending) {
+    // (a change half way looks like one made elsewhere, and so does an undo)
+    if (m_steps.isEmpty() || m_pending || m_half) {
         return;
     }
     const QVariantMap marked = marks(now);
@@ -406,11 +479,11 @@ void LookUndo::prune(const Shot &now)
     save();
 }
 
-bool LookUndo::undo(int count, QList<Change> *changes, Wallpapers *wallpapers)
+LookUndo::Outcome LookUndo::undo(int count, QList<Change> *changes)
 {
     count = std::min<int>(count, m_steps.size());
     if (count < 1) {
-        return false;
+        return Outcome::Nothing;
     }
     // from the newest to the oldest: what each key was before all of them
     struct Place {
@@ -421,6 +494,7 @@ bool LookUndo::undo(int count, QList<Change> *changes, Wallpapers *wallpapers)
     QHash<QString, QList<std::pair<Place, Value>>> wanted;
     const Shot now = shot();
     QStringList newFiles;
+    QList<Owed> owed;
     bool colours = false;
     bool automatic = false;
     for (qsizetype i = m_steps.size() - 1; i >= m_steps.size() - count; --i) {
@@ -443,7 +517,11 @@ bool LookUndo::undo(int count, QList<Change> *changes, Wallpapers *wallpapers)
             colours = colours || (change.file == "kdeglobals"_L1 && isColour(change.file, change.group));
         }
         for (auto it = step.wallpapers.cbegin(); it != step.wallpapers.cend(); ++it) {
-            wallpapers->insert(it.key(), it.value());
+            const Owed older{.activity = step.activity, .screen = it.key(), .wallpaper = it.value()};
+            owed.removeIf([&older](const Owed &newer) {
+                return newer.activity == older.activity && newer.screen == older.screen;
+            });
+            owed.append(older);
         }
         newFiles += step.newFiles;
     }
@@ -457,10 +535,9 @@ bool LookUndo::undo(int count, QList<Change> *changes, Wallpapers *wallpapers)
         }
     }
 
-    const auto giveUp = [changes, wallpapers] {
+    const auto giveUp = [changes] {
         changes->clear();
-        wallpapers->clear();
-        return false;
+        return Outcome::Nothing;
     };
     // nobody writes the files meanwhile (KConfig takes the same locks)
     std::vector<std::unique_ptr<QLockFile>> locks;
@@ -514,46 +591,90 @@ bool LookUndo::undo(int count, QList<Change> *changes, Wallpapers *wallpapers)
             }
         }
     }
-    if (!canBeWritten(pathOf(Note)) || !std::all_of(touched.cbegin(), touched.cend(), [this](const QString &name) {
-            return canBeWritten(pathOf(name));
+    std::vector<Put> puts;
+    for (const QString &name : std::as_const(touched)) {
+        const ConfigFile &file = *open.constFind(name);
+        const bool goes = (newFiles.contains(name) || (automatic && name.startsWith(Policy::ThemeFolder))) && file.groups().isEmpty();
+        puts.push_back({.path = pathOf(name), .before = {}, .after = goes ? std::nullopt : std::optional(file.text()), .file = {}});
+    }
+    const Step &oldest = m_steps.at(m_steps.size() - count);
+    if (oldest.noted != now.noted || oldest.note != now.note) {
+        QDir().mkpath(QFileInfo(pathOf(Note)).path());
+        puts.push_back({.path = pathOf(Note), .before = {}, .after = oldest.noted ? std::optional(oldest.note.toUtf8()) : std::nullopt, .file = {}});
+    }
+    if (!std::all_of(puts.begin(), puts.end(), [](Put &put) {
+            return put.prepare();
         })) {
         return giveUp();
     }
-    bool whole = true;
-    for (const QString &name : std::as_const(touched)) {
-        const ConfigFile &file = *open.constFind(name);
-        if ((newFiles.contains(name) || (automatic && name.startsWith(Policy::ThemeFolder))) && file.groups().isEmpty()) {
-            QFile::remove(pathOf(name));
-        } else {
-            whole = file.save() && whole;
+    // (noted before the first: if the program or the computer stops here, the page still offers to finish it)
+    const bool wasHalf = std::exchange(m_half, true);
+    save();
+    const auto failed = std::find_if_not(puts.begin(), puts.end(), [](Put &put) {
+        return put.commit();
+    });
+    if (failed != puts.end()) {
+        bool back = true;
+        for (auto put = puts.begin(); put != failed; ++put) {
+            back = put->takeBack() && back;
         }
+        m_half = wasHalf || !back;
+        save();
+        return back ? giveUp() : Outcome::Half;
     }
-    const Step &oldest = m_steps.at(m_steps.size() - count);
-    if (oldest.noted) {
-        QSaveFile note(pathOf(Note));
-        whole = note.open(QIODevice::WriteOnly) && note.write(oldest.note.toUtf8()) >= 0 && note.commit() && whole;
-    } else if (QFileInfo::exists(pathOf(Note))) {
-        QFile::remove(pathOf(Note));
+    m_half = false;
+    m_steps.resize(m_steps.size() - count);
+    for (const Owed &wallpaper : std::as_const(owed)) {
+        m_owed.removeIf([&wallpaper](const Owed &known) {
+            return known.activity == wallpaper.activity && known.screen == wallpaper.screen;
+        });
+        m_owed.append(wallpaper);
     }
-    if (whole) {
-        m_steps.resize(m_steps.size() - count);
+    save();
+    return Outcome::Done;
+}
+
+bool LookUndo::isHalf() const
+{
+    return m_half;
+}
+
+const QList<LookUndo::Owed> &LookUndo::owed() const
+{
+    return m_owed;
+}
+
+void LookUndo::settle(const Owed &owed)
+{
+    if (m_owed.removeOne(owed)) {
         save();
     }
-    return whole;
 }
 
 void LookUndo::forget()
 {
     m_steps.clear();
     m_pending.reset();
+    m_owed.clear();
+    m_half = false;
     save();
 }
 
-void LookUndo::save() const
+bool LookUndo::isKept() const
 {
-    if (m_steps.isEmpty() && !m_pending) {
-        QFile::remove(m_store);
-        return;
+    return m_kept;
+}
+
+bool LookUndo::save()
+{
+    m_kept = write();
+    return m_kept;
+}
+
+bool LookUndo::write() const
+{
+    if (m_steps.isEmpty() && !m_pending && m_owed.isEmpty()) {
+        return !QFile::exists(m_store) || QFile::remove(m_store);
     }
     QJsonArray list;
     for (const Step &step : m_steps) {
@@ -564,6 +685,8 @@ void LookUndo::save() const
             {u"marks"_s, QJsonObject::fromVariantMap(step.marks)},
             {u"newFiles"_s, QJsonArray::fromStringList(step.newFiles)},
             {u"wallpapers"_s, wallpapersToJson(step.wallpapers)},
+            {u"activity"_s, step.activity},
+            {u"unknown"_s, step.unknown},
             {u"layout"_s, step.layout},
             {u"whole"_s, step.whole},
             {u"replaced"_s, QJsonArray::fromStringList(step.replaced)},
@@ -573,7 +696,11 @@ void LookUndo::save() const
         }
         list.append(object);
     }
-    QJsonObject all{{u"steps"_s, list}};
+    QJsonArray owed;
+    for (const Owed &wallpaper : m_owed) {
+        owed.append(QJsonObject{{u"activity"_s, wallpaper.activity}, {u"wallpapers"_s, wallpapersToJson({{wallpaper.screen, wallpaper.wallpaper}})}});
+    }
+    QJsonObject all{{u"steps"_s, list}, {u"owed"_s, owed}, {u"half"_s, m_half}};
     if (m_pending) {
         // (the lines as they were, in the same words as a step's)
         Entry entry{.id = 0, .time = m_pending->time, .undoOf = 0, .changes = {}};
@@ -596,6 +723,8 @@ void LookUndo::save() const
             {u"entry"_s, toJson(entry)},
             {u"files"_s, QJsonArray::fromStringList(m_pending->before.files.keys())},
             {u"wallpapers"_s, wallpapersToJson(m_pending->wallpapers)},
+            {u"activity"_s, m_pending->activity},
+            {u"unknown"_s, m_pending->unknown},
             {u"layout"_s, m_pending->layout},
             {u"own"_s, own},
             {u"expected"_s, QJsonObject::fromVariantMap(m_pending->expected)},
@@ -607,22 +736,29 @@ void LookUndo::save() const
     }
     QDir().mkpath(QFileInfo(m_store).path());
     QSaveFile file(m_store);
-    if (file.open(QIODevice::WriteOnly)) {
-        file.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
-        file.write(QJsonDocument(all).toJson(QJsonDocument::Compact));
-        file.commit();
-    }
+    const QByteArray data = QJsonDocument(all).toJson(QJsonDocument::Compact);
+    return file.open(QIODevice::WriteOnly) && file.setPermissions(QFile::ReadOwner | QFile::WriteOwner) && file.write(data) == data.size() && file.commit();
 }
 
 void LookUndo::load()
 {
     m_steps.clear();
     m_pending.reset();
+    m_owed.clear();
+    m_half = false;
     QFile file(m_store);
     if (file.size() > 8 * 1024 * 1024 || !file.open(QIODevice::ReadOnly)) {
         return;
     }
     const QJsonObject all = QJsonDocument::fromJson(file.readAll()).object();
+    m_half = all["half"_L1].toBool();
+    const QJsonArray owed = all["owed"_L1].toArray();
+    for (const QJsonValue &json : owed) {
+        const Wallpapers wallpapers = wallpapersFromJson(json["wallpapers"_L1].toObject());
+        for (auto it = wallpapers.cbegin(); it != wallpapers.cend(); ++it) {
+            m_owed.append({.activity = json["activity"_L1].toString(), .screen = it.key(), .wallpaper = *it});
+        }
+    }
     const QJsonArray list = all["steps"_L1].toArray();
     for (const QJsonValue &json : list) {
         Step step;
@@ -644,6 +780,8 @@ void LookUndo::load()
         step.noted = json["note"_L1].isString();
         step.note = json["note"_L1].toString();
         step.wallpapers = wallpapersFromJson(json["wallpapers"_L1].toObject());
+        step.activity = json["activity"_L1].toString();
+        step.unknown = json["unknown"_L1].toBool();
         step.layout = json["layout"_L1].toBool();
         step.whole = json["whole"_L1].toBool();
         step.replaced = json["replaced"_L1].toVariant().toStringList();
@@ -669,6 +807,8 @@ void LookUndo::load()
         pending.before.noted = json["note"_L1].isString();
         pending.before.note = json["note"_L1].toString();
         pending.wallpapers = wallpapersFromJson(json["wallpapers"_L1].toObject());
+        pending.activity = json["activity"_L1].toString();
+        pending.unknown = json["unknown"_L1].toBool();
         pending.layout = json["layout"_L1].toBool();
         const QVariantMap own = json["own"_L1].toObject().toVariantMap();
         for (auto it = own.cbegin(); it != own.cend(); ++it) {

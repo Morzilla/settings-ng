@@ -100,7 +100,21 @@ NgPage {
     footer: Item {
         id: bar
         readonly property var last: kcm.undoable[0] ?? null
-        visible: last !== null || kcm.failure.length > 0
+        readonly property bool owes: kcm.owed.why !== undefined
+        // the wallpaper that is not back yet, and what to do for it
+        readonly property string owedText: {
+            if (!owes) {
+                return "";
+            }
+            const why = kcm.owed.why;
+            return root.t("The wallpaper you had is still to be put back", "Lo sfondo di prima è ancora da rimettere")
+                + (why === "shell" ? root.t(": the desktop is not answering. It goes back by itself when the desktop answers, if this page is open.", ": la scrivania non risponde. Torna da solo quando la scrivania risponde, se questa pagina è aperta.")
+                 : why === "activity" ? (kcm.owed.name ? root.t(": it belongs to the activity “%1”. Go there, then press “Try again”.", ": è quello dell'attività «%1». Vai lì, poi premi «Riprova».").arg(kcm.owed.name)
+                                                      : root.t(": it belongs to another activity. Go there, then press “Try again”.", ": è quello di un'altra attività. Vai lì, poi premi «Riprova»."))
+                 : why === "screen" ? root.t(": its screen is not connected.", ": il suo schermo non è collegato.") : ".")
+                + (kcm.owed.kept ? "" : root.t(" Leave this page open until then: this could not be saved.", " Fino ad allora lascia aperta questa pagina: non si è potuto salvarlo."));
+        }
+        visible: last !== null || kcm.failure.length > 0 || owes
         implicitHeight: visible ? strip.implicitHeight + 20 : 0
         Rectangle {
             id: strip
@@ -113,7 +127,7 @@ NgPage {
             radius: 14
             color: Qt.alpha(tone, root.look.dark ? 0.20 : 0.14)
             border.color: Qt.alpha(tone, 0.45)
-            readonly property color tone: kcm.failure.length > 0 ? root.look.bad : root.look.accent
+            readonly property color tone: kcm.failure.length > 0 || bar.owes ? root.look.bad : root.look.accent
             Accessible.role: Accessible.AlertMessage
             Accessible.name: message.text
             RowLayout {
@@ -129,17 +143,34 @@ NgPage {
                     textFormat: Text.PlainText
                     text: {
                         if (kcm.failure === "undo") {
-                            return root.t("It could not be taken back: a file cannot be written. Try again.", "Non si è potuto tornare indietro: un file non si può scrivere. Riprova.");
+                            return root.t("It could not be taken back: a file cannot be written. Nothing was changed. Try again.", "Non si è potuto tornare indietro: un file non si può scrivere. Non è cambiato niente. Riprova.");
+                        }
+                        if (kcm.failure === "half") {
+                            return root.t("Only a part was taken back: a file cannot be written. Press “Undo” to finish.", "Si è tornati indietro solo in parte: un file non si può scrivere. Premi «Annulla» per finire.");
+                        }
+                        if (kcm.failure === "journal") {
+                            return root.t("Nothing was changed: how it is now could not be saved, and there would be no undo. The disk may be full.", "Non è cambiato niente: non si è potuto salvare com'è adesso, e non si potrebbe annullare. Forse il disco è pieno.");
+                        }
+                        if (kcm.failure === "desktop") {
+                            return root.t("Nothing was changed: the desktop is not answering, and it is the one that makes the panels.", "Non è cambiato niente: la scrivania non risponde, ed è lei che crea i pannelli.");
+                        }
+                        if (kcm.failure === "denied") {
+                            return root.t("Who manages this computer does not allow it.", "Chi gestisce questo computer non lo permette.");
                         }
                         if (kcm.failure.length > 0) {
                             return root.t("It could not be applied.", "Non si è potuto applicare.");
+                        }
+                        if (bar.last === null) {
+                            return bar.owedText;
                         }
                         const what = bar.last?.kind === "accent" ? root.t("Accent colour changed.", "Colore principale cambiato.")
                                    : bar.last?.name ? root.t("“%1” is in use.", "Ora usi «%1».").arg(bar.last.name)
                                    : root.t("The theme follows day and night.", "Il tema segue il giorno e la notte.");
                         const own = bar.last?.kind === "mode" && bar.last.replaced.length > 0
                             ? root.t(" Also replaced, though you had chosen it: %1.", " Sostituito anche ciò che avevi scelto tu: %1.").arg(root.listOf(bar.last.replaced)) : "";
-                        return what + own + (bar.last?.layout ? root.t(" The panels you had do not come back.", " I pannelli di prima non tornano.") : "");
+                        return what + own + (bar.last?.layout ? root.t(" The panels you had do not come back.", " I pannelli di prima non tornano.") : "")
+                            + (bar.last?.unknown ? root.t(" Nor does the wallpaper of a screen that did not say which one it had.", " E nemmeno lo sfondo di uno schermo che non ha detto quale aveva.") : "")
+                            + (bar.owes ? " " + bar.owedText : "");
                     }
                 }
                 QQC2.Button {
@@ -151,6 +182,12 @@ NgPage {
                     QQC2.ToolTip.visible: hovered
                     Accessible.description: QQC2.ToolTip.text
                     onClicked: kcm.undo(kcm.undoable.length)
+                }
+                QQC2.Button {
+                    visible: bar.owes && kcm.failure.length === 0
+                    enabled: kcm.busy.length === 0
+                    text: root.t("Try again", "Riprova")
+                    onClicked: kcm.putWallpaper()
                 }
                 QQC2.Button {
                     visible: bar.last !== null
@@ -226,7 +263,7 @@ NgPage {
                                           : root.t("It turns light at about %1, as soon as you pause for a moment.", "Diventa chiaro verso le %1, appena ti fermi un momento.")).arg(time);
                 }
                 text: root.t("Change the times", "Cambia gli orari")
-                onClicked: kcm.openPage("kcm_nighttime")
+                onClicked: kcm.openHours()
             }
             Hint {
                 visible: kcm.mode === "auto" && kcm.ownParts.length > 0

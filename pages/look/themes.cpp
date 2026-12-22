@@ -82,11 +82,11 @@ Theme read(const QString &folder)
     return theme;
 }
 
-// two sisters have the same name but for the word that says light or dark
+// two sisters have the same name but for the word that says light or dark (with its sign before, or that would be left)
 QString family(const QString &id)
 {
     QString name = id;
-    for (const auto &word : {".light"_L1, ".dark"_L1, "light"_L1, "dark"_L1, "-light"_L1, "-dark"_L1}) {
+    for (const auto &word : {".light"_L1, ".dark"_L1, "-light"_L1, "-dark"_L1, "_light"_L1, "_dark"_L1, "light"_L1, "dark"_L1}) {
         name.remove(word, Qt::CaseInsensitive);
     }
     return name;
@@ -344,7 +344,7 @@ Pair pair(const QList<Theme> &themes)
             } else if (theme.isWhole() && theme.dark == dark && family(theme.id) == family(now)) {
                 // (of two, the one that says it in its name)
                 const QString word = dark ? u"dark"_s : u"light"_s;
-                if (sister.isEmpty() || theme.id.contains(word)) {
+                if (sister.isEmpty() || theme.id.contains(word, Qt::CaseInsensitive)) {
                     sister = theme.id;
                 }
             }

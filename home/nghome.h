@@ -36,6 +36,8 @@ class NgHome : public KQuickConfigModule
     // what went with it (the words of NgThemes::Theme::parts)
     Q_PROPERTY(bool lookChangedHere READ lookChangedHere NOTIFY lookChanged)
     Q_PROPERTY(QStringList lookReplaced READ lookReplaced NOTIFY lookChanged)
+    // why the look was not changed: "journal" (the way back could not be kept: nothing was done), "apply"; empty: it was
+    Q_PROPERTY(QString lookFailure READ lookFailure NOTIFY lookChanged)
     // the guided path "Read text and windows better"
     Q_PROPERTY(Reading *reading READ reading CONSTANT)
     // the guided paths "Use a second screen" and "Make the battery last longer"
@@ -57,6 +59,7 @@ public:
     QString darkPreview() const;
     bool lookChangedHere() const;
     QStringList lookReplaced() const;
+    QString lookFailure() const;
     Reading *reading();
     SecondScreen *secondScreen();
     BatterySaver *batterySaver();
@@ -82,11 +85,16 @@ private:
     QVariantList m_pages;
     QStringList m_frequent;
     bool m_nightLight = false;
-    void noteLook();
+    void noteLook(bool well);
+    // a change begun on the page "Look" (or here) that has not ended: it ends first, or its way back would be lost
+    void endLook(int waited);
+    void changeLook(const QString &look);
+    void restLook();
     QString m_lookWanted; // the choice being applied
     QString m_lookNext; // the one made meanwhile
     bool m_lookChangedHere = false;
     QStringList m_lookReplaced;
+    QString m_lookFailure;
     QVariantMap m_facts;
     bool m_checking = false;
     bool m_checkAgain = false;

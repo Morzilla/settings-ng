@@ -47,6 +47,8 @@ public:
     bool load();
     // written beside and renamed over, through a link to the file it leads to; its permissions stay
     bool save() const;
+    // the whole file, as save() would write it
+    QByteArray text() const;
 
     Groups groups() const;
     Value value(const QString &group, const QString &key) const;

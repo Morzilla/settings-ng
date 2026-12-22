@@ -8,6 +8,7 @@
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
 
 RowLayout {
     id: row
@@ -23,6 +24,9 @@ RowLayout {
     property alias switchEnabled: control.enabled
     // a line around the switch while the keyboard is on it (the style draws none)
     property bool ring
+    // (larger, for the one thing a page is about)
+    property int tileSize: 38
+    property font hintFont: Kirigami.Theme.smallFont
     signal toggled(bool on)
 
     function settle() {
@@ -37,7 +41,7 @@ RowLayout {
     spacing: 12
 
     Look { id: look; around: row }
-    Tile { visible: row.icon.length > 0; icon: row.icon; tint: row.tint; lit: row.on }
+    Tile { visible: row.icon.length > 0; size: row.tileSize; icon: row.icon; tint: row.tint; lit: row.on }
     ColumnLayout {
         Layout.fillWidth: true
         spacing: 1
@@ -50,7 +54,7 @@ RowLayout {
             // (the name turns it on and off too, as one expects)
             TapHandler { enabled: control.enabled; onTapped: { control.toggle(); control.toggled(); } }
         }
-        Hint { visible: text.length > 0; text: row.hint; color: row.hintColor }
+        Hint { visible: text.length > 0; text: row.hint; color: row.hintColor; font: row.hintFont }
     }
     QQC2.BusyIndicator {
         visible: row.busy
