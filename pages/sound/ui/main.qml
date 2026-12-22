@@ -22,6 +22,9 @@ KCM.SimpleKCM {
     }
 
     readonly property bool dark: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
+    // (the accent for text, edges and marks: a dark scheme's highlight is the ground of a selection, far too dark for them)
+    readonly property color accent: dark ? Kirigami.Theme.activeTextColor : Kirigami.Theme.highlightColor
+    readonly property color veil: dark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0.27, 0.24, 0.59, 0.13)
     readonly property color cardColor: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(1, 1, 1, 0.34)
     readonly property color cardEdge: dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.55)
     readonly property color controlColor: dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.42)
@@ -104,13 +107,13 @@ KCM.SimpleKCM {
             radius: 12
             color: device.model.Default ? Qt.lighter(root.controlColor, root.dark ? 1.3 : 1.08) : root.controlColor
             border.width: device.model.Default ? 2 : 1
-            border.color: device.model.Default ? Kirigami.Theme.highlightColor : Qt.rgba(0.27, 0.24, 0.59, 0.12)
+            border.color: device.model.Default ? root.accent : root.veil
         }
         contentItem: RowLayout {
             spacing: 12
             Rectangle {
                 implicitWidth: 38; implicitHeight: 38; radius: 11
-                color: device.model.Default ? "#d9772f" : Qt.rgba(0.27, 0.24, 0.59, 0.14)
+                color: device.model.Default ? "#d9772f" : root.veil
                 Kirigami.Icon {
                     anchors.centerIn: parent
                     width: 20; height: 20
@@ -126,7 +129,7 @@ KCM.SimpleKCM {
                     Layout.fillWidth: true
                     text: device.model.Description
                     font.weight: device.model.Default ? Font.DemiBold : Font.Normal
-                    color: device.model.Default ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
+                    color: device.model.Default ? root.accent : Kirigami.Theme.textColor
                     elide: Text.ElideRight
                 }
                 QQC2.Label {
@@ -216,7 +219,7 @@ KCM.SimpleKCM {
                         Layout.fillWidth: true
                         implicitHeight: 5
                         radius: 2.5
-                        color: meter.available && index < Math.round(meter.volume * 24) ? Kirigami.Theme.highlightColor : Qt.rgba(0.27, 0.24, 0.59, 0.14)
+                        color: meter.available && index < Math.round(meter.volume * 24) ? root.accent : root.veil
                     }
                 }
             }

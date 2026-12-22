@@ -22,6 +22,8 @@ KCM.SimpleKCM {
     title: t("Read better", "Leggere meglio")
 
     readonly property bool dark: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
+    // (the accent for text, edges and marks: a dark scheme's highlight is the ground of a selection, far too dark for them)
+    readonly property color accent: dark ? Kirigami.Theme.activeTextColor : Kirigami.Theme.highlightColor
     readonly property color cardColor: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(1, 1, 1, 0.34)
     readonly property color cardEdge: dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.55)
     readonly property color hint: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.textColor, Kirigami.Theme.backgroundColor, 0.35)
@@ -98,7 +100,7 @@ KCM.SimpleKCM {
             radius: 14
             color: choice.chosen || choice.hovered ? Qt.alpha(path.dark ? Qt.lighter(path.cardColor, 1.2) : "white", path.dark ? 0.12 : 0.5) : path.cardColor
             border.width: choice.chosen || choice.visualFocus ? 2 : 1
-            border.color: choice.chosen || choice.visualFocus ? Kirigami.Theme.highlightColor : path.cardEdge
+            border.color: choice.chosen || choice.visualFocus ? path.accent : path.cardEdge
         }
     }
     component Hint: QQC2.Label {
@@ -128,7 +130,7 @@ KCM.SimpleKCM {
                         implicitWidth: 26
                         implicitHeight: 26
                         radius: 13
-                        color: stepItem.current || stepItem.past ? Kirigami.Theme.highlightColor : path.cardColor
+                        color: stepItem.current || stepItem.past ? path.accent : path.cardColor
                         border.width: stepItem.current || stepItem.past ? 0 : 1
                         border.color: path.hint
                         opacity: stepItem.past && !stepItem.current ? 0.75 : 1
@@ -218,7 +220,7 @@ KCM.SimpleKCM {
                             spacing: 8
                             RowLayout {
                                 spacing: 8
-                                QQC2.Label { text: size.text; font.weight: Font.DemiBold; color: size.chosen ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor }
+                                QQC2.Label { text: size.text; font.weight: Font.DemiBold; color: size.chosen ? path.accent : Kirigami.Theme.textColor }
                                 Hint {
                                     text: Math.abs(size.modelData - path.suggested) < 0.01 ? (size.now ? path.t("as now, suggested", "com'è ora, consigliata") : path.t("suggested", "consigliata"))
                                                                                           : size.now ? path.t("as now", "com'è ora") : ""
@@ -291,7 +293,7 @@ KCM.SimpleKCM {
                         text: modelData.name
                         contentItem: ColumnLayout {
                             spacing: 6
-                            QQC2.Label { text: face.text; font.weight: Font.DemiBold; color: face.chosen ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor }
+                            QQC2.Label { text: face.text; font.weight: Font.DemiBold; color: face.chosen ? path.accent : Kirigami.Theme.textColor }
                             QQC2.Label {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true

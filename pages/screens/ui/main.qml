@@ -515,7 +515,8 @@ KCM.AbstractKCM {
                         implicitHeight: Math.round(implicitWidth * (single.model.size.height > 0 ? single.model.size.height / single.model.size.width : 0.5625))
                         radius: 6
                         border.width: 3
-                        border.color: Kirigami.Theme.highlightColor
+                        readonly property color accent: single.dark ? Kirigami.Theme.activeTextColor : Kirigami.Theme.highlightColor
+                        border.color: accent
                         gradient: Gradient {
                             GradientStop { position: 0; color: Qt.lighter(Kirigami.Theme.highlightColor, 1.9) }
                             GradientStop { position: 1; color: Qt.lighter(Kirigami.Theme.highlightColor, 1.5) }

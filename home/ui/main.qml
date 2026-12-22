@@ -27,6 +27,9 @@ KCM.SimpleKCM {
 
     readonly property bool dark: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
     // a card of the glass and the frost of a control on it: one step less see-through each (2026-12-21)
+    // (the accent for text, edges and marks: a dark scheme's highlight is the ground of a selection, far too dark for them)
+    readonly property color accent: dark ? Kirigami.Theme.activeTextColor : Kirigami.Theme.highlightColor
+    readonly property color veil: dark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0.27, 0.24, 0.59, 0.13)
     readonly property color cardColor: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(1, 1, 1, 0.34)
     readonly property color cardEdge: dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.55)
     readonly property color controlColor: dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.42)
@@ -171,7 +174,7 @@ KCM.SimpleKCM {
         background: Rectangle {
             radius: 12
             color: goalButton.hovered ? Qt.rgba(1, 1, 1, root.dark ? 0.15 : 0.55) : root.controlColor
-            border.color: goalButton.hovered ? Qt.alpha(Kirigami.Theme.highlightColor, 0.45) : Qt.rgba(0.27, 0.24, 0.59, 0.10)
+            border.color: goalButton.hovered ? Qt.alpha(root.accent, 0.45) : root.veil
         }
         contentItem: RowLayout {
             id: goalRow
@@ -492,7 +495,7 @@ KCM.SimpleKCM {
                                         radius: 10
                                         color: root.controlColor
                                         border.width: lookChoice.chosen ? 2 : 1
-                                        border.color: lookChoice.chosen ? Kirigami.Theme.highlightColor : Qt.rgba(0.27, 0.24, 0.59, 0.12)
+                                        border.color: lookChoice.chosen ? root.accent : root.veil
                                     }
                                     contentItem: ColumnLayout {
                                         spacing: 4
@@ -514,7 +517,7 @@ KCM.SimpleKCM {
                                             horizontalAlignment: Text.AlignHCenter
                                             text: lookChoice.modelData.name
                                             font: Kirigami.Theme.smallFont
-                                            color: lookChoice.chosen ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
+                                            color: lookChoice.chosen ? root.accent : Kirigami.Theme.textColor
                                         }
                                     }
                                 }
