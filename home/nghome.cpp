@@ -248,6 +248,14 @@ QString NgHome::darkPreview() const
     return previewOf(darkPackage());
 }
 
+Reading *NgHome::reading()
+{
+    if (!m_reading) {
+        m_reading = new Reading(this);
+    }
+    return m_reading;
+}
+
 void NgHome::setLook(const QString &look)
 {
     KConfigGroup group = kdeGroup();

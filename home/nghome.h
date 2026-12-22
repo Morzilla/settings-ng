@@ -8,6 +8,8 @@
 
 #include <QVariantList>
 
+#include "reading.h"
+
 // Settings NG's home: the state of the computer at a glance, a search over every page, the pages used most and a few
 // things worth a look. Shown when the program opens, in place of KDE's Quick Settings.
 class NgHome : public KQuickConfigModule
@@ -25,6 +27,8 @@ class NgHome : public KQuickConfigModule
     Q_PROPERTY(QString look READ look NOTIFY lookChanged)
     Q_PROPERTY(QString lightPreview READ lightPreview CONSTANT)
     Q_PROPERTY(QString darkPreview READ darkPreview CONSTANT)
+    // the guided path "Read text and windows better"
+    Q_PROPERTY(Reading *reading READ reading CONSTANT)
 
 public:
     NgHome(QObject *parent, const KPluginMetaData &data);
@@ -38,6 +42,7 @@ public:
     QString look() const;
     QString lightPreview() const;
     QString darkPreview() const;
+    Reading *reading();
 
     Q_INVOKABLE void open(const QString &pluginId);
     Q_INVOKABLE void setLook(const QString &look);
@@ -55,6 +60,7 @@ private:
     QVariantList m_pages;
     QStringList m_frequent;
     bool m_nightLight = false;
+    Reading *m_reading = nullptr;
     QString lightPackage() const;
     QString darkPackage() const;
 };

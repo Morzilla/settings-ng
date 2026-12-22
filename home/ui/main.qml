@@ -3,7 +3,7 @@
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 // Settings NG's home, the guided one (mock-up of 2026-12-22, page "Guidato"): what do you want to do? Goals in four
-// groups, each opening the page that does it (guided paths to come); a search in one's own words over the goals and
+// groups, each opening the page that does it or its guided path; a search in one's own words over the goals and
 // every page; at the side the state of the computer, what is worth a look, the pages used most and the theme.
 
 import QtQuick
@@ -46,8 +46,9 @@ KCM.SimpleKCM {
 
     // The goals: what one wants to do, in plain words, and the page that does it. "words" are what a search in one's
     // own words is matched against, in both languages.
-    function goal(en, it, metaEn, metaIt, tint, icon, pageId, words) {
-        return { title: t(en, it), meta: t(metaEn, metaIt), tint: tint, icon: icon, page: pageId, words: (en + " " + it + " " + words).toLowerCase() };
+    // "path" is the guided path's file, for the goals that have one: it opens in place of the page.
+    function goal(en, it, metaEn, metaIt, tint, icon, pageId, words, path) {
+        return { path: path ?? "", title: t(en, it), meta: t(metaEn, metaIt), tint: tint, icon: icon, page: pageId, words: (en + " " + it + " " + words).toLowerCase() };
     }
     readonly property var groups: [
         { name: t("Connect", "Collegare"), goals: [
@@ -62,7 +63,7 @@ KCM.SimpleKCM {
         ] },
         { name: t("Feel good at the screen", "Stare bene davanti allo schermo"), goals: [
             goal("Read text and windows better", "Leggere meglio testo e finestre", "size, with a preview", "dimensione, con anteprima", "#c2509a", "zoom-in-symbolic", "kcm_ngscreens",
-                 "text small big font size scale zoom testo piccolo grande ingrandire scala caratteri leggere"),
+                 "text small big font size scale zoom testo piccolo grande ingrandire scala caratteri leggere", "ReadBetter.qml"),
             goal("Focus without notifications", "Concentrarsi senza notifiche", "do not disturb", "non disturbare", "#d9772f", "notifications-disabled-symbolic", "kcm_notifications",
                  "notifications do not disturb focus silence notifiche non disturbare concentrarsi silenzio popup"),
             goal("Rest the eyes in the evening", "Riposare gli occhi la sera", "warm light by itself", "luce calda da sola", "#6a5ad8", "redshift-status-on", "kcm_nightlight",
@@ -92,9 +93,21 @@ KCM.SimpleKCM {
         ] }
     ]
 
+    function openItem(item) {
+        if (item.path) {
+            kcm.push(item.path);
+        } else {
+            kcm.open(item.page);
+        }
+    }
+
+    // words that say nothing about what one is looking for
+    readonly property var emptyWords: ["the", "and", "too", "very", "want", "would", "like", "how", "can", "are", "not", "with", "for", "from", "this", "that", "out", "runs", "does",
+                                       "troppo", "troppa", "molto", "poco", "voglio", "vorrei", "come", "posso", "che", "non", "con", "per", "una", "uno", "del", "della", "gli", "mio", "mia", "sono", "questo", "quando"]
+
     // what a search in one's own words finds: goals first, then pages
     function search(text) {
-        const words = text.toLowerCase().split(/[\s,.;:!?«»"']+/).filter(w => w.length > 2);
+        const words = text.toLowerCase().split(/[\s,.;:!?«»"']+/).filter(w => w.length > 2 && !emptyWords.includes(w));
         if (words.length === 0) {
             return [];
         }
@@ -103,7 +116,7 @@ KCM.SimpleKCM {
             for (const g of group.goals) {
                 const hits = words.filter(w => g.words.includes(w)).length;
                 if (hits > 0) {
-                    scored.push({ score: hits * 2 + 1, kind: "goal", title: g.title, meta: g.meta, tint: g.tint, icon: g.icon, page: g.page });
+                    scored.push({ score: hits * 2 + 1, kind: "goal", title: g.title, meta: g.meta, tint: g.tint, icon: g.icon, page: g.page, path: g.path });
                 }
             }
         }
@@ -152,7 +165,7 @@ KCM.SimpleKCM {
         leftPadding: 12
         rightPadding: 12
         hoverEnabled: true
-        onClicked: kcm.open(item.page)
+        onClicked: root.openItem(item)
         Accessible.name: item.title
         background: Rectangle {
             radius: 12
@@ -208,7 +221,7 @@ KCM.SimpleKCM {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.preferredWidth: Math.min(Kirigami.Units.gridUnit * 36, root.width - Kirigami.Units.gridUnit * 4)
                 placeholderText: root.t("Say it in your own words: “the screen is too bright in the evening”", "Dillo con parole tue: «lo schermo è troppo luminoso la sera»")
-                onAccepted: if (found.count > 0) kcm.open(found.model[0].page)
+                onAccepted: if (found.count > 0) root.openItem(found.model[0])
             }
             // (a Flow given no width lays everything in one line and widens the page: it gets the search's width)
             Flow {
