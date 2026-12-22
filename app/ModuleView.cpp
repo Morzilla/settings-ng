@@ -9,9 +9,11 @@
 #include "ModuleView.h"
 #include "ExternalAppModule.h"
 #include "MenuItem.h"
+#include "ngcategories.h"
 
 #include <QDesktopServices>
 #include <QDialogButtonBox>
+#include <QJsonObject>
 #include <QKeyEvent>
 #include <QLoggingCategory>
 #include <QMap>
@@ -247,6 +249,26 @@ void ModuleView::loadModule(const QModelIndex &menuItem, const QStringList &args
     }
 }
 
+// Settings NG: the page's title says the same name as the sidebar (it takes it from the plugin's metadata)
+static KPluginMetaData withOurName(const KPluginMetaData &data)
+{
+    const QString name = NgCategories::nameOf(data.pluginId());
+    if (name.isEmpty() || data.fileName().isEmpty()) {
+        return data;
+    }
+    QJsonObject json = data.rawData();
+    QJsonObject plugin = json.value(QLatin1String("KPlugin")).toObject();
+    const QStringList keys = plugin.keys();
+    for (const QString &key : keys) {
+        if (key.startsWith(QLatin1String("Name["))) {
+            plugin.remove(key);
+        }
+    }
+    plugin.insert(QLatin1String("Name"), name);
+    json.insert(QLatin1String("KPlugin"), plugin);
+    return KPluginMetaData(json, data.fileName());
+}
+
 void ModuleView::addModule(MenuItem *item, const QStringList &args)
 {
     const KPluginMetaData data = item->metaData();
@@ -284,7 +306,7 @@ void ModuleView::addModule(MenuItem *item, const QStringList &args)
         d->mCustomHeader->setText(item->metaData().name()); // We have to set this manually, BUG: 448672
         page->setName(QString());
     } else { // It must be a normal module then
-        auto kcm = KCModuleLoader::loadModule(data, moduleScroll, QVariantList(args.begin(), args.end()), d->engine);
+        auto kcm = KCModuleLoader::loadModule(withOurName(data), moduleScroll, QVariantList(args.begin(), args.end()), d->engine);
         moduleScroll->setWidget(kcm->widget());
         kcm->widget()->setAutoFillBackground(false);
         kcm->load();

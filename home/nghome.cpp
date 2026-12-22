@@ -4,7 +4,9 @@
 */
 #include "nghome.h"
 #include "checks.h"
+#include "lookundo.h"
 #include "ngcategories.h"
+#include "themes.h"
 
 #include <KDesktopFile>
 #include <KConfigGroup>
@@ -196,6 +198,8 @@ void NgHome::readFrequent()
             id = QStringLiteral("kcm_ngsound");
         } else if (id == QLatin1String("kcm_networkmanagement")) {
             id = QStringLiteral("kcm_ngnetwork");
+        } else if (id == QLatin1String("kcm_lookandfeel")) {
+            id = QStringLiteral("kcm_nglook");
         }
         bool known = false;
         for (const QVariant &page : std::as_const(m_pages)) {
@@ -224,64 +228,21 @@ void NgHome::readNightLight()
     }
 }
 
-namespace
-{
-bool lookInstalled(const QString &id)
-{
-    return !QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("plasma/look-and-feel/") + id + QStringLiteral("/metadata.json")).isEmpty();
-}
-
-QString previewOf(const QString &id)
-{
-    const QString file = QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("plasma/look-and-feel/") + id + QStringLiteral("/contents/previews/preview.png"));
-    return file.isEmpty() ? QString() : QUrl::fromLocalFile(file).toString();
-}
-
-KConfigGroup kdeGroup()
-{
-    return KSharedConfig::openConfig(QStringLiteral("kdeglobals"))->group(QStringLiteral("KDE"));
-}
-}
-
-// the light and the dark theme of the choice: the ones set for the automatic switch, else Breeze NG Aurora's, else
-// Breeze's
-QString NgHome::lightPackage() const
-{
-    const QString set = kdeGroup().readEntry("DefaultLightLookAndFeel", QString());
-    if (!set.isEmpty() && lookInstalled(set)) {
-        return set;
-    }
-    return lookInstalled(QStringLiteral("org.morzilla.breezeng.aurora.light")) ? QStringLiteral("org.morzilla.breezeng.aurora.light") : QStringLiteral("org.kde.breeze.desktop");
-}
-
-QString NgHome::darkPackage() const
-{
-    const QString set = kdeGroup().readEntry("DefaultDarkLookAndFeel", QString());
-    if (!set.isEmpty() && lookInstalled(set)) {
-        return set;
-    }
-    return lookInstalled(QStringLiteral("org.morzilla.breezeng.aurora")) ? QStringLiteral("org.morzilla.breezeng.aurora") : QStringLiteral("org.kde.breezedark.desktop");
-}
-
+// (the same choice as on the page "Look": pages/look)
 QString NgHome::look() const
 {
-    KSharedConfig::openConfig(QStringLiteral("kdeglobals"))->reparseConfiguration();
-    const KConfigGroup group = kdeGroup();
-    if (group.readEntry("AutomaticLookAndFeel", false)) {
-        return QStringLiteral("auto");
-    }
-    const QString current = group.readEntry("LookAndFeelPackage", QString());
-    return current == lightPackage() ? QStringLiteral("light") : current == darkPackage() ? QStringLiteral("dark") : QString();
+    // (seen as chosen from the click)
+    return m_lookWanted.isEmpty() ? NgThemes::mode() : m_lookWanted;
 }
 
 QString NgHome::lightPreview() const
 {
-    return previewOf(lightPackage());
+    return QUrl::fromLocalFile(NgThemes::theme(NgThemes::pair(NgThemes::installed()).light).preview).toString();
 }
 
 QString NgHome::darkPreview() const
 {
-    return previewOf(darkPackage());
+    return QUrl::fromLocalFile(NgThemes::theme(NgThemes::pair(NgThemes::installed()).dark).preview).toString();
 }
 
 Reading *NgHome::reading()
@@ -308,22 +269,64 @@ BatterySaver *NgHome::batterySaver()
     return m_batterySaver;
 }
 
+bool NgHome::lookChangedHere() const
+{
+    return m_lookChangedHere;
+}
+
+QStringList NgHome::lookReplaced() const
+{
+    return m_lookReplaced;
+}
+
 void NgHome::setLook(const QString &look)
 {
-    KConfigGroup group = kdeGroup();
-    if (look == QLatin1String("auto")) {
-        // (Plasma switches between the two by itself, with the time of day)
-        group.writeEntry("DefaultLightLookAndFeel", lightPackage(), KConfig::Notify);
-        group.writeEntry("DefaultDarkLookAndFeel", darkPackage(), KConfig::Notify);
-        group.writeEntry("AutomaticLookAndFeel", true, KConfig::Notify);
-        group.sync();
-    } else {
-        group.writeEntry("AutomaticLookAndFeel", false, KConfig::Notify);
-        group.sync();
-        QProcess::startDetached(QStringLiteral("plasma-apply-lookandfeel"), {QStringLiteral("-a"), look == QLatin1String("dark") ? darkPackage() : lightPackage()});
+    if (!m_lookWanted.isEmpty()) {
+        m_lookNext = look;
+        return;
     }
-    QTimer::singleShot(1500, this, &NgHome::lookChanged);
+    if (look == NgThemes::mode()) {
+        return;
+    }
+    // (the way back is noted for the page "Look", which offers it: also when this page is left at once)
+    const NgThemes::Pair pair = NgThemes::pair(NgThemes::installed());
+    const NgThemes::Theme theme = look == QLatin1String("auto") ? NgThemes::Theme() : NgThemes::theme(look == QLatin1String("dark") ? pair.dark : pair.light);
+    LookUndo undo = LookUndo::ofUser();
+    LookUndo::Pending pending;
+    pending.kind = QStringLiteral("mode");
+    pending.name = theme.name;
+    pending.own = NgThemes::ownParts();
+    pending.expected = LookUndo::expectedOf(theme.id, theme.parts.value(QStringLiteral("colours")));
+    undo.begin(pending);
+
+    m_lookWanted = look;
+    m_lookChangedHere = false;
+    m_lookReplaced.clear();
     Q_EMIT lookChanged();
+    NgThemes::setMode(look, this, [this](bool) {
+        // (KWin, and Plasma for the theme of the hour, write a little later)
+        QTimer::singleShot(2500, this, &NgHome::noteLook);
+    });
+}
+
+void NgHome::noteLook()
+{
+    LookUndo undo = LookUndo::ofUser();
+    if (const auto pending = undo.pending()) {
+        const LookUndo::Shot now = undo.shot();
+        if (LookUndo::isDone(*pending, now)) {
+            m_lookReplaced = NgThemes::replaced(pending->own);
+            undo.record(pending->kind, pending->name, pending->before, now, {}, false, m_lookReplaced);
+            m_lookChangedHere = true;
+        } else {
+            undo.drop();
+        }
+    }
+    m_lookWanted.clear();
+    Q_EMIT lookChanged();
+    if (const QString next = std::exchange(m_lookNext, QString()); !next.isEmpty()) {
+        setLook(next);
+    }
 }
 
 #include "nghome.moc"

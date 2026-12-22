@@ -89,7 +89,7 @@ KCM.SimpleKCM {
                  "lock screen password away blocco schermo password allontano"),
             goal("What apps may do", "Decidere cosa possono fare le app", "screen, microphone, files", "schermo, microfono, file", "#b04848", "security-high-symbolic", "kcm_app-permissions",
                  "permissions privacy camera microphone permessi privacy fotocamera microfono"),
-            goal("Change the look", "Cambiare l'aspetto", "theme, colours, icons, fonts", "tema, colori, icone, caratteri", "#c2509a", "preferences-desktop-theme-global-symbolic", "kcm_lookandfeel",
+            goal("Change the look", "Cambiare l'aspetto", "theme, colours, icons, fonts", "tema, colori, icone, caratteri", "#c2509a", "preferences-desktop-theme-global-symbolic", "kcm_nglook",
                  "theme dark light colours icons tema scuro chiaro colori icone aspetto"),
             goal("Change the wallpaper", "Cambiare lo sfondo", "photos, colours, changing by itself", "foto, colori, che cambia da solo", "#c2509a", "preferences-desktop-wallpaper-symbolic", "kcm_wallpaper",
                  "wallpaper background picture sfondo immagine desktop")
@@ -555,6 +555,26 @@ KCM.SimpleKCM {
                                     }
                                 }
                             }
+                        }
+                        // the way back, and what else has changed
+                        QQC2.Label {
+                            readonly property var words: ({
+                                style: root.t("buttons and fields", "pulsanti e campi"), icons: root.t("icons", "icone"), frames: root.t("window frames", "cornici delle finestre"),
+                                panel: root.t("panel style", "stile del pannello"), pointer: root.t("pointer", "puntatore"), fonts: root.t("typeface", "carattere"),
+                                start: root.t("start picture", "schermata di avvio")
+                            })
+                            visible: kcm.lookReplaced.length > 0
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            font: Kirigami.Theme.smallFont
+                            color: root.hint
+                            text: root.t("Also replaced, though you had chosen it: %1.", "Sostituito anche ciò che avevi scelto tu: %1.").arg(kcm.lookReplaced.map(part => words[part] ?? part).join(", "))
+                        }
+                        Kirigami.LinkButton {
+                            visible: kcm.lookChangedHere
+                            text: root.t("See or undo", "Rivedi o annulla")
+                            activeFocusOnTab: true
+                            onClicked: kcm.open("kcm_nglook")
                         }
                     }
                 }

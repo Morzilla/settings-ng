@@ -255,6 +255,11 @@ private Q_SLOTS:
         const QVariantMap accent = words(u"kdeglobals"_s, u"General"_s, u"AccentColor"_s, Value(), value(u"61,174,233"_s));
         QCOMPARE(accent[u"toColour"_s].value<QColor>(), QColor(61, 174, 233));
         QVERIFY(!accent.contains(u"fromColour"_s));
+        QCOMPARE(accent[u"page"_s].toString(), u"kcm_nglook"_s);
+        // (KDE writes this key with a small letter)
+        const QVariantMap wallpaper = words(u"kdeglobals"_s, u"General"_s, u"accentColorFromWallpaper"_s, Value(), value(u"true"_s));
+        QCOMPARE(wallpaper[u"title"_s].toString(), u"Colore principale preso dallo sfondo"_s);
+        QCOMPARE(wallpaper[u"to"_s].toString(), u"sì"_s);
     }
 
     // nothing a file holds can make an entry pages long, or is turned into something else

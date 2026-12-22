@@ -81,10 +81,10 @@ struct Name {
 
 // (in order of weight: an entry with more than one takes the name of the first)
 constexpr Name table[] = {
-    {"kdeglobals", "KDE", "LookAndFeelPackage", "Theme", "Tema", "kcm_lookandfeel", Theme},
-    {"kdeglobals", "KDE", "AutomaticLookAndFeel", "Theme that follows day and night", "Tema che segue giorno e notte", "kcm_lookandfeel", Switch, "false"},
-    {"kdeglobals", "KDE", "DefaultLightLookAndFeel", "Theme for the day", "Tema per il giorno", "kcm_lookandfeel", Theme},
-    {"kdeglobals", "KDE", "DefaultDarkLookAndFeel", "Theme for the night", "Tema per la notte", "kcm_lookandfeel", Theme},
+    {"kdeglobals", "KDE", "LookAndFeelPackage", "Theme", "Tema", "kcm_nglook", Theme},
+    {"kdeglobals", "KDE", "AutomaticLookAndFeel", "Theme that follows day and night", "Tema che segue giorno e notte", "kcm_nglook", Switch, "false"},
+    {"kdeglobals", "KDE", "DefaultLightLookAndFeel", "Theme for the day", "Tema per il giorno", "kcm_nglook", Theme},
+    {"kdeglobals", "KDE", "DefaultDarkLookAndFeel", "Theme for the night", "Tema per la notte", "kcm_nglook", Theme},
     {"kwinrc", "NightColor", "Active", "Night light", "Luce notturna", "kcm_nightlight", Switch, "false"},
     {"kwinrc", "NightColor", "Mode", "When the night light is on", "Quando è accesa la luce notturna", "kcm_nightlight", Words, "DarkLight"},
     {"kwinrc", "NightColor", "NightTemperature", "Warmth of the night light", "Calore della luce notturna", "kcm_nightlight", Kelvin, "4500"},
@@ -104,8 +104,8 @@ constexpr Name table[] = {
     {"kdeglobals", "WM", "activeFont", "Typeface of window titles", "Carattere dei titoli", "kcm_fonts", Font},
     {"kdeglobals", "General", "XftHintStyle", "Sharpness of the letters", "Nitidezza delle lettere", "kcm_fonts", Words},
     {"kdeglobals", "General", "ColorScheme", "Colours", "Colori", "kcm_colors", Colours},
-    {"kdeglobals", "General", "AccentColor", "Accent colour", "Colore principale", "kcm_colors", Colour},
-    {"kdeglobals", "General", "AccentColorFromWallpaper", "Accent colour from the wallpaper", "Colore principale preso dallo sfondo", "kcm_colors", Switch, "false"},
+    {"kdeglobals", "General", "AccentColor", "Accent colour", "Colore principale", "kcm_nglook", Colour},
+    {"kdeglobals", "General", "accentColorFromWallpaper", "Accent colour from the wallpaper", "Colore principale preso dallo sfondo", "kcm_nglook", Switch, "false"},
     {"kdeglobals", "Icons", "Theme", "Icons", "Icone", "kcm_icons", Icons},
     {"kdeglobals", "KDE", "widgetStyle", "Style of buttons and fields", "Stile di pulsanti e campi", "kcm_style", WidgetStyle},
     {"kdeglobals", "KDE", "SingleClick", "Open with a single click", "Aprire con un clic solo", "kcm_workspace", Switch, "false"},

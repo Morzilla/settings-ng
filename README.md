@@ -20,6 +20,11 @@ pages themselves are KDE's own settings modules; Settings NG decides where each 
 - **Wi-Fi & networks**: one page for what you are connected to, the networks near you, the cable, VPNs and the hotspot.
   Fixed addresses, hidden and company networks, new VPNs stay on KDE's page, listed as "Advanced connections". See
   `pages/network/`; the parts that such pages share (cards, rows, colours) are in `pages/common/`.
+- **Look**: light, dark or automatic, the accent colour, the installed themes as pictures, the wallpaper and what is in
+  use for the rest (icons, pointer, typeface…), on one page. Before a theme is applied it says what changes; the panels
+  stay unless one asks; and "Undo" puts back exactly what was there, Breeze NG's settings included (it works on KDE's
+  files as they are written, see `pages/look/lookundo.cpp`). KDE's page, to get and remove themes, is listed as "Get
+  or remove themes". See `pages/look/`.
 - **Sidebar**: each category is a row with a coloured icon; only the open one shows its pages.
 - **Shorter names** for some pages (Screens, Devices & volumes, Power & battery…).
 

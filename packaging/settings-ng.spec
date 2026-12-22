@@ -5,7 +5,7 @@
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 
 # Settings NG is a program of its own (ng-settings), beside the system's System Settings, which it leaves as it is.
-# Its own pages (the home, Wi-Fi & networks, Devices & volumes, Screens, Check-up) are in a plugin folder of its own, which the program adds to
+# Its own pages (the home, Look, Wi-Fi & networks, Devices & volumes, Screens, Check-up) are in a plugin folder of its own, which the program adds to
 # its plugin path: the system's System Settings does not list them.
 %global ngplugins   %{_libdir}/ng-settings/plugins
 
@@ -44,6 +44,7 @@ BuildRequires:  cmake(KF6Runner)
 BuildRequires:  cmake(KF6ColorScheme)
 BuildRequires:  cmake(KF6CoreAddons)
 BuildRequires:  cmake(KF6NetworkManagerQt)
+BuildRequires:  cmake(KNightTime)
 BuildRequires:  cmake(PlasmaActivities)
 BuildRequires:  cmake(PlasmaActivitiesStats)
 BuildRequires:  cmake(KF6Screen)
@@ -55,6 +56,8 @@ Requires:       plasma-nm
 # (the code to share a Wi-Fi network)
 Requires:       kf6-prison
 Requires:       kf6-bluez-qt
+# (plasma-apply-lookandfeel and plasma-apply-colorscheme, which apply the themes and the colours)
+Requires:       plasma-workspace
 Requires:       plasma5support
 Requires:       kscreen
 Requires:       kf6-kcmutils
@@ -71,6 +74,8 @@ KDE's System Settings, reorganised for the NG desktop: a program of its own,
 - A home page: a search over every page; Wi-Fi, Bluetooth, battery and sound
   at a glance; the theme in one click; the pages used most; a few things worth
   a look.
+- A page for the look: light or dark, the colour, the themes and the wallpaper,
+  with an undo that puts everything back.
 - New pages for sound (Devices & volumes) and screens.
 - Check-up: how the computer is doing, and a history of the settings that
   changed, each with an undo. The history is off until it is switched on there.
