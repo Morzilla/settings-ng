@@ -26,7 +26,7 @@ KCM.SimpleKCM {
     readonly property color accent: dark ? Kirigami.Theme.activeTextColor : Kirigami.Theme.highlightColor
     readonly property color cardColor: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(1, 1, 1, 0.34)
     readonly property color cardEdge: dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.55)
-    readonly property color hint: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.textColor, Kirigami.Theme.backgroundColor, 0.35)
+    readonly property color hint: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.textColor, Kirigami.Theme.backgroundColor, dark ? 0.12 : 0.35)
     readonly property real textSize: Kirigami.Theme.defaultFont.pointSize
 
     readonly property var reading: kcm.reading
@@ -231,7 +231,7 @@ KCM.SimpleKCM {
                                 Layout.fillHeight: true
                                 implicitHeight: sample.implicitHeight + 24
                                 radius: 10
-                                color: Qt.alpha(Kirigami.Theme.backgroundColor, 0.35)
+                                color: Qt.alpha(Kirigami.Theme.backgroundColor, dark ? 0.12 : 0.35)
                                 border.color: Qt.alpha(Kirigami.Theme.textColor, 0.12)
                                 ColumnLayout {
                                     id: sample

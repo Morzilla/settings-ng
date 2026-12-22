@@ -438,7 +438,7 @@ KCM.AbstractKCM {
             Kirigami.Theme.inherit: false
             Kirigami.Theme.colorSet: Kirigami.Theme.View
 
-            color: Qt.alpha(Kirigami.Theme.backgroundColor, 0.35)
+            color: Qt.alpha(Kirigami.Theme.backgroundColor, dark ? 0.12 : 0.35)
 
             // Animating height directly would occur during window resize
             property real heightMultiplier: screen.interactive ? 1 : 0.5
