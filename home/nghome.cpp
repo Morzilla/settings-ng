@@ -213,6 +213,8 @@ void NgHome::readFrequent()
             id = QStringLiteral("kcm_ngpower");
         } else if (id == QLatin1String("kcm_nightlight") || id == QLatin1String("kcm_nighttime")) {
             id = QStringLiteral("kcm_ngnight");
+        } else if (id == QLatin1String("kcm_screenlocker")) {
+            id = QStringLiteral("kcm_nglock");
         }
         bool known = false;
         for (const QVariant &page : std::as_const(m_pages)) {
