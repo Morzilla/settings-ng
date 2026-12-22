@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Description": "The battery, the mode, when the screen goes off and the computer sleeps",
+        "Description[it]": "La batteria, la modalità, quando lo schermo si spegne e il computer si sospende",
+        "Icon": "battery-symbolic",
+        "Name": "Power & battery",
+        "Name[it]": "Energia e batteria"
+    },
+    "X-KDE-Keywords": "power,battery,energy,charge,sleep,suspend,screen off,lid,performance,power saving,charge limit,80%",
+    "X-KDE-Keywords[it]": "energia,batteria,carica,sospensione,sospendere,spegnere schermo,coperchio,prestazioni,risparmio,limite di carica,80%,corrente",
+    "X-KDE-System-Settings-Parent-Category": "session",
+    "X-KDE-Weight": 1
+}

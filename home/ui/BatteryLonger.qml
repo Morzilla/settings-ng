@@ -429,7 +429,7 @@ GuidedPath {
                     : path.changes ? path.t("Once applied you can still undo it all, as long as this page is open.", "Dopo averlo applicato puoi ancora annullare tutto, finché questa pagina è aperta.")
                     : path.undone ? "" : path.t("You kept everything as it is.", "Hai lasciato tutto com'è.")
             }
-            Kirigami.LinkButton { text: path.t("All the energy settings", "Tutte le impostazioni dell'energia"); onClicked: kcm.open("kcm_powerdevilprofilesconfig") }
+            Kirigami.LinkButton { text: path.t("Open Power & battery", "Apri Energia e batteria"); onClicked: kcm.open("kcm_ngpower") }
         }
 
         // back and forward

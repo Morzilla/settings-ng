@@ -135,13 +135,13 @@ constexpr Name table[] = {
     {"kwinrc", "Windows", "Placement", "Where new windows open", "Dove si aprono le finestre", "kcm_kwinoptions", Words, "Centered"},
     {"kwinrc", "TabBox", "LayoutName", "Look of Alt+Tab", "Aspetto di Alt+Tab", "kcm_kwintabbox", TabLook, "thumbnail_grid"},
     {"kwinrc", "ElectricBorders", "*", "Screen corners and edges", "Angoli e bordi dello schermo", "kcm_kwinscreenedges"},
-    {"powerdevilrc", "*/Display", "TurnOffDisplayIdleTimeoutSec", "The screen goes off after", "Lo schermo si spegne dopo", "kcm_powerdevilprofilesconfig", Seconds},
-    {"powerdevilrc", "*/Display", "TurnOffDisplayWhenIdle", "Screen off when unused", "Schermo spento quando non lo usi", "kcm_powerdevilprofilesconfig", Switch},
+    {"powerdevilrc", "*/Display", "TurnOffDisplayIdleTimeoutSec", "The screen goes off after", "Lo schermo si spegne dopo", "kcm_ngpower", Seconds},
+    {"powerdevilrc", "*/Display", "TurnOffDisplayWhenIdle", "Screen off when unused", "Schermo spento quando non lo usi", "kcm_ngpower", Switch},
     {"powerdevilrc", "*/Display", "DimDisplayIdleTimeoutSec", "The screen dims after", "Lo schermo si attenua dopo", "kcm_powerdevilprofilesconfig", Seconds},
     {"powerdevilrc", "*/Display", "DimDisplayWhenIdle", "Dim screen when unused", "Schermo attenuato quando non lo usi", "kcm_powerdevilprofilesconfig", Switch},
-    {"powerdevilrc", "*/SuspendAndShutdown", "AutoSuspendIdleTimeoutSec", "The computer sleeps after", "Il computer si sospende dopo", "kcm_powerdevilprofilesconfig", Seconds},
-    {"powerdevilrc", "*/SuspendAndShutdown", "AutoSuspendAction", "What it does when unused", "Cosa fa quando non lo usi", "kcm_powerdevilprofilesconfig", Words},
-    {"powerdevilrc", "*/SuspendAndShutdown", "LidAction", "When you close the lid", "Quando chiudi il coperchio", "kcm_powerdevilprofilesconfig", Words},
+    {"powerdevilrc", "*/SuspendAndShutdown", "AutoSuspendIdleTimeoutSec", "The computer sleeps after", "Il computer si sospende dopo", "kcm_ngpower", Seconds},
+    {"powerdevilrc", "*/SuspendAndShutdown", "AutoSuspendAction", "What it does when unused", "Cosa fa quando non lo usi", "kcm_ngpower", Words},
+    {"powerdevilrc", "*/SuspendAndShutdown", "LidAction", "When you close the lid", "Quando chiudi il coperchio", "kcm_ngpower", Words},
     {"powerdevilrc", "*/SuspendAndShutdown", "PowerButtonAction", "When you press the power button", "Quando premi il tasto di accensione", "kcm_powerdevilprofilesconfig", Words},
     {"plasmanotifyrc", "Notifications", "PopupPosition", "Where notifications show up", "Dove compaiono le notifiche", "kcm_notifications", Words, "CloseToWidget"},
     {"plasmanotifyrc", "Notifications", "PopupTimeout", "How long notifications stay", "Quanto restano le notifiche", "kcm_notifications", Milliseconds, "5000"},
@@ -677,6 +677,9 @@ QVariantMap NgNames::describe(const Change &change)
         if (file == "powerdevilrc"_L1) {
             const QString when = group.section(u'/', 0, 0);
             title += when == "AC"_L1 ? t(" (plugged in)", " (collegato)") : when == "Battery"_L1 ? t(" (on battery)", " (a batteria)") : t(" (battery low)", " (batteria scarica)");
+            if (when == "LowBattery"_L1) {
+                map.insert(u"page"_s, u"kcm_powerdevilprofilesconfig"_s); // (our page leaves the low battery to KDE's)
+            }
         } else if (change.key != "theme"_L1 && QLatin1String(found->key) == "*"_L1) {
             // (many keys with one name: the values alone would not say which)
             map.insert(u"many"_s, true);

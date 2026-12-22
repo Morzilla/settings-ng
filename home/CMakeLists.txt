@@ -5,12 +5,14 @@ find_package(KF6Screen ${PROJECT_DEP_VERSION} REQUIRED)
 
 kcmutils_add_qml_kcm(kcm_ngsettingshome SOURCES nghome.cpp nghome.h reading.cpp reading.h
     secondscreen.cpp secondscreen.h batterysaver.cpp batterysaver.h
+    # (PowerDevil's settings: the same reading and writing as the page "Power & battery")
+    ${CMAKE_SOURCE_DIR}/pages/power/powersettings.cpp ${CMAKE_SOURCE_DIR}/pages/power/powersettings.h
     # (what there is to look at: the same checks as the page "Check-up")
     ${CMAKE_SOURCE_DIR}/pages/control/checks.cpp ${CMAKE_SOURCE_DIR}/pages/control/checks.h
     # (light, dark or automatic: the same choice as the page "Look")
     ${CMAKE_SOURCE_DIR}/pages/look/themes.cpp ${CMAKE_SOURCE_DIR}/pages/look/themes.h
     ${CMAKE_SOURCE_DIR}/pages/look/lookundo.cpp ${CMAKE_SOURCE_DIR}/pages/look/lookundo.h)
-target_include_directories(kcm_ngsettingshome PRIVATE ${CMAKE_SOURCE_DIR}/app ${CMAKE_SOURCE_DIR}/pages/control ${CMAKE_SOURCE_DIR}/pages/look)
+target_include_directories(kcm_ngsettingshome PRIVATE ${CMAKE_SOURCE_DIR}/app ${CMAKE_SOURCE_DIR}/pages/control ${CMAKE_SOURCE_DIR}/pages/look ${CMAKE_SOURCE_DIR}/pages/power)
 target_link_libraries(kcm_ngsettingshome PRIVATE
     ng_history
     Qt::Quick

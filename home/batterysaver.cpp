@@ -8,9 +8,6 @@
 #include <KService>
 #include <KSharedConfig>
 
-#include <QDBusArgument>
-#include <QDBusConnection>
-#include <QDBusPendingCallWatcher>
 #include <QDBusReply>
 #include <QDir>
 #include <QFile>
@@ -20,43 +17,15 @@
 #include <cmath>
 
 using namespace Qt::StringLiterals;
+using PowerSettings::getAll;
+using PowerSettings::mapOf;
 
 namespace
 {
-constexpr int Patience = 3000; // (milliseconds: a service that does not answer is one that cannot be read)
 constexpr int Every = 4000;
 
-const QString powerName = u"org.kde.Solid.PowerManagement"_s;
-const QString powerPath = u"/org/kde/Solid/PowerManagement"_s;
-const QString profilePath = u"/org/kde/Solid/PowerManagement/Actions/PowerProfile"_s;
-const QString profileInterface = u"org.kde.Solid.PowerManagement.Actions.PowerProfile"_s;
 const QString screenName = u"org.kde.ScreenBrightness"_s;
 const QString screenPath = u"/org/kde/ScreenBrightness"_s;
-
-QDBusMessage getAll(const QString &service, const QString &path, const QString &interface)
-{
-    QDBusMessage message = QDBusMessage::createMethodCall(service, path, u"org.freedesktop.DBus.Properties"_s, u"GetAll"_s);
-    message.setArguments({interface});
-    return message;
-}
-
-QVariantMap mapOf(const QDBusMessage &message)
-{
-    const QDBusReply<QVariantMap> reply(message);
-    return reply.isValid() ? reply.value() : QVariantMap();
-}
-
-KSharedConfig::Ptr powerConfig()
-{
-    auto config = KSharedConfig::openConfig(u"powerdevilrc"_s);
-    config->reparseConfiguration();
-    return config;
-}
-
-KConfigGroup batteryGroup(const KSharedConfig::Ptr &config, const QString &name)
-{
-    return config->group(u"Battery"_s).group(name);
-}
 }
 
 BatterySaver::BatterySaver(QObject *parent)
@@ -134,10 +103,10 @@ QString BatterySaver::error() const
 QVariantMap BatterySaver::settings() const
 {
     // (the values nobody set are PowerDevil's own: powerdevilsettingsdefaults.cpp)
-    const auto config = powerConfig();
-    const KConfigGroup screen = batteryGroup(config, u"Display"_s);
-    const KConfigGroup performance = batteryGroup(config, u"Performance"_s);
-    const KConfigGroup plugged = config->group(u"AC"_s).group(u"Display"_s);
+    const auto config = PowerSettings::config();
+    const KConfigGroup screen = PowerSettings::group(config, u"Battery"_s, u"Display"_s);
+    const KConfigGroup performance = PowerSettings::group(config, u"Battery"_s, u"Performance"_s);
+    const KConfigGroup plugged = PowerSettings::group(config, u"AC"_s, u"Display"_s);
     const bool locked = screen.isImmutable() || performance.isImmutable() || performance.isEntryImmutable("PowerProfile") || screen.isEntryImmutable("DisplayBrightness")
         || screen.isEntryImmutable("UseProfileSpecificDisplayBrightness") || screen.isEntryImmutable("DimDisplayWhenIdle") || screen.isEntryImmutable("DimDisplayIdleTimeoutSec")
         || screen.isEntryImmutable("TurnOffDisplayWhenIdle") || screen.isEntryImmutable("TurnOffDisplayIdleTimeoutSec");
@@ -147,7 +116,7 @@ QVariantMap BatterySaver::settings() const
         {u"dim"_s, screen.readEntry("DimDisplayWhenIdle", true) ? screen.readEntry("DimDisplayIdleTimeoutSec", 120) : 0},
         {u"off"_s, screen.readEntry("TurnOffDisplayWhenIdle", true) ? screen.readEntry("TurnOffDisplayIdleTimeoutSec", 300) : 0},
         {u"locked"_s, locked},
-        {u"pluggedProfile"_s, config->group(u"AC"_s).group(u"Performance"_s).readEntry("PowerProfile", QString())},
+        {u"pluggedProfile"_s, PowerSettings::group(config, u"AC"_s, u"Performance"_s).readEntry("PowerProfile", QString())},
         {u"pluggedBrightness"_s, plugged.readEntry("UseProfileSpecificDisplayBrightness", false) ? plugged.readEntry("DisplayBrightness", 70) : -1},
     };
 }
@@ -170,14 +139,7 @@ void BatterySaver::stop()
 
 void BatterySaver::ask(const QDBusMessage &message, bool system, const std::function<void(const QDBusMessage &)> &then)
 {
-    QDBusMessage question = message;
-    question.setAutoStartService(false);
-    const auto bus = system ? QDBusConnection::systemBus() : QDBusConnection::sessionBus();
-    auto *watcher = new QDBusPendingCallWatcher(bus.asyncCall(question, Patience), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [watcher, then] {
-        watcher->deleteLater();
-        then(watcher->reply());
-    });
+    PowerSettings::ask(this, message, system, then);
 }
 
 void BatterySaver::read()
@@ -209,44 +171,25 @@ void BatterySaver::read()
         }
         Q_EMIT changed();
     });
-    ask(QDBusMessage::createMethodCall(powerName, profilePath, profileInterface, u"profileChoices"_s), false, [this](const QDBusMessage &message) {
+    ask(QDBusMessage::createMethodCall(PowerSettings::Service, PowerSettings::ModePath, PowerSettings::ModeInterface, u"profileChoices"_s), false, [this](const QDBusMessage &message) {
         const QDBusReply<QStringList> reply(message);
         m_profiles = reply.isValid() ? reply.value() : QStringList();
         Q_EMIT changed();
     });
-    ask(QDBusMessage::createMethodCall(powerName, profilePath, profileInterface, u"currentProfile"_s), false, [this](const QDBusMessage &message) {
+    ask(QDBusMessage::createMethodCall(PowerSettings::Service, PowerSettings::ModePath, PowerSettings::ModeInterface, u"currentProfile"_s), false, [this](const QDBusMessage &message) {
         const QDBusReply<QString> reply(message);
         m_currentProfile = reply.isValid() ? reply.value() : QString();
         Q_EMIT changed();
     });
-    ask(QDBusMessage::createMethodCall(powerName, powerPath, powerName, u"currentProfile"_s), false, [this](const QDBusMessage &message) {
+    ask(QDBusMessage::createMethodCall(PowerSettings::Service, PowerSettings::Path, PowerSettings::Service, u"currentProfile"_s), false, [this](const QDBusMessage &message) {
         m_service = message.type() == QDBusMessage::ReplyMessage;
         Q_EMIT changed();
     });
-    ask(getAll(powerName + u".PolicyAgent"_s, powerPath + u"/PolicyAgent"_s, powerName + u".PolicyAgent"_s), false, [this](const QDBusMessage &message) {
+    ask(getAll(PowerSettings::Service + u".PolicyAgent"_s, PowerSettings::Path + u"/PolicyAgent"_s, PowerSettings::Service + u".PolicyAgent"_s), false, [this](const QDBusMessage &message) {
         m_awake.clear();
-        const QVariant value = mapOf(message).value(u"ActiveInhibitions"_s);
-        if (value.canConvert<QDBusArgument>()) {
-            const auto list = value.value<QDBusArgument>();
-            if (list.currentType() == QDBusArgument::ArrayType) {
-                list.beginArray();
-                while (!list.atEnd()) {
-                    QString what;
-                    QString who;
-                    QString why;
-                    QString mode;
-                    uint flags = 0;
-                    list.beginStructure();
-                    list >> what >> who >> why >> mode >> flags;
-                    list.endStructure();
-                    const auto service = KService::serviceByDesktopName(who);
-                    const QString name = service ? service->name() : who;
-                    if (!name.isEmpty() && !m_awake.contains(name)) {
-                        m_awake.append(name);
-                    }
-                }
-                list.endArray();
-            }
+        const QVariantList found = PowerSettings::inhibitions(mapOf(message).value(u"ActiveInhibitions"_s));
+        for (const QVariant &item : found) {
+            m_awake.append(item.toMap().value(u"name"_s).toString());
         }
         Q_EMIT changed();
     });
@@ -373,53 +316,10 @@ void BatterySaver::setBusy(bool busy)
     Q_EMIT changed();
 }
 
-bool BatterySaver::write(const QList<std::pair<std::pair<QString, QString>, QString>> &entries)
-{
-    const auto config = powerConfig();
-    // the user's own file alone, to tell a value set by hand from the system's
-    const KConfig own(u"powerdevilrc"_s, KConfig::SimpleConfig);
-    m_before.clear();
-    for (const auto &[place, value] : entries) {
-        KConfigGroup group = batteryGroup(config, place.first);
-        if (group.isEntryImmutable(place.second)) {
-            return false;
-        }
-        m_before.append({place.first, place.second, group.readEntry(place.second, QString()), own.group(u"Battery"_s).group(place.first).hasKey(place.second)});
-    }
-    for (const auto &[place, value] : entries) {
-        batteryGroup(config, place.first).writeEntry(place.second, value, KConfig::Notify);
-    }
-    // (read again from the disk: what is told as done is there. With the system's own values: one that is the same as
-    // theirs is not written in the user's file)
-    if (config->sync()) {
-        const KConfig written(u"powerdevilrc"_s);
-        if (std::all_of(entries.cbegin(), entries.cend(), [&written](const auto &entry) {
-                return written.group(u"Battery"_s).group(entry.first.first).readEntry(entry.first.second, QString()) == entry.second;
-            })) {
-            return true;
-        }
-    }
-    putBack(config); // (not half of it)
-    return false;
-}
-
-bool BatterySaver::putBack(const KSharedConfig::Ptr &config)
-{
-    for (const Entry &entry : std::as_const(m_before)) {
-        KConfigGroup group = batteryGroup(config, entry.group);
-        if (entry.own) {
-            group.writeEntry(entry.key, entry.before, KConfig::Notify);
-        } else {
-            group.revertToDefault(entry.key, KConfig::Notify);
-        }
-    }
-    return config->sync();
-}
-
 void BatterySaver::tellService(const std::function<void()> &then)
 {
     // (as KDE's own page does: PowerDevil reads its settings again and applies them)
-    ask(QDBusMessage::createMethodCall(powerName, powerPath, powerName, u"refreshStatus"_s), false, [this, then](const QDBusMessage &message) {
+    ask(QDBusMessage::createMethodCall(PowerSettings::Service, PowerSettings::Path, PowerSettings::Service, u"refreshStatus"_s), false, [this, then](const QDBusMessage &message) {
         m_service = message.type() == QDBusMessage::ReplyMessage;
         m_error = m_service ? QString() : u"service"_s;
         // (it answers before the profile and the brightness have really changed)
@@ -432,9 +332,9 @@ void BatterySaver::apply(const QVariantMap &wanted)
     if (m_busy || wanted.isEmpty()) {
         return;
     }
-    QList<std::pair<std::pair<QString, QString>, QString>> entries;
+    QList<PowerSettings::Entry> entries;
     const auto put = [&entries](const QString &group, const QString &key, const QString &value) {
-        entries.append({{group, key}, value});
+        entries.append({u"Battery"_s, group, key, value});
     };
     const auto yes = [](bool on) {
         return on ? u"true"_s : u"false"_s;
@@ -465,7 +365,7 @@ void BatterySaver::apply(const QVariantMap &wanted)
     m_profileBefore = m_currentProfile;
     m_brightnessBefore = m_brightnessNow;
     m_error.clear();
-    if (!write(entries)) {
+    if (!m_writer.write(entries)) {
         m_error = u"write"_s;
         Q_EMIT changed();
         return;
@@ -485,17 +385,17 @@ void BatterySaver::undo()
     }
     m_canUndo = false;
     m_error.clear();
-    if (!putBack(powerConfig())) {
+    if (!m_writer.putBack()) {
         m_error = u"write"_s;
         Q_EMIT changed();
         return;
     }
-    m_before.clear();
+    m_writer.forget();
     setBusy(true);
     tellService([this] {
         // Without a value of its own PowerDevil leaves the profile and the brightness where they are: they go back by
         // hand, but only if they still are what was asked here (the user may have moved them since).
-        ask(QDBusMessage::createMethodCall(powerName, profilePath, profileInterface, u"currentProfile"_s), false, [this](const QDBusMessage &message) {
+        ask(QDBusMessage::createMethodCall(PowerSettings::Service, PowerSettings::ModePath, PowerSettings::ModeInterface, u"currentProfile"_s), false, [this](const QDBusMessage &message) {
             const QDBusReply<QString> reply(message);
             const QString asked = m_applied.value(u"profile"_s).toString();
             if (reply.isValid() && !asked.isEmpty() && reply.value() == asked && !m_profileBefore.isEmpty() && m_profileBefore != asked) {
@@ -522,7 +422,7 @@ void BatterySaver::putBackNow(const QString &profile, int brightness)
 {
     QDBusMessage message;
     if (!profile.isEmpty()) {
-        message = QDBusMessage::createMethodCall(powerName, profilePath, profileInterface, u"setProfile"_s);
+        message = QDBusMessage::createMethodCall(PowerSettings::Service, PowerSettings::ModePath, PowerSettings::ModeInterface, u"setProfile"_s);
         message.setArguments({profile});
     } else {
         message = QDBusMessage::createMethodCall(screenName, screenPath + u'/' + m_display, screenName + u".Display"_s, u"SetBrightness"_s);

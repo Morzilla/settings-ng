@@ -4,8 +4,6 @@
 */
 #pragma once
 
-#include <KSharedConfig>
-
 #include <QDBusMessage>
 #include <QElapsedTimer>
 #include <QHash>
@@ -15,6 +13,8 @@
 #include <QVariantMap>
 
 #include <functional>
+
+#include "powersettings.h"
 
 // The guided path "Make the battery last longer": what is using it, and what KDE does when the computer runs on
 // battery (PowerDevil's own settings, the "Battery" ones), with an undo. PowerDevil does not put the profile and the
@@ -92,14 +92,6 @@ private:
     void setBusy(bool busy);
     void putBackNow(const QString &profile, int brightness);
 
-    struct Entry {
-        QString group;
-        QString key;
-        QString before;
-        bool own; // written in the user's own file, not only a default
-    };
-    bool write(const QList<std::pair<std::pair<QString, QString>, QString>> &entries);
-    bool putBack(const KSharedConfig::Ptr &config);
     void tellService(const std::function<void()> &then);
 
     QTimer m_timer;
@@ -119,7 +111,7 @@ private:
     QVariantList m_programs;
     bool m_programsKnown = false;
 
-    QList<Entry> m_before;
+    PowerSettings::Writer m_writer;
     QVariantMap m_applied;
     QString m_profileBefore;
     int m_brightnessBefore = -1; // (in the screen's own steps)
