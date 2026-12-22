@@ -135,31 +135,6 @@ QString nameOf(const char *file, const char *group, const char *key, const QStri
     change.after = {.present = true, .options = QString(), .raw = value};
     return NgNames::describe(change).value(u"to"_s).toString();
 }
-
-// of a wallpaper that is a folder with one picture for each size: one large enough for the page, no more
-QString pictureIn(const QString &folder, bool dark)
-{
-    QString best;
-    int bestWidth = 0;
-    for (const QString &name : {dark ? u"images_dark"_s : u"images"_s, u"images"_s}) {
-        const QDir images(folder + u"/contents/"_s + name);
-        const QStringList files = images.entryList({u"*.png"_s, u"*.jpg"_s, u"*.jpeg"_s, u"*.webp"_s, u"*.jxl"_s, u"*.avif"_s, u"*.svg"_s}, QDir::Files);
-        for (const QString &file : files) {
-            const int width = file.section(u'x', 0, 0).toInt();
-            const int height = file.section(u'x', 1).section(u'.', 0, 0).toInt();
-            const bool fits = width >= 800 && width >= height;
-            const bool bestFits = bestWidth >= 800;
-            if (best.isEmpty() || (fits && (!bestFits || width < bestWidth))) {
-                best = images.filePath(file);
-                bestWidth = fits ? width : 0;
-            }
-        }
-        if (!best.isEmpty()) {
-            break;
-        }
-    }
-    return best;
-}
 }
 
 NgLook::NgLook(QObject *parent, const KPluginMetaData &data)
@@ -379,7 +354,7 @@ QVariantMap NgLook::describeWallpaper(const QVariantMap &answer) const
     if (info.isDir()) {
         const QString title = KPluginMetaData::fromJsonFile(path + u"/metadata.json"_s).name();
         name = title.isEmpty() ? QDir(path).dirName() : title;
-        picture = pictureIn(path, NgThemes::isDark(NgThemes::coloursOf(NgThemes::current().value(u"colours"_s))));
+        picture = NgThemes::pictureIn(path, NgThemes::isDark(NgThemes::coloursOf(NgThemes::current().value(u"colours"_s))));
     }
     if (picture.isEmpty() || !QFileInfo::exists(picture)) {
         return {{u"kind"_s, u"other"_s}, {u"name"_s, name}};

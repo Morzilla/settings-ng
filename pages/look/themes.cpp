@@ -267,6 +267,30 @@ bool isDark(const QVariantMap &colours)
     return !colours.isEmpty() && qGray(colours.value(u"window"_s).value<QColor>().rgb()) < 192;
 }
 
+QString pictureIn(const QString &folder, bool dark)
+{
+    QString best;
+    int bestWidth = 0;
+    for (const QString &name : {dark ? u"images_dark"_s : u"images"_s, u"images"_s}) {
+        const QDir images(folder + u"/contents/"_s + name);
+        const QStringList files = images.entryList({u"*.png"_s, u"*.jpg"_s, u"*.jpeg"_s, u"*.webp"_s, u"*.jxl"_s, u"*.avif"_s, u"*.svg"_s}, QDir::Files);
+        for (const QString &file : files) {
+            const int width = file.section(u'x', 0, 0).toInt();
+            const int height = file.section(u'x', 1).section(u'.', 0, 0).toInt();
+            const bool fits = width >= 800 && width >= height;
+            const bool bestFits = bestWidth >= 800;
+            if (best.isEmpty() || (fits && (!bestFits || width < bestWidth))) {
+                best = images.filePath(file);
+                bestWidth = fits ? width : 0;
+            }
+        }
+        if (!best.isEmpty()) {
+            break;
+        }
+    }
+    return best;
+}
+
 QMap<QString, QString> current()
 {
     const auto fresh = [](const QString &file) {

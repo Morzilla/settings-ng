@@ -39,6 +39,11 @@ pages themselves are KDE's own settings modules; Settings NG decides where each 
   one; what keeps the computer awake. It writes KDE's own settings, a few keys at a time, and opening it changes
   nothing. Dimming, the low battery, the power button and scripts stay on KDE's page, listed as "Advanced power". See
   `pages/power/` (`powersettings.cpp` is also what the home's path for the battery reads and writes with).
+- **Screen lock**: what happens to who leaves the computer (the screen goes off, it locks, it wants the password), in
+  words and as steps; when it locks by itself, how soon it wants the password, the lock at sleep, the keys, "Lock now".
+  If the computer goes into the session by itself when it is turned on, it offers to lock it right then. It writes KDE's
+  own settings, one at a time, and opening it changes nothing. The picture, the clock and the keys stay on KDE's page,
+  listed as "Lock: look and keys". See `pages/lock/` (`locksettings.cpp` has the rules, as KDE's lock applies them).
 - **Sidebar**: each category is a row with a coloured icon; only the open one shows its pages.
 - **Shorter names** for some pages (Screens, Devices & volumes, Default apps…).
 

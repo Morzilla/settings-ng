@@ -85,7 +85,7 @@ KCM.SimpleKCM {
                  "sounds beep sound theme suoni bip avvisi")
         ] },
         { name: t("Protect and personalise", "Proteggere e personalizzare"), goals: [
-            goal("Lock the computer when I leave", "Bloccare il computer quando mi allontano", "after how long, with what", "dopo quanto, e con cosa", "#b04848", "system-lock-screen-symbolic", "kcm_screenlocker",
+            goal("Lock the computer when I leave", "Bloccare il computer quando mi allontano", "after how long, with what", "dopo quanto, e con cosa", "#b04848", "system-lock-screen-symbolic", "kcm_nglock",
                  "lock screen password away blocco schermo password allontano"),
             goal("What apps may do", "Decidere cosa possono fare le app", "screen, microphone, files", "schermo, microfono, file", "#b04848", "security-high-symbolic", "kcm_app-permissions",
                  "permissions privacy camera microphone permessi privacy fotocamera microfono"),

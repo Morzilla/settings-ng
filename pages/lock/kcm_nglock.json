@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Description": "When the screen locks, when it asks for the password, how to lock it at once",
+        "Description[it]": "Quando lo schermo si blocca, quando chiede la password, come bloccarlo subito",
+        "Icon": "system-lock-screen-symbolic",
+        "Name": "Screen lock",
+        "Name[it]": "Blocco schermo"
+    },
+    "X-KDE-Keywords": "lock,screen lock,password,unlock,away,automatic lock,lock after sleep,screensaver,lock now",
+    "X-KDE-Keywords[it]": "blocco,bloccare,blocco schermo,password,sbloccare,allontanarsi,blocco automatico,sospensione,salvaschermo,blocca adesso",
+    "X-KDE-System-Settings-Parent-Category": "security-privacy",
+    "X-KDE-Weight": 1
+}
