@@ -71,7 +71,7 @@ KCM.SimpleKCM {
                  "notifications do not disturb focus silence notifiche non disturbare concentrarsi silenzio popup"),
             goal("Rest the eyes in the evening", "Riposare gli occhi la sera", "warm light by itself", "luce calda da sola", "#6a5ad8", "redshift-status-on", "kcm_nightlight",
                  "night light evening warm blue eyes bright sera notte luce calda occhi blu luminoso troppo luminoso"),
-            goal("Make the battery last longer", "Far durare di più la batteria", "what uses it, what to change", "cosa consuma, cosa cambiare", "#2f9e6a", "battery-symbolic", "kcm_powerdevilprofilesconfig",
+            goal("Make the battery last longer", "Far durare di più la batteria", "what uses it, what to change", "cosa consuma, cosa cambiare", "#2f9e6a", "battery-symbolic", "kcm_ngpower",
                  "battery power energy sleep suspend batteria energia dura poco consumo sospensione spegnimento", "BatteryLonger.qml")
         ] },
         { name: t("Work faster", "Lavorare più veloce"), goals: [
@@ -431,7 +431,7 @@ KCM.SimpleKCM {
                                 }
                                 if (kcm.facts.battery && !kcm.facts.battery.ok) {
                                     items.push({ icon: "battery-symbolic", tint: "#2f9e6a", title: root.t("The battery is wearing", "La batteria si sta consumando"),
-                                                 text: root.t("It holds %1% of its first charge.", "Tiene il %1% della carica di quando era nuova.").arg(kcm.facts.battery.capacity), page: "kcm_powerdevilprofilesconfig" });
+                                                 text: root.t("It holds %1% of its first charge.", "Tiene il %1% della carica di quando era nuova.").arg(kcm.facts.battery.capacity), page: "kcm_ngpower" });
                                 }
                                 return items;
                             }

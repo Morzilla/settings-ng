@@ -12,6 +12,7 @@ RowLayout {
     id: row
     property alias hint: words.text
     property alias text: link.text
+    property alias hintColor: words.color
     signal clicked()
     Layout.fillWidth: true
     spacing: 12

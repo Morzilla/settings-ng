@@ -20,6 +20,10 @@ NgPage {
     property string opened
     property string failed
     property string failure
+    // the network whose attempt could not be undone
+    property string stuck
+    // the active connection that a code to share has been asked for
+    property string sharing
     // what NetworkManager did not let one do: a port's device, or the active connection that stays on
     property string refused
     // where the keyboard goes as soon as it is there: a network's name, or a port's device
@@ -79,14 +83,11 @@ NgPage {
     function join(network, password) {
         failed = "";
         failure = "";
-        if (network.known && password) {
-            kcm.joinWithNewPassword(network.name, password);
-            return;
-        }
-        kcm.follow(network.name);
+        stuck = "";
         if (network.known) {
-            nmHandler.activateConnection(network.connection, network.device, network.accessPoint);
+            kcm.joinSaved(network.name, network.connection, network.device, network.accessPoint, password);
         } else {
+            kcm.follow(network.name, network.device);
             nmHandler.addAndActivateConnection(network.device, network.accessPoint, password);
         }
     }
@@ -107,6 +108,9 @@ NgPage {
             if (root.rowOf(name)) {
                 root.opened = name;
             }
+        }
+        function onNotUndone(name) {
+            root.stuck = name;
         }
         function onRefused(what) {
             root.refused = what;
@@ -238,13 +242,21 @@ NgPage {
                 text: "«" + root.failed + "»: " + root.failureWords(root.failure, false)
                 QQC2.Button { text: root.t("Close", "Chiudi"); onClicked: root.failed = "" }
             }
+            Notice {
+                visible: root.stuck.length > 0 && kcm.running
+                tint: root.look.bad
+                text: root.t("The attempt with “%1” could not be undone completely: the system did not allow it. You can put it right from the advanced connections.",
+                             "Il tentativo con «%1» non si è potuto annullare del tutto: il sistema non lo ha permesso. Puoi sistemare dalle connessioni avanzate.").arg(root.stuck)
+                QQC2.Button { text: root.t("Close", "Chiudi"); onClicked: root.stuck = "" }
+            }
             ColumnLayout {
                 id: nets
                 readonly property int few: 8
                 property bool all: false
                 // the row where the keyboard is
                 property string keyed
-                visible: kcm.wifiOn && kcm.nearby.total > 0
+                // (a row that is kept, open, counts also when nothing is heard any more)
+                visible: kcm.wifiOn && (kcm.nearby.total > 0 || kcm.nearby.count > 0)
                 Layout.fillWidth: true
                 Layout.leftMargin: -8
                 Layout.rightMargin: -8
@@ -320,7 +332,7 @@ NgPage {
             }
             Empty {
                 readonly property bool looking: nmHandler.scanning || patience.running
-                visible: kcm.wifiCard && kcm.wifiOn && kcm.nearby.total === 0
+                visible: kcm.wifiCard && kcm.wifiOn && !nets.visible
                 busy: looking
                 icon: "network-wireless-disconnected-symbolic"
                 text: looking ? root.t("Looking for networks…", "Cerco le reti…") : root.t("No networks here", "Qui non ci sono reti")

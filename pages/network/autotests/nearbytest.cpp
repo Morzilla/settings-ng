@@ -42,6 +42,7 @@ private Q_SLOTS:
     void knownFirstThenSignal();
     void theOneInUseIsNotListed();
     void nothingMovesWhileHeld();
+    void theLastOneStaysWhileHeld();
     void theConnectedOneStaysWhileHeld();
     void aRowKeepsItsItem();
     void filterAndCut();
@@ -86,6 +87,20 @@ void NearbyTest::nothingMovesWhileHeld()
     QCOMPARE(model.data(model.index(2), Nearby::BarsRole).toInt(), 4);
     model.setHeld(false);
     QCOMPARE(names(model), QStringList({u"c"_s, u"nuova"_s, u"a"_s}));
+}
+
+void NearbyTest::theLastOneStaysWhileHeld()
+{
+    Nearby model;
+    model.setNetworks({net(u"a"_s, 90)});
+    model.setHeld(true);
+    model.setNetworks({});
+    // (nothing is heard, but there is a row to show)
+    QCOMPARE(model.total(), 0);
+    QCOMPARE(model.count(), 1);
+    QCOMPARE(model.data(model.index(0), Nearby::GoneRole).toBool(), true);
+    model.setHeld(false);
+    QCOMPARE(model.count(), 0);
 }
 
 void NearbyTest::theConnectedOneStaysWhileHeld()
