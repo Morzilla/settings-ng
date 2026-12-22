@@ -16,6 +16,8 @@ target_sources(systemsettings PRIVATE
     MenuItem.cpp
     MenuItem.h
     ngcategories.h
+    windowplace.cpp
+    windowplace.h
     MenuModel.cpp
     MenuModel.h
     MenuProxyModel.cpp
@@ -61,6 +63,13 @@ target_link_libraries(systemsettings PRIVATE
     Qt::Qml
     Qt::Quick
 )
+
+# the window's place, kept by the compositor: Qt has it only in its private headers
+find_package(Qt6GuiPrivate ${QT_MIN_VERSION} QUIET)
+target_compile_definitions(systemsettings PRIVATE WITH_WINDOW_SESSION=$<BOOL:${Qt6GuiPrivate_FOUND}>)
+if(Qt6GuiPrivate_FOUND)
+    target_link_libraries(systemsettings PRIVATE Qt6::GuiPrivate)
+endif()
 
 kconfig_target_kcfg_file(systemsettings FILE systemsettings-config.kcfg CLASS_NAME Settings MUTATORS)
 

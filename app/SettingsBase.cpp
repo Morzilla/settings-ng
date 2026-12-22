@@ -65,7 +65,7 @@ SettingsBase::SettingsBase(SidebarMode::ApplicationMode mode, const QString &sta
     initToolBar();
     // We can now launch the delayed loading safely
     initApplication();
-    // Restore window size and position
+    // Restore window size and position (Settings NG: before the window is shown, by main())
     setAutoSaveSettings();
 }
 
@@ -334,8 +334,6 @@ void SettingsBase::loadCurrentView()
             reportGeneralBugAction->setVisible(!reportPageSpecificBugAction->isVisible());
         }
     });
-
-    show();
 }
 
 void SettingsBase::viewChange(bool state)
