@@ -127,6 +127,7 @@ private:
     PowerSettings::Computer m_computer;
 
     QString m_modeAsked;
+    int m_modeTurn = 0; // (the last one asked for: the answers to those before it no longer matter)
     bool m_modeFailed = false;
     // for each column, what it did after its time before "never" was chosen: who hibernated goes back to that
     QHash<QString, int> m_then;

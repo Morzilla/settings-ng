@@ -310,8 +310,10 @@ void NgPower::set(const QString &where, const QString &what, int value)
     if (profile.isEmpty() || !now.contains(what) || now.value(what).toInt() == value) {
         return;
     }
+    // (the action as it is on the disk: another page may have changed it since it was read here)
+    const int action = PowerSettings::values(PowerSettings::config(), profile, m_computer).value(u"action"_s).toInt();
     PowerSettings::Writer writer;
-    const bool done = writer.write(PowerSettings::entriesFor(profile, what, value, now.value(u"then"_s).toInt()));
+    const bool done = writer.write(PowerSettings::entriesFor(profile, what, value, action != PowerSettings::Nothing ? action : now.value(u"then"_s).toInt()));
     m_error = done ? QString() : u"write"_s;
     readSettings(m_now);
     if (done) {
@@ -328,8 +330,8 @@ void NgPower::setMode(const QString &mode)
     m_modeAsked = mode;
     m_modeFailed = false;
     Q_EMIT changed();
-    Reloader::self()->chooseMode(mode, this, [this, mode](bool done) {
-        if (mode != m_modeAsked) {
+    Reloader::self()->chooseMode(mode, this, [this, mode, turn = ++m_modeTurn](bool done) {
+        if (turn != m_modeTurn) {
             return; // (another was chosen meanwhile)
         }
         m_modeAsked.clear();
