@@ -20,6 +20,9 @@ pages themselves are KDE's own settings modules; Settings NG decides where each 
 - **Wi-Fi & networks**: one page for what you are connected to, the networks near you, the cable, VPNs and the hotspot.
   Fixed addresses, hidden and company networks, new VPNs stay on KDE's page, listed as "Advanced connections". See
   `pages/network/`; the parts that such pages share (cards, rows, colours) are in `pages/common/`.
+- **Bluetooth**: your devices with their battery, connected or not by one button; adding one, with the code to compare in
+  the page itself; the name and the visibility of this computer. Received files, several adapters and the rest stay on
+  KDE's page, listed as "Advanced Bluetooth". See `pages/bluetooth/`.
 - **Sidebar**: each category is a row with a coloured icon; only the open one shows its pages.
 - **Shorter names** for some pages (Screens, Devices & volumes, Power & battery…).
 
