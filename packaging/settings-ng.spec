@@ -21,6 +21,7 @@ BuildRequires:  cmake >= 3.16
 BuildRequires:  gcc-c++
 BuildRequires:  extra-cmake-modules
 BuildRequires:  qt6-qtbase-devel
+BuildRequires:  qt6-qtbase-private-devel
 BuildRequires:  qt6-qtdeclarative-devel
 BuildRequires:  cmake(KF6Auth)
 BuildRequires:  cmake(KF6Crash)

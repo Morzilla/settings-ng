@@ -22,6 +22,7 @@
 
 #include "SettingsBase.h"
 #include "kcmmetadatahelpers.h"
+#include "windowplace.h"
 
 int main(int argc, char *argv[])
 {
@@ -52,6 +53,7 @@ int main(int argc, char *argv[])
     // which is before KAboutData::setApplicationData
     QCoreApplication::setApplicationName(binaryName);
 
+    WindowPlace place(binaryName, argc, argv);
     QApplication application(argc, argv);
     // Settings NG: its own pages (home, sound, screens) are in a plugin folder of its own, not where the system's
     // System Settings would list them too
@@ -156,6 +158,10 @@ int main(int argc, char *argv[])
     KCrash::initialize();
 
     auto mainWindow = new SettingsBase(mode, startupModule, args);
+    // (once its size is known, and before it is shown)
+    mainWindow->winId(); // (makes the window)
+    place.restore(mainWindow->windowHandle());
+    mainWindow->show();
 
     QObject::connect(&service, &KDBusService::activateRequested, mainWindow, [mainWindow](const QStringList &arguments) {
         // We can't use startupModule and args from above since they come from the existing instance, so we need to parse arguments.
