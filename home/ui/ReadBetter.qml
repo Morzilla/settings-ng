@@ -231,7 +231,7 @@ KCM.SimpleKCM {
                                 Layout.fillHeight: true
                                 implicitHeight: sample.implicitHeight + 24
                                 radius: 10
-                                color: Qt.alpha(Kirigami.Theme.backgroundColor, dark ? 0.12 : 0.35)
+                                color: Qt.alpha(Kirigami.Theme.backgroundColor, 0.35)
                                 border.color: Qt.alpha(Kirigami.Theme.textColor, 0.12)
                                 ColumnLayout {
                                     id: sample
