@@ -425,7 +425,7 @@ Kirigami.Form {
             title: Qt.locale().name.startsWith("it") ? "Luce notturna:" : "Night light:"
             contentItem: Kirigami.LinkButton {
                 text: Qt.locale().name.startsWith("it") ? "Programma la luce della sera…" : "Schedule the evening light…"
-                onClicked: kcm.openPage("kcm_nightlight")
+                onClicked: kcm.openPage("kcm_ngnight")
             }
         }
     }

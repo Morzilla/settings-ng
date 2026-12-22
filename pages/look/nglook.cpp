@@ -688,6 +688,15 @@ void NgLook::openPage(const QString &pluginId)
     QProcess::startDetached(QCoreApplication::applicationFilePath(), {pluginId});
 }
 
+void NgLook::openHours()
+{
+    // (a night light that is always on has no hours: its page would not show any)
+    const KConfig kwin(u"kwinrc"_s, KConfig::CascadeConfig);
+    const QString mode = kwin.group(u"NightColor"_s).readEntry("Mode", QString());
+    const bool always = mode.compare("Constant"_L1, Qt::CaseInsensitive) == 0 || mode == "0"_L1;
+    openPage(always ? u"kcm_nighttime"_s : u"kcm_ngnight"_s);
+}
+
 QVariantList NgLook::themes() const
 {
     return m_themes;

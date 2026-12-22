@@ -90,6 +90,8 @@ public:
     Q_INVOKABLE void undo(int count);
     Q_INVOKABLE void keep(); // (no more undo)
     Q_INVOKABLE void openPage(const QString &pluginId);
+    // where the hours of day and night are set
+    Q_INVOKABLE void openHours();
     Q_INVOKABLE void refresh();
 
 Q_SIGNALS:
