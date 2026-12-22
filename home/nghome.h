@@ -7,6 +7,7 @@
 #include <KQuickConfigModule>
 
 #include <QVariantList>
+#include <QVariantMap>
 
 #include "reading.h"
 
@@ -23,6 +24,8 @@ class NgHome : public KQuickConfigModule
     Q_PROPERTY(QString systemLine READ systemLine CONSTANT)
     // whether KWin's night light is on (from its D-Bus interface)
     Q_PROPERTY(bool nightLight READ nightLight NOTIFY nightLightChanged)
+    // what the checks found (checks.h): each fact with its "ok"; empty until the answers have come
+    Q_PROPERTY(QVariantMap facts READ facts NOTIFY factsChanged)
     // the quick choice of the theme: "light", "dark", "auto" or "" (another theme), and the two themes' previews
     Q_PROPERTY(QString look READ look NOTIFY lookChanged)
     Q_PROPERTY(QString lightPreview READ lightPreview CONSTANT)
@@ -38,6 +41,7 @@ public:
     QString userName() const;
     QString systemLine() const;
     bool nightLight() const;
+    QVariantMap facts() const;
 
     QString look() const;
     QString lightPreview() const;
@@ -47,9 +51,14 @@ public:
     Q_INVOKABLE void open(const QString &pluginId);
     Q_INVOKABLE void setLook(const QString &look);
     Q_INVOKABLE void refresh();
+    // reads the facts again
+    Q_INVOKABLE void check();
+    // whether the history of the settings (pages/control) is being kept now
+    Q_INVOKABLE bool historyOn() const;
 
 Q_SIGNALS:
     void frequentChanged();
+    void factsChanged();
     void nightLightChanged();
     void lookChanged();
 
@@ -60,6 +69,9 @@ private:
     QVariantList m_pages;
     QStringList m_frequent;
     bool m_nightLight = false;
+    QVariantMap m_facts;
+    bool m_checking = false;
+    bool m_checkAgain = false;
     Reading *m_reading = nullptr;
     QString lightPackage() const;
     QString darkPackage() const;

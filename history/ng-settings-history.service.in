@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: 2026 Morzilla
+# SPDX-License-Identifier: GPL-2.0-or-later
+[Unit]
+Description=History of the settings that change (Settings NG)
+PartOf=graphical-session.target
+After=graphical-session.target
+# (a crash is tried again three times, not for the whole session)
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=dbus
+BusName=org.ng.settings.history
+ExecStart="@NG_HISTORY_EXEC@"
+Restart=on-failure
+RestartSec=5
+# its folder cannot be written, or nothing can be watched: starting again would not help
+RestartPreventExitStatus=78
+Slice=background.slice
+Nice=10
+NoNewPrivileges=true
+UMask=0077
+
+[Install]
+WantedBy=graphical-session.target

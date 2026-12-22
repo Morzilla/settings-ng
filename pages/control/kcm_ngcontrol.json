@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Description": "How the computer is doing, and the settings that changed",
+        "Description[it]": "Come sta il computer, e le impostazioni che sono cambiate",
+        "Icon": "checkmark",
+        "Name": "Check-up",
+        "Name[it]": "Controllo"
+    },
+    "X-KDE-Keywords": "check,health,problems,history,changes,undo,restore,firewall,backup,disk space",
+    "X-KDE-Keywords[it]": "controllo,salute,problemi,cronologia,modifiche,annulla,ripristina,com'era prima,firewall,backup,spazio su disco",
+    "X-KDE-System-Settings-Parent-Category": "system-administration",
+    "X-KDE-Weight": 1
+}

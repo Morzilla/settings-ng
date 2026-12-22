@@ -13,6 +13,10 @@ pages themselves are KDE's own settings modules; Settings NG decides where each 
   listed there goes by its KDE category.
 - **Home**: a search over every page; Wi-Fi, Bluetooth, battery and sound as tiles that also open their pages; the
   pages you use most; a few things worth a look (night light off, Bluetooth off, a worn battery). See `home/`.
+- **Check-up**: what can be read about the computer (disk, battery, screen lock, firewall, night light…), each with a
+  button that puts it right or opens its page, and a history of the settings that changed with an undo of each. The
+  history is off until it is switched on there: a small systemd user service (`ng-settings-history`, see `history/`)
+  then watches a fixed list of KDE's configuration files. See `pages/control/`.
 - **Sidebar**: each category is a row with a coloured icon; only the open one shows its pages.
 - **Shorter names** for some pages (Screens, Devices & volumes, Power & battery…).
 

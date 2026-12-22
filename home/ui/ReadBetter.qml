@@ -362,6 +362,12 @@ KCM.SimpleKCM {
                     : path.changes ? path.t("Once applied you can still undo it all, as long as this page is open.", "Dopo averlo applicato puoi ancora annullare tutto, finché questa pagina è aperta.")
                                    : path.t("You kept everything as it is.", "Hai lasciato tutto com'è.")
             }
+            // (only if it is being kept; the size of the screen is not a part of it)
+            Hint {
+                visible: path.changes && (path.points > 0 || path.heavier) && kcm.historyOn()
+                text: path.t("The text can also be put back later, from the history on the page Check-up; the size of everything cannot.",
+                             "Il testo si può rimettere com'era anche più avanti, dalla cronologia nella pagina Controllo; la dimensione di tutto no.")
+            }
         }
 
         // back and forward

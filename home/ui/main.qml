@@ -137,6 +137,16 @@ KCM.SimpleKCM {
     bottomPadding: Kirigami.Units.gridUnit
 
     Component.onCompleted: kcm.refresh()
+    // back here: things may have been put right meanwhile
+    onVisibleChanged: if (visible) kcm.check()
+    Connections {
+        target: root.Window.window
+        function onActiveChanged() {
+            if (root.Window.window.active && root.visible) {
+                kcm.check();
+            }
+        }
+    }
 
     component Card: Rectangle {
         radius: 14
@@ -356,7 +366,12 @@ KCM.SimpleKCM {
                             QQC2.Switch {
                                 checked: BluezQt.Manager.bluetoothOperational
                                 enabled: BluezQt.Manager.adapters.length > 0
-                                onToggled: BluezQt.Manager.bluetoothBlocked = !checked
+                                onToggled: {
+                                    // (as Plasma's own switch does: an adapter can be off without being blocked)
+                                    const on = checked;
+                                    BluezQt.Manager.bluetoothBlocked = !on;
+                                    BluezQt.Manager.adapters.forEach(adapter => { adapter.powered = on; });
+                                }
                                 Accessible.name: "Bluetooth"
                             }
                         }
@@ -382,8 +397,12 @@ KCM.SimpleKCM {
                     }
                 }
 
-                // worth a look
+                // worth a look: the same checks as the page Check-up; three of them are told here, the others counted
                 Card {
+                    id: look
+                    readonly property bool bluetoothOff: BluezQt.Manager.adapters.length > 0 && !BluezQt.Manager.bluetoothOperational
+                    readonly property bool ready: Object.keys(kcm.facts).length > 0
+                    readonly property int count: Object.values(kcm.facts).filter(f => !f.ok).length + (bluetoothOff ? 1 : 0)
                     Layout.fillWidth: true
                     implicitHeight: lookColumn.implicitHeight + 28
                     ColumnLayout {
@@ -393,19 +412,23 @@ KCM.SimpleKCM {
                         spacing: 8
                         QQC2.Label { text: root.t("Worth a look", "Da sistemare"); font.weight: Font.DemiBold }
                         Repeater {
+                            id: lookRepeater
                             model: {
                                 const items = [];
-                                if (!kcm.nightLight) {
+                                if (!look.ready) {
+                                    return items;
+                                }
+                                if (kcm.facts.nightLight && !kcm.facts.nightLight.ok) {
                                     items.push({ icon: "redshift-status-on", tint: "#6a5ad8", title: root.t("Night light is off", "Luce notturna spenta"),
                                                  text: root.t("Warm colours in the evening tire the eyes less.", "Di sera i colori caldi stancano meno gli occhi."), page: "kcm_nightlight" });
                                 }
-                                if (!BluezQt.Manager.bluetoothOperational && BluezQt.Manager.adapters.length > 0) {
+                                if (look.bluetoothOff) {
                                     items.push({ icon: "network-bluetooth-symbolic", tint: "#4a55c9", title: root.t("Bluetooth is off", "Bluetooth spento"),
                                                  text: root.t("Headphones and mice will not connect.", "Cuffie e mouse non si collegheranno."), page: "kcm_bluetooth" });
                                 }
-                                if (root.hasBattery && root.battery["Capacity"] !== undefined && root.battery["Capacity"] < 80) {
+                                if (kcm.facts.battery && !kcm.facts.battery.ok) {
                                     items.push({ icon: "battery-symbolic", tint: "#2f9e6a", title: root.t("The battery is wearing", "La batteria si sta consumando"),
-                                                 text: root.t("It holds %1% of its first charge.", "Tiene il %1% della carica di quando era nuova.").arg(root.battery["Capacity"]), page: "kcm_powerdevilprofilesconfig" });
+                                                 text: root.t("It holds %1% of its first charge.", "Tiene il %1% della carica di quando era nuova.").arg(kcm.facts.battery.capacity), page: "kcm_powerdevilprofilesconfig" });
                                 }
                                 return items;
                             }
@@ -424,9 +447,19 @@ KCM.SimpleKCM {
                             }
                         }
                         QQC2.Label {
-                            visible: kcm.nightLight && (BluezQt.Manager.bluetoothOperational || BluezQt.Manager.adapters.length === 0)
-                            text: root.t("All in order.", "Tutto a posto.")
-                            color: root.hint
+                            readonly property int others: look.count - lookRepeater.count
+                            visible: look.ready && (look.count === 0 || others > 0)
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            text: look.count === 0 ? root.t("All in order.", "Tutto a posto.")
+                                : lookRepeater.count > 0 ? (others === 1 ? root.t("And one more thing to look at.", "E un'altra cosa da guardare.") : root.t("And %1 more things to look at.", "E altre %1 cose da guardare.").arg(others))
+                                : others === 1 ? root.t("One thing to look at.", "Una cosa da guardare.") : root.t("%1 things to look at.", "%1 cose da guardare.").arg(others)
+                            color: look.count === 0 ? root.hint : Kirigami.Theme.textColor
+                        }
+                        Kirigami.LinkButton {
+                            visible: root.page("kcm_ngcontrol") !== undefined
+                            text: root.t("See the whole check-up", "Vedi tutto il controllo")
+                            onClicked: kcm.open("kcm_ngcontrol")
                         }
                     }
                 }

@@ -3,6 +3,7 @@
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 #include "nghome.h"
+#include "checks.h"
 #include "ngcategories.h"
 
 #include <KDesktopFile>
@@ -18,6 +19,7 @@
 
 #include <QCoreApplication>
 #include <QDBusConnection>
+#include <QDBusConnectionInterface>
 #include <QDBusInterface>
 #include <QDBusReply>
 #include <QFile>
@@ -145,6 +147,38 @@ void NgHome::refresh()
 {
     readFrequent();
     readNightLight();
+    check();
+}
+
+QVariantMap NgHome::facts() const
+{
+    return m_facts;
+}
+
+void NgHome::check()
+{
+    if (m_checking) {
+        m_checkAgain = true;
+        return;
+    }
+    m_checking = true;
+    NgChecks::read(this, [this](const QVariantMap &facts) {
+        m_checking = false;
+        if (facts != m_facts) {
+            m_facts = facts;
+            Q_EMIT factsChanged();
+        }
+        if (m_checkAgain) {
+            m_checkAgain = false;
+            check();
+        }
+    });
+}
+
+bool NgHome::historyOn() const
+{
+    const auto *bus = QDBusConnection::sessionBus().interface();
+    return bus && bus->isServiceRegistered(QStringLiteral("org.ng.settings.history")).value();
 }
 
 void NgHome::readFrequent()

@@ -3,8 +3,10 @@ find_package(PlasmaActivitiesStats ${PROJECT_DEP_VERSION} REQUIRED)
 find_package(KF6 REQUIRED COMPONENTS KCMUtils)
 find_package(KF6Screen ${PROJECT_DEP_VERSION} REQUIRED)
 
-kcmutils_add_qml_kcm(kcm_ngsettingshome SOURCES nghome.cpp nghome.h reading.cpp reading.h)
-target_include_directories(kcm_ngsettingshome PRIVATE ${CMAKE_SOURCE_DIR}/app)
+kcmutils_add_qml_kcm(kcm_ngsettingshome SOURCES nghome.cpp nghome.h reading.cpp reading.h
+    # (what there is to look at: the same checks as the page "Check-up")
+    ${CMAKE_SOURCE_DIR}/pages/control/checks.cpp ${CMAKE_SOURCE_DIR}/pages/control/checks.h)
+target_include_directories(kcm_ngsettingshome PRIVATE ${CMAKE_SOURCE_DIR}/app ${CMAKE_SOURCE_DIR}/pages/control)
 target_link_libraries(kcm_ngsettingshome PRIVATE
     Qt::Quick
     Qt::DBus

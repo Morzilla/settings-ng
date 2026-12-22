@@ -57,7 +57,7 @@ inline const QHash<QString, Place> &pages()
         // (pages that Settings NG has redrawn in a page of its own, which takes their place: not listed)
         add("ng-hidden", {"kcm_kscreen"});
         add("ng-system",
-            {"kcm_users", "kcm_plasmalogin", "kcm_sddm", "kcm_access", "kcm_regionandlang", "kcm_clock", "kcm_powerdevilprofilesconfig", "kcm_updates",
+            {"kcm_ngcontrol", "kcm_users", "kcm_plasmalogin", "kcm_sddm", "kcm_access", "kcm_regionandlang", "kcm_clock", "kcm_powerdevilprofilesconfig", "kcm_updates",
              "kcm_smserver", "kcm_qtquicksettings", "kcm_debugsettings"});
         // (About this system: the overview first, then Info Center's technical pages, in their own order)
         add("ng-info", {"kcm_about-distro", "kcm_energyinfo", "kcm_memory", "kcm_cpu", "kcm_disks"});
