@@ -37,7 +37,7 @@ inline const QHash<QString, Place> &pages()
             }
         };
         add("ng-network",
-            {"kcm_ngnetwork", "kcm_networkmanagement", "kcm_bluetooth", "kcm_kdeconnect", "kcm_krdpserver", "kcm_samba", "kcm_proxy", "kcm_kaccounts",
+            {"kcm_ngnetwork", "kcm_networkmanagement", "kcm_ngbluetooth", "kcm_bluetooth", "kcm_kdeconnect", "kcm_krdpserver", "kcm_samba", "kcm_proxy", "kcm_kaccounts",
              "kcm_push_notifications", "kcm_netpref", "kcm_cookies", "kcm_smb"});
         add("ng-display", {"kcm_ngscreens", "kcm_nightlight", "kcm_nighttime", "kcm_colord", "kcm_touchscreen", "kcm_kwintouchscreen"});
         add("ng-sound", {"kcm_ngsound", "kcm_soundtheme", "kcm_audiocd", "kcm_cddb", "kcm_pulseaudio"});
@@ -108,6 +108,7 @@ inline QString nameOf(const QString &pluginId)
     static const QHash<QString, Names> names = {
         {QStringLiteral("kcm_ngscreens"), {"Screens", "Schermi"}},
         {QStringLiteral("kcm_networkmanagement"), {"Advanced connections", "Connessioni avanzate"}},
+        {QStringLiteral("kcm_bluetooth"), {"Advanced Bluetooth", "Bluetooth avanzato"}},
         {QStringLiteral("kcm_pulseaudio"), {"Advanced audio", "Audio avanzato"}},
         {QStringLiteral("kcm_soundtheme"), {"System sounds", "Suoni del sistema"}},
         {QStringLiteral("kcm_nighttime"), {"Day and night", "Giorno e notte"}},

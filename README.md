@@ -25,6 +25,9 @@ pages themselves are KDE's own settings modules; Settings NG decides where each 
   stay unless one asks; and "Undo" puts back exactly what was there, Breeze NG's settings included (it works on KDE's
   files as they are written, see `pages/look/lookundo.cpp`). KDE's page, to get and remove themes, is listed as "Get
   or remove themes". See `pages/look/`.
+- **Bluetooth**: your devices with their battery, connected or not by one button; adding one, with the code to compare in
+  the page itself; the name and the visibility of this computer. Received files, several adapters and the rest stay on
+  KDE's page, listed as "Advanced Bluetooth". See `pages/bluetooth/`.
 - **Sidebar**: each category is a row with a coloured icon; only the open one shows its pages.
 - **Shorter names** for some pages (Screens, Devices & volumes, Power & battery…).
 

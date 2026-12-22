@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Description": "Your headphones, mice and phones, and adding new ones",
+        "Description[it]": "Le tue cuffie, i mouse, i telefoni, e aggiungerne di nuovi",
+        "Icon": "preferences-system-bluetooth",
+        "Name": "Bluetooth",
+        "Name[it]": "Bluetooth"
+    },
+    "X-KDE-Keywords": "bluetooth,wireless,headphones,headset,earbuds,speaker,mouse,keyboard,phone,controller,pair,pairing,visible,battery",
+    "X-KDE-Keywords[it]": "bluetooth,senza fili,cuffie,auricolari,cassa,altoparlante,mouse,tastiera,telefono,controller,associare,associazione,abbinare,visibile,batteria",
+    "X-KDE-System-Settings-Parent-Category": "network",
+    "X-KDE-Weight": 2
+}
