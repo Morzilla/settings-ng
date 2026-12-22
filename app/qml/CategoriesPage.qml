@@ -129,6 +129,35 @@ Kirigami.ScrollablePage {
         }
     }
 
+    // Settings NG: guided or advanced, at the foot of the sidebar
+    footer: QQC2.ToolBar {
+        position: QQC2.ToolBar.Footer
+        contentItem: RowLayout {
+            spacing: Kirigami.Units.largeSpacing
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+                QQC2.Label {
+                    text: Qt.locale().name.startsWith("it") ? "Avanzata" : "Advanced"
+                    font.weight: Font.DemiBold
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    text: systemsettings.advanced ? (Qt.locale().name.startsWith("it") ? "Tutte le pagine, per categoria" : "Every page, by category")
+                                                  : (Qt.locale().name.startsWith("it") ? "Spenta: obiettivi e percorsi guidati" : "Off: goals and guided paths")
+                    font: Kirigami.Theme.smallFont
+                    opacity: 0.7
+                    elide: Text.ElideRight
+                }
+            }
+            QQC2.Switch {
+                checked: systemsettings.advanced
+                onToggled: systemsettings.advanced = checked
+                Accessible.name: Qt.locale().name.startsWith("it") ? "Modalità avanzata" : "Advanced mode"
+            }
+        }
+    }
+
     // We don't want it to go into default property and be reparented to a
     // ScrollView, otherwise after clearing search term the scrollbar would
     // appear and shift the fading out placeholder to the left.
@@ -194,8 +223,9 @@ Kirigami.ScrollablePage {
                 readonly property bool open: mainColumn.searchMode || mainColumn.openSection === section
 
                 width: ListView.view.width
-                // (the home's own section, the root one, has no row)
-                visible: ng !== undefined
+                // (the home's own section, the root one, has no row; in the guided mode the categories are not listed, a
+                // search still finds every page)
+                visible: ng !== undefined && (systemsettings.advanced || mainColumn.searchMode)
                 height: visible ? implicitHeight : 0
                 topPadding: Kirigami.Units.smallSpacing + 1
                 bottomPadding: Kirigami.Units.smallSpacing + 1
@@ -250,7 +280,8 @@ Kirigami.ScrollablePage {
             icon.name: iconName
 
             // Settings NG: a page of a closed category takes no room; the pages of the open one are indented
-            readonly property bool ngShown: mainColumn.searchMode || !mainColumn.isNgCategory(ListView.section) || ListView.section === mainColumn.openSection
+            readonly property bool ngShown: mainColumn.searchMode || !mainColumn.isNgCategory(ListView.section)
+                                           || (systemsettings.advanced && ListView.section === mainColumn.openSection)
             visible: ngShown
             height: ngShown ? implicitHeight : 0
             onHighlightedChanged: if (highlighted && !mainColumn.searchMode) mainColumn.openSection = ListView.section

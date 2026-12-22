@@ -2,8 +2,9 @@
     SPDX-FileCopyrightText: 2026 Morzilla
     SPDX-License-Identifier: GPL-2.0-or-later
 */
-// Settings NG's home (mock-up of 2026-12-21): a greeting and a search over every page; the state of Wi-Fi, Bluetooth,
-// battery and sound, each a tile that also opens its page; the pages used most; a few things worth a look.
+// Settings NG's home, the guided one (mock-up of 2026-12-22, page "Guidato"): what do you want to do? Goals in four
+// groups, each opening the page that does it (guided paths to come); a search in one's own words over the goals and
+// every page; at the side the state of the computer, what is worth a look, the pages used most and the theme.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -30,6 +31,7 @@ KCM.SimpleKCM {
     readonly property color cardEdge: dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.85)
     readonly property color controlColor: dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.62)
     readonly property color hint: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.textColor, Kirigami.Theme.backgroundColor, 0.35)
+    readonly property bool wide: width > Kirigami.Units.gridUnit * 58
 
     readonly property var pageById: {
         const map = {};
@@ -42,9 +44,83 @@ KCM.SimpleKCM {
         return pageById[id];
     }
 
-    topPadding: Kirigami.Units.gridUnit * 1.5
-    leftPadding: Kirigami.Units.gridUnit * 2
-    rightPadding: Kirigami.Units.gridUnit * 2
+    // The goals: what one wants to do, in plain words, and the page that does it. "words" are what a search in one's
+    // own words is matched against, in both languages.
+    function goal(en, it, metaEn, metaIt, tint, icon, pageId, words) {
+        return { title: t(en, it), meta: t(metaEn, metaIt), tint: tint, icon: icon, page: pageId, words: (en + " " + it + " " + words).toLowerCase() };
+    }
+    readonly property var groups: [
+        { name: t("Connect", "Collegare"), goals: [
+            goal("Bluetooth headphones or speakers", "Cuffie o altoparlanti Bluetooth", "pair them, find them again", "associarle, ritrovarle", "#4a55c9", "network-bluetooth-symbolic", "kcm_bluetooth",
+                 "bluetooth headset earbuds pair associa cuffie auricolari non si sentono audio"),
+            goal("Add a printer", "Aggiungere una stampante", "also on the network", "anche in rete", "#5a6b8c", "printer-symbolic", "kcm_printer_manager",
+                 "printer print stampa stampare scanner"),
+            goal("Use a second screen", "Usare un secondo schermo", "beside, the same, or only that one", "accanto, uguale o solo quello", "#6a5ad8", "video-display-symbolic", "kcm_ngscreens",
+                 "monitor display projector proiettore tv televisore hdmi duplica estendi schermo esterno"),
+            goal("Connect to a network", "Collegarsi a una rete", "Wi‑Fi, cable, phone hotspot", "Wi‑Fi, cavo, hotspot del telefono", "#3f8fd9", "network-wireless-symbolic", "kcm_networkmanagement",
+                 "wifi wi-fi internet rete password hotspot ethernet cavo vpn non va internet")
+        ] },
+        { name: t("Feel good at the screen", "Stare bene davanti allo schermo"), goals: [
+            goal("Read text and windows better", "Leggere meglio testo e finestre", "size, with a preview", "dimensione, con anteprima", "#c2509a", "zoom-in-symbolic", "kcm_ngscreens",
+                 "text small big font size scale zoom testo piccolo grande ingrandire scala caratteri leggere"),
+            goal("Focus without notifications", "Concentrarsi senza notifiche", "do not disturb", "non disturbare", "#d9772f", "notifications-disabled-symbolic", "kcm_notifications",
+                 "notifications do not disturb focus silence notifiche non disturbare concentrarsi silenzio popup"),
+            goal("Rest the eyes in the evening", "Riposare gli occhi la sera", "warm light by itself", "luce calda da sola", "#6a5ad8", "redshift-status-on", "kcm_nightlight",
+                 "night light evening warm blue eyes bright sera notte luce calda occhi blu luminoso troppo luminoso"),
+            goal("Make the battery last longer", "Far durare di più la batteria", "what uses it, what to change", "cosa consuma, cosa cambiare", "#2f9e6a", "battery-symbolic", "kcm_powerdevilprofilesconfig",
+                 "battery power energy sleep suspend batteria energia dura poco consumo sospensione spegnimento")
+        ] },
+        { name: t("Work faster", "Lavorare più veloce"), goals: [
+            goal("Keyboard shortcuts", "Scorciatoie da tastiera", "learn and change them", "impararle e cambiarle", "#5a6b8c", "input-keyboard-symbolic", "kcm_keys",
+                 "shortcut keys keyboard combination scorciatoie tasti combinazione tastiera"),
+            goal("Open files with the right app", "Aprire i file con l'app giusta", "photos, PDF, music, links", "foto, PDF, musica, link", "#2f9e6a", "document-open-symbolic", "kcm_componentchooser",
+                 "default app browser email open with predefinita apri con programma"),
+            goal("Find files and apps at once", "Ritrovare file e app al volo", "what the search looks at", "cosa guarda la ricerca", "#3f8fd9", "search-symbolic", "kcm_baloofile",
+                 "search find index files cerca trova ricerca indicizzazione file"),
+            goal("The sounds of the system", "Scegliere i suoni del sistema", "or silence them", "o silenziarli", "#d9772f", "audio-volume-high-symbolic", "kcm_soundtheme",
+                 "sounds beep sound theme suoni bip avvisi")
+        ] },
+        { name: t("Protect and personalise", "Proteggere e personalizzare"), goals: [
+            goal("Lock the computer when I leave", "Bloccare il computer quando mi allontano", "after how long, with what", "dopo quanto, e con cosa", "#b04848", "system-lock-screen-symbolic", "kcm_screenlocker",
+                 "lock screen password away blocco schermo password allontano"),
+            goal("What apps may do", "Decidere cosa possono fare le app", "screen, microphone, files", "schermo, microfono, file", "#b04848", "security-high-symbolic", "kcm_app-permissions",
+                 "permissions privacy camera microphone permessi privacy fotocamera microfono"),
+            goal("Change the look", "Cambiare l'aspetto", "theme, colours, icons, fonts", "tema, colori, icone, caratteri", "#c2509a", "preferences-desktop-theme-global-symbolic", "kcm_lookandfeel",
+                 "theme dark light colours icons tema scuro chiaro colori icone aspetto"),
+            goal("Change the wallpaper", "Cambiare lo sfondo", "photos, colours, changing by itself", "foto, colori, che cambia da solo", "#c2509a", "preferences-desktop-wallpaper-symbolic", "kcm_wallpaper",
+                 "wallpaper background picture sfondo immagine desktop")
+        ] }
+    ]
+
+    // what a search in one's own words finds: goals first, then pages
+    function search(text) {
+        const words = text.toLowerCase().split(/[\s,.;:!?«»"']+/).filter(w => w.length > 2);
+        if (words.length === 0) {
+            return [];
+        }
+        const scored = [];
+        for (const group of groups) {
+            for (const g of group.goals) {
+                const hits = words.filter(w => g.words.includes(w)).length;
+                if (hits > 0) {
+                    scored.push({ score: hits * 2 + 1, kind: "goal", title: g.title, meta: g.meta, tint: g.tint, icon: g.icon, page: g.page });
+                }
+            }
+        }
+        for (const p of kcm.pages) {
+            const text = (p.name + " " + p.description + " " + p.keywords + " " + p.category).toLowerCase();
+            const hits = words.filter(w => text.includes(w)).length;
+            if (hits > 0) {
+                scored.push({ score: hits, kind: "page", title: p.name, meta: p.category, tint: p.tint, icon: p.icon, page: p.id });
+            }
+        }
+        scored.sort((a, b) => b.score - a.score);
+        return scored.slice(0, 12);
+    }
+
+    topPadding: Kirigami.Units.gridUnit * 1.2
+    leftPadding: Kirigami.Units.gridUnit * 1.6
+    rightPadding: Kirigami.Units.gridUnit * 1.6
     bottomPadding: Kirigami.Units.gridUnit
 
     Component.onCompleted: kcm.refresh()
@@ -56,41 +132,47 @@ KCM.SimpleKCM {
         border.width: 1
     }
 
-    component Tile: QQC2.AbstractButton {
-        id: tile
-        property string iconName
-        property color tint
-        property string title
-        property string value
-        property string detail
-        property alias extra: extraHolder.data
+    component Glyph: Rectangle {
+        property alias source: glyphIcon.source
+        property int size: 32
+        implicitWidth: size
+        implicitHeight: size
+        radius: Math.round(size * 0.3)
+        Kirigami.Icon { id: glyphIcon; anchors.centerIn: parent; width: Math.round(parent.size * 0.55); height: width; isMask: true; color: "white" }
+    }
+
+    // a goal, or a found page: a frosted button with a coloured glyph
+    component GoalButton: QQC2.AbstractButton {
+        id: goalButton
+        property var item
         Layout.fillWidth: true
         Layout.preferredWidth: 1
-        padding: 14
+        implicitWidth: Kirigami.Units.gridUnit * 10
+        implicitHeight: Math.max(60, goalRow.implicitHeight + 20)
+        leftPadding: 12
+        rightPadding: 12
         hoverEnabled: true
-        background: Card {
-            color: tile.hovered ? Qt.lighter(root.cardColor, 1.05) : root.cardColor
-            opacity: tile.hovered ? 1 : 0.96
+        onClicked: kcm.open(item.page)
+        Accessible.name: item.title
+        background: Rectangle {
+            radius: 12
+            color: goalButton.hovered ? Qt.lighter(root.controlColor, root.dark ? 1.3 : 1.08) : root.controlColor
+            border.color: goalButton.hovered ? Qt.alpha(Kirigami.Theme.highlightColor, 0.45) : Qt.rgba(0.27, 0.24, 0.59, 0.10)
         }
-        contentItem: ColumnLayout {
-            id: tileLayout
-            spacing: 6
-            RowLayout {
-                spacing: 10
-                Rectangle {
-                    implicitWidth: 30; implicitHeight: 30; radius: 9
-                    color: tile.tint
-                    Kirigami.Icon { anchors.centerIn: parent; width: 18; height: 18; source: tile.iconName; isMask: true; color: "white" }
-                }
-                QQC2.Label { text: tile.title; font.weight: Font.DemiBold; Layout.fillWidth: true; elide: Text.ElideRight }
-                Item { id: extraHolder; implicitWidth: childrenRect.width; implicitHeight: childrenRect.height }
+        contentItem: RowLayout {
+            id: goalRow
+            spacing: 12
+            Glyph { color: goalButton.item.tint; source: goalButton.item.icon }
+            ColumnLayout {
+                spacing: 1
+                Layout.fillWidth: true
+                QQC2.Label { text: goalButton.item.title; font.weight: Font.Medium; wrapMode: Text.Wrap; Layout.fillWidth: true; maximumLineCount: 2; elide: Text.ElideRight }
+                QQC2.Label { text: goalButton.item.meta; color: root.hint; font: Kirigami.Theme.smallFont; elide: Text.ElideRight; Layout.fillWidth: true }
             }
-            QQC2.Label { text: tile.value; elide: Text.ElideRight; Layout.fillWidth: true }
-            QQC2.Label { text: tile.detail; color: root.hint; font: Kirigami.Theme.smallFont; elide: Text.ElideRight; Layout.fillWidth: true }
         }
     }
 
-    // the state behind the tiles
+    // the state of the computer
     PlasmaNM.WirelessStatus { id: wireless }
     PlasmaNM.EnabledConnections { id: enabledConnections }
     PlasmaNM.Handler { id: nmHandler }
@@ -103,349 +185,332 @@ KCM.SimpleKCM {
     readonly property bool hasBattery: battery["Has Battery"] ?? false
     readonly property bool plugged: power.data["AC Adapter"]?.["Plugged in"] ?? false
     readonly property var sink: Vol.PreferredDevice.sink
-    readonly property int connectedBluetooth: {
-        let count = 0;
-        for (const device of BluezQt.Manager.devices) {
-            count += device.connected ? 1 : 0;
-        }
-        return count;
-    }
 
     ColumnLayout {
         spacing: Kirigami.Units.gridUnit
 
-        // the greeting and the search
+        // the question and the search
         ColumnLayout {
-            Layout.alignment: Qt.AlignHCenter
             Layout.fillWidth: true
             spacing: Kirigami.Units.largeSpacing
             Kirigami.Heading {
                 Layout.alignment: Qt.AlignHCenter
                 level: 1
                 font.weight: Font.DemiBold
-                text: {
-                    const hour = new Date().getHours();
-                    const greeting = hour < 12 ? root.t("Good morning", "Buongiorno") : hour < 18 ? root.t("Good afternoon", "Buon pomeriggio") : root.t("Good evening", "Buonasera");
-                    return greeting + ", " + kcm.userName;
-                }
+                text: root.t("What do you want to do?", "Cosa vuoi fare?")
             }
             Kirigami.SearchField {
-                id: search
+                id: searchField
+                focusSequence: "" // (Ctrl+F belongs to the sidebar's search)
                 Layout.alignment: Qt.AlignHCenter
-                Layout.preferredWidth: Math.min(Kirigami.Units.gridUnit * 34, root.width - Kirigami.Units.gridUnit * 4)
-                placeholderText: root.t("Search a setting: “dark theme”, “printer”, “shortcuts”…", "Cerca un'impostazione: «tema scuro», «stampante», «scorciatoie»…")
-                onAccepted: if (results.count > 0) kcm.open(results.itemAtIndex(0).pageId)
+                Layout.preferredWidth: Math.min(Kirigami.Units.gridUnit * 36, root.width - Kirigami.Units.gridUnit * 4)
+                placeholderText: root.t("Say it in your own words: “the screen is too bright in the evening”", "Dillo con parole tue: «lo schermo è troppo luminoso la sera»")
+                onAccepted: if (found.count > 0) kcm.open(found.model[0].page)
+            }
+            // (a Flow given no width lays everything in one line and widens the page: it gets the search's width)
+            Flow {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: searchField.Layout.preferredWidth
+                spacing: Kirigami.Units.smallSpacing
+                visible: searchField.text.length === 0
+                Repeater {
+                    model: [root.t("my headphones are silent", "le cuffie non si sentono"), root.t("the text is too small", "il testo è troppo piccolo"),
+                            root.t("I want the dark theme", "voglio il tema scuro"), root.t("the battery runs out fast", "la batteria dura poco")]
+                    delegate: QQC2.Button {
+                        required property string modelData
+                        text: modelData
+                        flat: true
+                        onClicked: searchField.text = modelData
+                    }
+                }
             }
         }
 
-        // the results of a search, in place of the rest
+        // the search's answers, in place of the rest
         Card {
-            visible: search.text.length > 0
+            visible: searchField.text.length > 0
             Layout.fillWidth: true
-            implicitHeight: results.contentHeight + 16
-            ListView {
-                id: results
+            implicitHeight: foundColumn.implicitHeight + 24
+            ColumnLayout {
+                id: foundColumn
                 anchors.fill: parent
-                anchors.margins: 8
-                interactive: false
-                model: {
-                    const words = search.text.toLowerCase().split(/\s+/).filter(w => w.length > 0);
-                    if (words.length === 0) {
-                        return [];
-                    }
-                    return kcm.pages.filter(p => {
-                        const text = (p.name + " " + p.description + " " + p.keywords + " " + p.category).toLowerCase();
-                        return words.every(w => text.includes(w));
-                    }).slice(0, 12);
-                }
-                delegate: QQC2.ItemDelegate {
-                    required property var modelData
-                    readonly property string pageId: modelData.id
-                    width: ListView.view.width
-                    onClicked: kcm.open(modelData.id)
-                    contentItem: RowLayout {
-                        spacing: 12
-                        Rectangle {
-                            implicitWidth: 28; implicitHeight: 28; radius: 8; color: modelData.tint
-                            Kirigami.Icon { anchors.centerIn: parent; width: 16; height: 16; source: modelData.icon; isMask: true; color: "white" }
-                        }
-                        ColumnLayout {
-                            spacing: 0
-                            Layout.fillWidth: true
-                            QQC2.Label { text: modelData.name; font.weight: Font.Medium }
-                            QQC2.Label { text: modelData.description; color: root.hint; font: Kirigami.Theme.smallFont; elide: Text.ElideRight; Layout.fillWidth: true }
-                        }
-                        QQC2.Label { text: modelData.category; color: root.hint; font: Kirigami.Theme.smallFont }
+                anchors.margins: 12
+                spacing: 8
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: root.wide ? 3 : 2
+                    columnSpacing: 10
+                    rowSpacing: 10
+                    Repeater {
+                        id: found
+                        model: root.search(searchField.text)
+                        delegate: GoalButton { required property var modelData; item: modelData }
                     }
                 }
                 Kirigami.PlaceholderMessage {
-                    anchors.centerIn: parent
-                    visible: results.count === 0
-                    text: root.t("Nothing found", "Non ho trovato nulla")
+                    Layout.fillWidth: true
+                    visible: found.count === 0
+                    text: root.t("Nothing found: try other words", "Non ho trovato nulla: prova con altre parole")
                 }
             }
         }
 
-        // the state of the computer (four in a row on a wide window, two on a narrow one)
         GridLayout {
-            visible: search.text.length === 0
+            visible: searchField.text.length === 0
             Layout.fillWidth: true
-            columns: root.width > Kirigami.Units.gridUnit * 56 ? 4 : 2
-            columnSpacing: Kirigami.Units.largeSpacing
-            rowSpacing: Kirigami.Units.largeSpacing
-            Tile {
-                iconName: "network-wireless-symbolic"
-                tint: "#3f8fd9"
-                title: "Wi‑Fi"
-                value: !enabledConnections.wirelessEnabled ? root.t("Off", "Spento") : (wireless.wifiSSID || root.t("Not connected", "Non connesso"))
-                detail: enabledConnections.wirelessEnabled && wireless.wifiSSID ? root.t("Connected", "Connesso") : root.t("Open the networks", "Apri le reti")
-                onClicked: kcm.open("kcm_networkmanagement")
-                extra: QQC2.Switch {
-                    checked: enabledConnections.wirelessEnabled
-                    onToggled: nmHandler.enableWireless(checked)
-                    Accessible.name: "Wi‑Fi"
-                }
-            }
-            Tile {
-                iconName: "network-bluetooth-symbolic"
-                tint: "#4a55c9"
-                title: "Bluetooth"
-                value: !BluezQt.Manager.bluetoothOperational ? root.t("Off", "Spento")
-                       : root.connectedBluetooth === 0 ? root.t("No device connected", "Nessun dispositivo connesso")
-                       : root.t("%1 connected", "%1 connessi").arg(root.connectedBluetooth)
-                detail: BluezQt.Manager.bluetoothOperational ? root.t("Ready to pair one", "Pronto ad associarne uno") : root.t("Turn it on to use headphones and mice", "Accendilo per cuffie e mouse")
-                onClicked: kcm.open("kcm_bluetooth")
-                extra: QQC2.Switch {
-                    checked: BluezQt.Manager.bluetoothOperational
-                    enabled: BluezQt.Manager.adapters.length > 0
-                    onToggled: BluezQt.Manager.bluetoothBlocked = !checked
-                    Accessible.name: "Bluetooth"
-                }
-            }
-            Tile {
-                visible: root.hasBattery
-                iconName: "battery-symbolic"
-                tint: "#2f9e6a"
-                title: root.t("Battery", "Batteria")
-                value: (root.battery["Percent"] ?? 0) + "%" + (root.plugged ? root.t(", plugged in", ", collegato") : "")
-                detail: root.battery["State"] === "FullyCharged" ? root.t("Fully charged", "Carica completa")
-                        : root.battery["State"] === "Charging" ? root.t("Charging", "In carica") : root.t("On battery", "A batteria")
-                onClicked: kcm.open("kcm_powerdevilprofilesconfig")
-            }
-            Tile {
-                iconName: "audio-volume-high-symbolic"
-                tint: "#d9772f"
-                title: root.t("Sound", "Suono")
-                value: root.sink ? Math.round(root.sink.volume / 65536 * 100) + "%" + (root.sink.muted ? root.t(", muted", ", muto") : "") : root.t("No output", "Nessuna uscita")
-                detail: root.sink ? root.sink.description : ""
-                onClicked: kcm.open("kcm_ngsound")
-            }
-        }
+            columns: root.wide ? 2 : 1
+            columnSpacing: Kirigami.Units.gridUnit
+            rowSpacing: Kirigami.Units.gridUnit
 
-        // the pages used most, and a few things worth a look (side by side on a wide window, one over the other on a
-        // narrow one)
-        GridLayout {
-            visible: search.text.length === 0
-            Layout.fillWidth: true
-            columns: root.width > Kirigami.Units.gridUnit * 62 ? 2 : 1
-            columnSpacing: Kirigami.Units.largeSpacing
-            rowSpacing: Kirigami.Units.largeSpacing
-
-            Card {
+            // the goals
+            ColumnLayout {
                 Layout.fillWidth: true
-                Layout.preferredWidth: 1.35
                 Layout.alignment: Qt.AlignTop
-                implicitHeight: oftenLayout.implicitHeight + 32
-                ColumnLayout {
-                    id: oftenLayout
-                    anchors.fill: parent
-                    anchors.margins: 16
-                    spacing: 12
-                    QQC2.Label { text: root.t("Used often", "Usate spesso"); font.weight: Font.DemiBold }
-                    GridLayout {
+                spacing: Kirigami.Units.gridUnit * 0.8
+                Repeater {
+                    model: root.groups
+                    delegate: ColumnLayout {
+                        required property var modelData
                         Layout.fillWidth: true
-                        columns: Math.max(1, Math.min(3, Math.floor(oftenLayout.width / (Kirigami.Units.gridUnit * 11))))
-                        columnSpacing: 10
-                        rowSpacing: 10
+                        spacing: 8
+                        QQC2.Label {
+                            text: modelData.name.toUpperCase()
+                            font.weight: Font.DemiBold
+                            font.pointSize: Kirigami.Theme.smallFont.pointSize
+                            font.letterSpacing: 0.6
+                            color: root.hint
+                        }
+                        GridLayout {
+                            Layout.fillWidth: true
+                            columns: Math.max(1, Math.min(4, Math.floor(width / (Kirigami.Units.gridUnit * 12))))
+                            columnSpacing: 10
+                            rowSpacing: 10
+                            Repeater {
+                                model: modelData.goals
+                                delegate: GoalButton { required property var modelData; item: modelData }
+                            }
+                        }
+                    }
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 4
+                    wrapMode: Text.Wrap
+                    color: root.hint
+                    font: Kirigami.Theme.smallFont
+                    text: root.t("Already know where to go? Switch on Advanced at the foot of the sidebar: every page, by category.",
+                                 "Sai già dove andare? Accendi Avanzata in fondo alla barra laterale: tutte le pagine, per categoria.")
+                }
+            }
+
+            // at the side
+            ColumnLayout {
+                Layout.alignment: Qt.AlignTop
+                Layout.preferredWidth: root.wide ? Kirigami.Units.gridUnit * 18 : -1
+                Layout.maximumWidth: root.wide ? Kirigami.Units.gridUnit * 18 : -1
+                Layout.fillWidth: !root.wide
+                spacing: Kirigami.Units.largeSpacing
+
+                // the state of the computer, in a few lines
+                Card {
+                    Layout.fillWidth: true
+                    implicitHeight: stateColumn.implicitHeight + 28
+                    ColumnLayout {
+                        id: stateColumn
+                        anchors.fill: parent
+                        anchors.margins: 14
+                        spacing: 8
+                        QQC2.Label { text: root.t("Now", "Adesso"); font.weight: Font.DemiBold }
+                        RowLayout {
+                            spacing: 10
+                            Glyph { size: 26; color: "#3f8fd9"; source: "network-wireless-symbolic" }
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                                text: !enabledConnections.wirelessEnabled ? root.t("Wi‑Fi off", "Wi‑Fi spento") : (wireless.wifiSSID || root.t("Wi‑Fi: not connected", "Wi‑Fi: non connesso"))
+                            }
+                            QQC2.Switch { checked: enabledConnections.wirelessEnabled; onToggled: nmHandler.enableWireless(checked); Accessible.name: "Wi‑Fi" }
+                        }
+                        RowLayout {
+                            spacing: 10
+                            Glyph { size: 26; color: "#4a55c9"; source: "network-bluetooth-symbolic" }
+                            QQC2.Label { Layout.fillWidth: true; elide: Text.ElideRight; text: BluezQt.Manager.bluetoothOperational ? "Bluetooth" : root.t("Bluetooth off", "Bluetooth spento") }
+                            QQC2.Switch {
+                                checked: BluezQt.Manager.bluetoothOperational
+                                enabled: BluezQt.Manager.adapters.length > 0
+                                onToggled: BluezQt.Manager.bluetoothBlocked = !checked
+                                Accessible.name: "Bluetooth"
+                            }
+                        }
+                        RowLayout {
+                            visible: root.hasBattery
+                            spacing: 10
+                            Glyph { size: 26; color: "#2f9e6a"; source: "battery-symbolic" }
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                                text: root.t("Battery ", "Batteria ") + (root.battery["Percent"] ?? 0) + "%" + (root.plugged ? root.t(", plugged in", ", collegato") : "")
+                            }
+                        }
+                        RowLayout {
+                            spacing: 10
+                            Glyph { size: 26; color: "#d9772f"; source: "audio-volume-high-symbolic" }
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                                text: root.sink ? root.t("Volume ", "Volume ") + Math.round(root.sink.volume / 65536 * 100) + "%" + (root.sink.muted ? root.t(", muted", ", muto") : "") : root.t("No sound output", "Nessuna uscita audio")
+                            }
+                        }
+                    }
+                }
+
+                // worth a look
+                Card {
+                    Layout.fillWidth: true
+                    implicitHeight: lookColumn.implicitHeight + 28
+                    ColumnLayout {
+                        id: lookColumn
+                        anchors.fill: parent
+                        anchors.margins: 14
+                        spacing: 8
+                        QQC2.Label { text: root.t("Worth a look", "Da sistemare"); font.weight: Font.DemiBold }
                         Repeater {
                             model: {
-                                const ids = kcm.frequent.length >= 3 ? kcm.frequent
-                                          : ["kcm_keyboard", "kcm_ngscreens", "kcm_ngsound", "kcm_mouse", "kcm_networkmanagement", "kcm_printer_manager"];
-                                return ids.map(id => root.page(id)).filter(p => p !== undefined).slice(0, 6);
+                                const items = [];
+                                if (!kcm.nightLight) {
+                                    items.push({ icon: "redshift-status-on", tint: "#6a5ad8", title: root.t("Night light is off", "Luce notturna spenta"),
+                                                 text: root.t("Warm colours in the evening tire the eyes less.", "Di sera i colori caldi stancano meno gli occhi."), page: "kcm_nightlight" });
+                                }
+                                if (!BluezQt.Manager.bluetoothOperational && BluezQt.Manager.adapters.length > 0) {
+                                    items.push({ icon: "network-bluetooth-symbolic", tint: "#4a55c9", title: root.t("Bluetooth is off", "Bluetooth spento"),
+                                                 text: root.t("Headphones and mice will not connect.", "Cuffie e mouse non si collegheranno."), page: "kcm_bluetooth" });
+                                }
+                                if (root.hasBattery && root.battery["Capacity"] !== undefined && root.battery["Capacity"] < 80) {
+                                    items.push({ icon: "battery-symbolic", tint: "#2f9e6a", title: root.t("The battery is wearing", "La batteria si sta consumando"),
+                                                 text: root.t("It holds %1% of its first charge.", "Tiene il %1% della carica di quando era nuova.").arg(root.battery["Capacity"]), page: "kcm_powerdevilprofilesconfig" });
+                                }
+                                return items;
                             }
-                            delegate: QQC2.AbstractButton {
-                                id: often
+                            delegate: RowLayout {
                                 required property var modelData
                                 Layout.fillWidth: true
-                                Layout.preferredWidth: 1
-                                implicitHeight: 52
-                                leftPadding: 12
-                                rightPadding: 12
-                                hoverEnabled: true
-                                onClicked: kcm.open(modelData.id)
-                                background: Rectangle {
-                                    radius: 12
-                                    color: often.hovered ? Qt.lighter(root.controlColor, 1.1) : root.controlColor
-                                    border.color: Qt.rgba(0.27, 0.24, 0.59, 0.10)
-                                }
-                                contentItem: RowLayout {
-                                    spacing: 10
-                                    Rectangle {
-                                        implicitWidth: 30; implicitHeight: 30; radius: 9; color: often.modelData.tint
-                                        Kirigami.Icon { anchors.centerIn: parent; width: 17; height: 17; source: often.modelData.icon; isMask: true; color: "white" }
-                                    }
-                                    ColumnLayout {
-                                        spacing: 0
-                                        Layout.fillWidth: true
-                                        QQC2.Label { text: often.modelData.name; font.weight: Font.Medium; elide: Text.ElideRight; Layout.fillWidth: true }
-                                        QQC2.Label { text: often.modelData.category; color: root.hint; font: Kirigami.Theme.smallFont; elide: Text.ElideRight; Layout.fillWidth: true }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // the theme, light, dark or switching by itself with the time of day (mock-up of 2026-12-21)
-                    QQC2.Label { text: root.t("Appearance", "Aspetto"); font.weight: Font.DemiBold; Layout.topMargin: 6 }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 12
-                        Repeater {
-                            model: [
-                                { look: "light", name: root.t("Light", "Chiaro") },
-                                { look: "dark", name: root.t("Dark", "Scuro") },
-                                { look: "auto", name: root.t("Automatic", "Automatico") }
-                            ]
-                            delegate: QQC2.AbstractButton {
-                                id: lookChoice
-                                required property var modelData
-                                readonly property bool chosen: kcm.look === modelData.look
-                                Layout.fillWidth: true
-                                Layout.preferredWidth: 1
-                                padding: 8
-                                hoverEnabled: true
-                                onClicked: kcm.setLook(modelData.look)
-                                Accessible.name: modelData.name
-                                background: Rectangle {
-                                    radius: 12
-                                    color: root.controlColor
-                                    border.width: lookChoice.chosen ? 2 : 1
-                                    border.color: lookChoice.chosen ? Kirigami.Theme.highlightColor : Qt.rgba(0.27, 0.24, 0.59, 0.12)
-                                }
-                                contentItem: ColumnLayout {
-                                    spacing: 6
-                                    Item {
-                                        Layout.fillWidth: true
-                                        implicitHeight: Kirigami.Units.gridUnit * 3.5
-                                        clip: true
-                                        Image {
-                                            anchors.fill: parent
-                                            fillMode: Image.PreserveAspectCrop
-                                            source: lookChoice.modelData.look === "dark" ? kcm.darkPreview : kcm.lightPreview
-                                        }
-                                        // (automatic: the dark one over the right half)
-                                        Item {
-                                            visible: lookChoice.modelData.look === "auto"
-                                            anchors.top: parent.top
-                                            anchors.bottom: parent.bottom
-                                            anchors.right: parent.right
-                                            width: parent.width / 2
-                                            clip: true
-                                            Image {
-                                                anchors.top: parent.top
-                                                anchors.bottom: parent.bottom
-                                                anchors.right: parent.right
-                                                width: parent.width * 2
-                                                fillMode: Image.PreserveAspectCrop
-                                                source: kcm.darkPreview
-                                            }
-                                        }
-                                    }
-                                    QQC2.Label {
-                                        Layout.fillWidth: true
-                                        horizontalAlignment: Text.AlignHCenter
-                                        text: lookChoice.modelData.name
-                                        font.weight: lookChoice.chosen ? Font.DemiBold : Font.Normal
-                                        color: lookChoice.chosen ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            Card {
-                Layout.fillWidth: true
-                Layout.preferredWidth: 1
-                Layout.alignment: Qt.AlignTop
-                implicitHeight: lookLayout.implicitHeight + 32
-                ColumnLayout {
-                    id: lookLayout
-                    anchors.fill: parent
-                    anchors.margins: 16
-                    spacing: 10
-                    QQC2.Label { text: root.t("Worth a look", "Da guardare"); font.weight: Font.DemiBold }
-                    Repeater {
-                        model: {
-                            const items = [];
-                            if (!kcm.nightLight) {
-                                items.push({ icon: "redshift-status-on", tint: "#6a5ad8", title: root.t("Night light is off", "Luce notturna spenta"),
-                                             text: root.t("Warm colours in the evening tire the eyes less.", "Di sera i colori caldi stancano meno gli occhi."),
-                                             action: root.t("Set up", "Imposta"), page: "kcm_nightlight" });
-                            }
-                            if (!BluezQt.Manager.bluetoothOperational && BluezQt.Manager.adapters.length > 0) {
-                                items.push({ icon: "network-bluetooth-symbolic", tint: "#4a55c9", title: root.t("Bluetooth is off", "Bluetooth spento"),
-                                             text: root.t("Headphones and mice will not connect.", "Cuffie e mouse non si collegheranno."),
-                                             action: root.t("Open", "Apri"), page: "kcm_bluetooth" });
-                            }
-                            if (root.hasBattery && root.battery["Capacity"] !== undefined && root.battery["Capacity"] < 80) {
-                                items.push({ icon: "battery-symbolic", tint: "#2f9e6a", title: root.t("The battery is wearing", "La batteria si sta consumando"),
-                                             text: root.t("It holds %1% of its first charge.", "Tiene il %1% della carica di quando era nuova.").arg(root.battery["Capacity"]),
-                                             action: root.t("Details", "Dettagli"), page: "kcm_powerdevilprofilesconfig" });
-                            }
-                            return items;
-                        }
-                        delegate: Rectangle {
-                            required property var modelData
-                            Layout.fillWidth: true
-                            implicitHeight: suggestion.implicitHeight + 20
-                            radius: 12
-                            color: root.controlColor
-                            RowLayout {
-                                id: suggestion
-                                anchors.fill: parent
-                                anchors.margins: 10
-                                spacing: 12
-                                Rectangle {
-                                    implicitWidth: 26; implicitHeight: 26; radius: 8; color: modelData.tint
-                                    Layout.alignment: Qt.AlignTop
-                                    Kirigami.Icon { anchors.centerIn: parent; width: 15; height: 15; source: modelData.icon; isMask: true; color: "white" }
-                                }
+                                spacing: 10
+                                Glyph { size: 26; color: modelData.tint; source: modelData.icon; Layout.alignment: Qt.AlignTop }
                                 ColumnLayout {
-                                    spacing: 2
+                                    spacing: 1
                                     Layout.fillWidth: true
                                     QQC2.Label { text: modelData.title; font.weight: Font.Medium; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                     QQC2.Label { text: modelData.text; color: root.hint; font: Kirigami.Theme.smallFont; Layout.fillWidth: true; wrapMode: Text.Wrap }
                                 }
-                                QQC2.Button { text: modelData.action; onClicked: kcm.open(modelData.page) }
+                                QQC2.Button { text: root.t("Open", "Apri"); onClicked: kcm.open(modelData.page) }
+                            }
+                        }
+                        QQC2.Label {
+                            visible: kcm.nightLight && (BluezQt.Manager.bluetoothOperational || BluezQt.Manager.adapters.length === 0)
+                            text: root.t("All in order.", "Tutto a posto.")
+                            color: root.hint
+                        }
+                    }
+                }
+
+                // the pages used most
+                Card {
+                    Layout.fillWidth: true
+                    visible: frequentRepeater.count > 0
+                    implicitHeight: frequentColumn.implicitHeight + 28
+                    ColumnLayout {
+                        id: frequentColumn
+                        anchors.fill: parent
+                        anchors.margins: 14
+                        spacing: 4
+                        QQC2.Label { text: root.t("Used often", "Usate spesso"); font.weight: Font.DemiBold; Layout.bottomMargin: 4 }
+                        Repeater {
+                            id: frequentRepeater
+                            model: kcm.frequent.map(id => root.page(id)).filter(p => p !== undefined).slice(0, 4)
+                            delegate: QQC2.ItemDelegate {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                onClicked: kcm.open(modelData.id)
+                                contentItem: RowLayout {
+                                    spacing: 10
+                                    Glyph { size: 24; color: modelData.tint; source: modelData.icon }
+                                    QQC2.Label { text: modelData.name; Layout.fillWidth: true; elide: Text.ElideRight }
+                                }
                             }
                         }
                     }
-                    QQC2.Label {
-                        visible: kcm.nightLight && BluezQt.Manager.bluetoothOperational
-                        text: root.t("All in order.", "Tutto a posto.")
-                        color: root.hint
-                    }
-                    Kirigami.Separator { Layout.fillWidth: true; Layout.topMargin: 4 }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        QQC2.Label { text: kcm.systemLine; color: root.hint; font: Kirigami.Theme.smallFont; Layout.fillWidth: true; elide: Text.ElideRight }
-                        Kirigami.LinkButton {
-                            text: root.t("About this system", "Informazioni sul sistema")
-                            onClicked: kcm.open("kcm_about-distro")
+                }
+
+                // the theme in one click
+                Card {
+                    Layout.fillWidth: true
+                    implicitHeight: themeColumn.implicitHeight + 28
+                    ColumnLayout {
+                        id: themeColumn
+                        anchors.fill: parent
+                        anchors.margins: 14
+                        spacing: 8
+                        QQC2.Label { text: root.t("Appearance", "Aspetto"); font.weight: Font.DemiBold }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            Repeater {
+                                model: [
+                                    { look: "light", name: root.t("Light", "Chiaro") },
+                                    { look: "dark", name: root.t("Dark", "Scuro") },
+                                    { look: "auto", name: root.t("Auto", "Auto") }
+                                ]
+                                delegate: QQC2.AbstractButton {
+                                    id: lookChoice
+                                    required property var modelData
+                                    readonly property bool chosen: kcm.look === modelData.look
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    padding: 5
+                                    hoverEnabled: true
+                                    onClicked: kcm.setLook(modelData.look)
+                                    Accessible.name: modelData.name
+                                    background: Rectangle {
+                                        radius: 10
+                                        color: root.controlColor
+                                        border.width: lookChoice.chosen ? 2 : 1
+                                        border.color: lookChoice.chosen ? Kirigami.Theme.highlightColor : Qt.rgba(0.27, 0.24, 0.59, 0.12)
+                                    }
+                                    contentItem: ColumnLayout {
+                                        spacing: 4
+                                        Item {
+                                            Layout.fillWidth: true
+                                            implicitHeight: Kirigami.Units.gridUnit * 2.2
+                                            clip: true
+                                            Image { anchors.fill: parent; fillMode: Image.PreserveAspectCrop; source: lookChoice.modelData.look === "dark" ? kcm.darkPreview : kcm.lightPreview }
+                                            Item {
+                                                visible: lookChoice.modelData.look === "auto"
+                                                anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.right: parent.right
+                                                width: parent.width / 2
+                                                clip: true
+                                                Image { anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.right: parent.right; width: parent.width * 2; fillMode: Image.PreserveAspectCrop; source: kcm.darkPreview }
+                                            }
+                                        }
+                                        QQC2.Label {
+                                            Layout.fillWidth: true
+                                            horizontalAlignment: Text.AlignHCenter
+                                            text: lookChoice.modelData.name
+                                            font: Kirigami.Theme.smallFont
+                                            color: lookChoice.chosen ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
+                }
+
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    text: kcm.systemLine
+                    color: root.hint
+                    font: Kirigami.Theme.smallFont
+                    elide: Text.ElideRight
                 }
             }
         }

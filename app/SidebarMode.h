@@ -84,6 +84,8 @@ class SidebarMode : public QObject
     Q_PROPERTY(qreal devicePixelRatio READ devicePixelRatio NOTIFY devicePixelRatioChanged)
     // Settings NG: the pages shown before, to go back to (as a browser's back)
     Q_PROPERTY(bool canGoBack READ canGoBack NOTIFY canGoBackChanged)
+    // Settings NG: guided (the sidebar shows the home only: goals and guided paths) or advanced (every category)
+    Q_PROPERTY(bool advanced READ advanced WRITE setAdvanced NOTIFY advancedChanged)
 
 public:
     enum ApplicationMode {
@@ -142,6 +144,8 @@ public:
     Q_INVOKABLE void focusNext();
     bool canGoBack() const;
     Q_INVOKABLE void goBack();
+    bool advanced() const;
+    void setAdvanced(bool advanced);
     Q_INVOKABLE void focusPrevious();
 
     void setStartupModule(const QString &startupModule);
@@ -171,6 +175,7 @@ private:
 
 Q_SIGNALS:
     void canGoBackChanged();
+    void advancedChanged();
     void activeCategoryRowChanged();
     void activeSubCategoryRowChanged();
     void activeSearchRowChanged();

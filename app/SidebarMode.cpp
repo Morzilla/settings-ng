@@ -7,6 +7,9 @@
 
 #include "SidebarMode.h"
 
+#include <KConfigGroup>
+#include <KSharedConfig>
+
 #include "MenuItem.h"
 #include "MenuModel.h"
 #include "MenuProxyModel.h"
@@ -743,6 +746,22 @@ bool SidebarMode::eventFilter(QObject *watched, QEvent *event)
     }
 
     return QObject::eventFilter(watched, event);
+}
+
+bool SidebarMode::advanced() const
+{
+    return KSharedConfig::openConfig()->group(QStringLiteral("NG")).readEntry("Advanced", false);
+}
+
+void SidebarMode::setAdvanced(bool advanced)
+{
+    if (advanced == this->advanced()) {
+        return;
+    }
+    KConfigGroup group = KSharedConfig::openConfig()->group(QStringLiteral("NG"));
+    group.writeEntry("Advanced", advanced);
+    group.sync();
+    Q_EMIT advancedChanged();
 }
 
 bool SidebarMode::canGoBack() const
