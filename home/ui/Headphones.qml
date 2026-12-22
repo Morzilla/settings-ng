@@ -38,6 +38,7 @@ GuidedPath {
     property bool turningOn: false
     property bool turnOnFailed: false
     property bool searching: false
+    property string searchEnd: "" // how the last search ended: "none" (nothing found), "failed" (it did not begin)
 
     function isAudio(d) {
         return d !== null && d !== undefined && Logic.isAudio(d.deviceClass, d.icon, d.uuids);
@@ -79,6 +80,7 @@ GuidedPath {
             turnOnFailed = false;
         } else {
             searching = false;
+            searchEnd = "";
         }
     }
     Timer { interval: 2500; running: true; onTriggered: path.settled = true }
@@ -86,10 +88,13 @@ GuidedPath {
     function search() {
         if (adapter) {
             searching = true;
+            searchEnd = "";
             const call = adapter.startDiscovery();
             call.finished.connect(c => {
                 if (c.error && c.error !== 8) { // (8: it was searching already)
                     path.searching = false;
+                    path.searchEnd = "failed";
+                    searchTimer.stop();
                 }
             });
             searchTimer.restart();
@@ -104,7 +109,20 @@ GuidedPath {
             }
         }
     }
-    Timer { id: searchTimer; interval: 60000; onTriggered: path.stopSearch() }
+    Timer {
+        id: searchTimer
+        interval: 60000
+        onTriggered: {
+            path.stopSearch();
+            path.searchEnd = path.nearby === 0 ? "none" : "";
+        }
+    }
+    function searchAgain() {
+        heard = "";
+        stage = "";
+        step = 0;
+        search();
+    }
 
     function choose(d) {
         device = d;
@@ -116,8 +134,16 @@ GuidedPath {
         target: path.manager
         function onDeviceRemoved(d) {
             if (d === path.device) {
+                // (BlueZ forgets the ones it does not know after half a minute: what went wrong is still to be read)
+                const reason = path.working || path.stage === "" ? "silent" : path.stage;
                 path.giveUp();
+                path.stage = path.step === 1 ? reason : "";
                 path.device = null;
+            }
+        }
+        function onDeviceAdded(d) {
+            if (path.device === null && path.address.length > 0 && d.address === path.address) {
+                path.device = d;
             }
         }
     }
@@ -126,22 +152,6 @@ GuidedPath {
         stopSearch();
         const mine = ++attempt;
         const d = device;
-        const failed = (call, paired) => {
-            path.stage = paired ? "half" : Logic.reasonOf(call.error);
-        };
-        const join = () => {
-            path.stage = "connect";
-            d.connectToDevice().finished.connect(c => {
-                if (mine !== path.attempt) {
-                    return;
-                }
-                if (c.error && c.error !== 10) { // (10: connected already)
-                    failed(c, true);
-                } else {
-                    path.stage = "";
-                }
-            });
-        };
         if (d.paired) {
             join();
             return;
@@ -151,15 +161,54 @@ GuidedPath {
             if (mine !== path.attempt) {
                 return;
             }
-            if (c.error && c.error !== 6) { // (6: paired already)
-                failed(c, false);
-                return;
+            if (c.error === 98 && !d.paired) {
+                // (D-Bus waits 25 seconds, who has to answer a question on the screen can take more: it goes on)
+                pairTimer.restart();
+            } else if (c.error && c.error !== 6 && !d.paired) { // (6: paired already)
+                path.stage = Logic.reasonOf(c.error);
+            } else {
+                join();
             }
-            d.trusted = true; // (without this they could not come back by themselves when they are turned on)
-            join();
         });
     }
+    function join() {
+        const mine = attempt;
+        const d = device;
+        stage = "connect";
+        d.trusted = true; // (without this they could not come back by themselves when they are turned on)
+        d.connectToDevice().finished.connect(c => {
+            if (mine !== path.attempt) {
+                return;
+            }
+            if (c.error && c.error !== 10 && !d.connected) { // (10: connected already)
+                if (c.error === 98) {
+                    d.disconnectFromDevice(); // (nothing goes on behind what is told)
+                }
+                path.stage = "half";
+            } else {
+                path.stage = "";
+            }
+        });
+    }
+    Timer {
+        id: pairTimer
+        interval: 40000
+        onTriggered: {
+            path.giveUp();
+            path.stage = "silent";
+        }
+    }
+    Connections {
+        target: path.device
+        function onPairedChanged() {
+            if (pairTimer.running && path.device.paired) {
+                pairTimer.stop();
+                path.join();
+            }
+        }
+    }
     function giveUp() {
+        pairTimer.stop();
         if (stage === "pair" && device) {
             device.cancelPairing();
         } else if (stage === "connect" && device) {
@@ -208,7 +257,8 @@ GuidedPath {
     property bool moved: false  // (the sound was sent to them from here, or went by itself when they connected)
     readonly property var previous: output(s => s.name === before && !s.own)
     onCurrentChanged: {
-        if (current && !current.own && step === 0) {
+        // (headphones turned on now take the sound by themselves: the output from before them is the one to keep)
+        if (current && !current.own && step === 0 && (before === "" || !Logic.isBluetooth(current.name))) {
             before = current.name;
         }
     }
@@ -219,6 +269,7 @@ GuidedPath {
     Timer { id: outputTimer; interval: 6000; onTriggered: path.waited = true }
     function listen() {
         step = 2;
+        moved = moved || (heardHere && previous !== null);
         waited = false;
         outputTimer.restart();
     }
@@ -226,15 +277,30 @@ GuidedPath {
     // the test sound, and what was said of it
     property string heard: "" // "", "asked", "yes", "no"
     property bool testFailed: false
-    Vol.SpeakerTest {
-        id: tester
-        sink: path.own ? path.own.object : null
-        onShowErrorMessage: path.testFailed = true
+    onHeardChanged: {
+        if (heard !== "asked") {
+            rightSide.stop();
+        }
+        if (heard === "yes" || heard === "no") {
+            Qt.callLater(arrive);
+        }
     }
-    Timer { id: rightSide; interval: 1500; onTriggered: if (path.own) tester.testChannel("front-right") }
+    // (it must outlive the page: plasma-pa's is told that a sound has ended even when it is no longer there)
+    property var tester: null
+    Component {
+        id: testerMaker
+        Vol.SpeakerTest {
+            sink: path.own ? path.own.object : null
+            onShowErrorMessage: path.testFailed = true
+        }
+    }
+    Timer { id: rightSide; interval: 1500; onTriggered: if (path.own) path.tester.testChannel("front-right") }
     function test() {
         testFailed = false;
         heard = "asked";
+        if (!tester) {
+            tester = testerMaker.createObject(Qt.application);
+        }
         const channels = own.object.rawChannels ?? [];
         if (channels.includes("front-left") && channels.includes("front-right")) {
             tester.testChannel("front-left");
@@ -311,7 +377,7 @@ GuidedPath {
                 text: path.manager.adapters.length > 0 || path.manager.bluetoothBlocked
                     ? (path.turnOnFailed ? path.t("It did not turn on. Many laptops have a key for it, often with a plane or an antenna on it: press it and try again.", "Non si è acceso. Molti portatili hanno un tasto apposta, spesso con un aereo o un'antenna: premilo e riprova.")
                                          : path.t("Headphones and speakers can connect only when it is on.", "Cuffie e altoparlanti si collegano solo quando è acceso."))
-                    : path.t("If it has one, it may be turned off by a key, or in the settings of the firmware. A small USB Bluetooth adapter works as well.", "Se ce l'ha, può essere spento con un tasto o nelle impostazioni del firmware. Va bene anche un piccolo adattatore Bluetooth USB.")
+                    : path.t("If it has one, it may be turned off by a key, or in the settings that open while the computer starts (BIOS): if you do not know them, ask for help. A small USB Bluetooth adapter works as well.", "Se ce l'ha, può essere spento con un tasto o nelle impostazioni che si aprono all'accensione del computer (BIOS): se non le conosci, fatti aiutare. Va bene anche un piccolo adattatore Bluetooth USB.")
             }
             QQC2.Button {
                 visible: path.manager.adapters.length > 0 || path.manager.bluetoothBlocked
@@ -352,6 +418,12 @@ GuidedPath {
                     }
                     QQC2.BusyIndicator { visible: path.searching; running: visible; implicitWidth: 24; implicitHeight: 24 }
                     PathHint { page: path; visible: path.searching; text: path.t("Searching: they can take half a minute to appear.", "Cerco: possono metterci mezzo minuto a comparire.") }
+                }
+                PathHint {
+                    page: path
+                    visible: path.searchEnd === "failed" || (path.searchEnd === "none" && path.nearby === 0)
+                    text: path.searchEnd === "failed" ? path.t("The search did not start: turn Bluetooth off and on again, then try again.", "La ricerca non è partita: spegni e riaccendi il Bluetooth, poi riprova.")
+                                                      : path.t("I found no headphones: check that the light blinks quickly, then search again.", "Non ho trovato cuffie: controlla che la luce lampeggi veloce, poi cerca di nuovo.")
                 }
             }
             Repeater {
@@ -472,14 +544,22 @@ GuidedPath {
                     ok: path.connected
                     good: path.t("They are connected", "Sono collegate")
                     bad: path.t("They are not connected", "Non sono collegate")
-                    fix: path.device ? path.t("Connect them", "Collegale") : ""
-                    onFixed: { path.heard = ""; path.step = 1; path.connectNow(); }
+                    fix: path.device ? path.t("Connect them", "Collegale") : path.t("Search again", "Cercale di nuovo")
+                    onFixed: {
+                        if (path.device) {
+                            path.heard = "";
+                            path.step = 1;
+                            path.connectNow();
+                        } else {
+                            path.searchAgain();
+                        }
+                    }
                 }
                 Check {
                     visible: path.connected
                     ok: path.own !== null
                     good: path.t("The computer sees them as a sound output", "Il computer le vede come uscita audio")
-                    bad: path.t("They are not among the sound outputs: turn them off and on again. If that is not enough, look at their profile in Advanced audio.", "Non sono fra le uscite audio: spegnile e riaccendile. Se non basta, guarda il loro profilo in Audio avanzato.")
+                    bad: path.t("They are not among the sound outputs: turn them off and on again. If that is not enough, find their name in Advanced audio (it can be at the bottom, among the inactive cards) and in the box Profile choose the entry with A2DP, high fidelity.", "Non sono fra le uscite audio: spegnile e riaccendile. Se non basta, in Audio avanzato cerca il loro nome (può essere in fondo, fra le schede inattive) e nella casella Profilo scegli la voce con A2DP, alta fedeltà.")
                     fix: path.t("Advanced audio", "Audio avanzato")
                     onFixed: kcm.open("kcm_pulseaudio")
                 }
@@ -545,7 +625,7 @@ GuidedPath {
                     if (path.working) {
                         path.giveUp();
                     }
-                    path.step -= 1;
+                    path.step = Math.max(0, path.step - 1);
                 }
             }
             // (where the sound went before, as long as it is still there)
@@ -563,16 +643,19 @@ GuidedPath {
             Item { Layout.fillWidth: true }
             QQC2.Button {
                 highlighted: path.step < 2 || path.heard === "yes"
-                enabled: path.step === 0 ? path.on && path.device !== null : path.step === 1 ? path.on && !path.working && path.device !== null : true
+                enabled: path.step === 0 ? path.on && path.device !== null : path.step === 1 ? path.on && !path.working : true
                 text: path.step === 2 ? path.t("Close", "Chiudi")
                     : path.connected ? path.t("Next: hear them", "Avanti: sentirle")
-                    : path.step === 0 ? path.t("Connect them", "Collegale") : path.t("Try again", "Riprova")
+                    : path.step === 0 ? path.t("Connect them", "Collegale")
+                    : path.device === null ? path.t("Search again", "Cercale di nuovo") : path.t("Try again", "Riprova")
                 onClicked: {
                     if (path.step === 2) {
                         kcm.pop();
                     } else if (path.connected) {
                         path.stopSearch();
                         path.listen();
+                    } else if (path.device === null) {
+                        path.searchAgain();
                     } else {
                         path.step = 1;
                         path.connectNow();

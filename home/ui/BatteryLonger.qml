@@ -3,12 +3,14 @@
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 // The guided path "Make the battery last longer": what is using it, the power profile, the screen, what will change.
-// All it sets holds only when the computer runs on battery, and nothing is set before the last step.
+// Nothing is set before the last step. The times hold only on battery; the profile and the light are set when it is
+// unplugged, and nobody puts them back when it is plugged in again, unless they are set for that too: it is said here.
 
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
+import "battery.mjs" as Logic
 
 GuidedPath {
     id: path
@@ -20,7 +22,7 @@ GuidedPath {
     readonly property bool usable: saver.ready && saver.hasBattery
 
     // how things were when the path began, and what is chosen
-    property var before: ({ profile: "", brightness: -1, dim: 120, off: 300, locked: false })
+    property var before: ({ profile: "", brightness: -1, dim: 120, off: 300, locked: false, pluggedProfile: "", pluggedBrightness: -1 })
     property string profile: ""
     property int brightness: -1
     property int dim: 120
@@ -78,13 +80,21 @@ GuidedPath {
         return minutes === 1 ? t("1 minute", "1 minuto") : t("%1 minutes", "%1 minuti").arg(Number(minutes).toLocaleString(Qt.locale(), "f", minutes % 1 ? 1 : 0));
     }
     function timeLeft(seconds) {
-        const hours = Math.floor(seconds / 3600);
-        const minutes = Math.round((seconds % 3600) / 60);
+        const [hours, minutes] = Logic.hoursAndMinutes(seconds);
         return hours > 0 ? t("about %1 h %2 min", "circa %1 h %2 min").arg(hours).arg(minutes) : t("about %1 min", "circa %1 min").arg(minutes);
     }
     function brightnessName(value) {
         return value < 0 ? t("as it is", "com'è") : value + "%";
     }
+
+    // what happens to a profile, or a light, when it is plugged in again
+    function pluggedAgain(back) {
+        return back.length > 0 ? t("When you plug it in again it goes to: %1.", "Quando riattacchi la spina passa a: %1.").arg(back)
+                               : t("When you plug it in again it stays like this, until you change it.", "Quando riattacchi la spina resta così, finché non lo cambi.");
+    }
+    // (what is about to be set, or has just been, and will stay)
+    readonly property bool energyStays: (wanted.profile ?? "").length > 0 && before.pluggedProfile.length === 0
+    readonly property bool lightStays: (wanted.brightness ?? -1) >= 0 && before.pluggedBrightness < 0
 
     // a time, among a few: the one in use is always there
     component Times: Flow {
@@ -109,7 +119,7 @@ GuidedPath {
                 onClicked: times.chosen(modelData)
                 text: path.duration(modelData)
                 Accessible.name: times.what + ": " + text
-                contentItem: QQC2.Label { text: time.text; color: time.chosen && !path.dark ? path.accent : Kirigami.Theme.textColor; font.weight: time.chosen ? Font.DemiBold : Font.Normal }
+                contentItem: QQC2.Label { text: time.text; color: time.chosen && !path.dark ? path.accent : Kirigami.Theme.textColor; font.weight: Font.Medium }
             }
         }
     }
@@ -212,7 +222,8 @@ GuidedPath {
             Kirigami.Heading { level: 2; text: path.t("When you unplug it, how should it run?", "Quando stacchi la spina, come deve andare?"); wrapMode: Text.Wrap; Layout.fillWidth: true }
             PathHint {
                 page: path
-                text: path.saver.profiles.length > 0 ? path.t("Only on battery: the choice does not touch when it is plugged in.", "Solo a batteria: la scelta non tocca quando è attaccato alla corrente.")
+                text: path.saver.profiles.length > 0 ? path.t("It is set every time you unplug it.", "Si imposta ogni volta che stacchi la spina.")
+                        + (path.profile.length > 0 ? " " + path.pluggedAgain(path.before.pluggedProfile.length > 0 ? path.profileName(path.before.pluggedProfile) : "") : "")
                     : !path.saver.service ? path.t("KDE's power service does not answer: the profiles cannot be seen now.", "Il servizio energia di KDE non risponde: adesso i profili non si possono vedere.")
                                           : path.t("This computer has no power profiles to choose from. Go on: the screen matters more.", "Questo computer non ha profili di energia da scegliere. Vai avanti: lo schermo conta di più.")
             }
@@ -277,7 +288,7 @@ GuidedPath {
                         enabled: !path.before.locked
                         checked: path.brightness >= 0
                         Accessible.name: path.t("Turn the light down when I unplug it", "Abbassa la luce quando stacco la spina")
-                        onToggled: path.brightness = checked ? (path.before.brightness >= 0 ? path.before.brightness : Math.max(10, Math.min(50, path.saver.brightness))) : -1
+                        onToggled: path.brightness = checked ? (path.before.brightness >= 0 ? path.before.brightness : Logic.lowerLight(path.saver.brightness)) : -1
                     }
                 }
                 RowLayout {
@@ -296,6 +307,12 @@ GuidedPath {
                     }
                     QQC2.Label { Layout.preferredWidth: Kirigami.Units.gridUnit * 2.5; horizontalAlignment: Text.AlignRight; text: path.brightness + "%"; font.weight: Font.DemiBold }
                 }
+                PathHint {
+                    page: path
+                    visible: path.brightness >= path.saver.brightness
+                    text: path.t("The light is already at this level now, or lower: unplugging it now would not turn it down.", "Adesso la luce è già a questo livello, o più bassa: staccando la spina ora non si abbasserebbe.")
+                }
+                PathHint { page: path; visible: path.brightness >= 0; text: path.pluggedAgain(path.before.pluggedBrightness >= 0 ? path.before.pluggedBrightness + "%" : "") }
                 PathHint { page: path; text: path.t("Now it is at %1%. You can always change it with the keys.", "Adesso è al %1%. Puoi sempre cambiarla con i tasti.").arg(path.saver.brightness) }
             }
             PathCard {
@@ -356,6 +373,13 @@ GuidedPath {
                     }
                 }
             }
+            PathHint {
+                page: path
+                visible: path.changes && (path.energyStays || path.lightStays)
+                text: path.energyStays && path.lightStays ? path.t("When you plug it in again, energy and light stay like this until you change them.", "Quando riattacchi la spina, energia e luce restano così finché non le cambi.")
+                    : path.energyStays ? path.t("When you plug it in again, energy stays like this until you change it.", "Quando riattacchi la spina, l'energia resta così finché non la cambi.")
+                                       : path.t("When you plug it in again, the light stays like this until you change it.", "Quando riattacchi la spina, la luce resta così finché non la cambi.")
+            }
             // what can be seen of it already
             PathHint {
                 page: path
@@ -384,7 +408,7 @@ GuidedPath {
             QQC2.Button {
                 visible: path.step > 0 && !path.done
                 text: path.t("Back", "Indietro")
-                onClicked: path.step -= 1
+                onClicked: path.step = Math.max(0, path.step - 1)
             }
             QQC2.Button {
                 visible: path.done && path.saver.canUndo
@@ -396,6 +420,7 @@ GuidedPath {
                     path.done = false;
                     path.undone = true;
                     path.begin();
+                    path.arrive();
                 }
             }
             Item { Layout.fillWidth: true }

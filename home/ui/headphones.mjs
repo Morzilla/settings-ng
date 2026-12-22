@@ -29,8 +29,13 @@ export function isOutputOf(address, name, properties) {
         return false;
     }
     const written = /([0-9A-F]{2}[_:]){5}[0-9A-F]{2}/i.exec(name ?? "");
-    return (/^bluez/.test(name ?? "") && written !== null && plain(written[0]) === wanted)
+    return (isBluetooth(name) && written !== null && plain(written[0]) === wanted)
         || plain(properties?.["api.bluez5.address"]) === wanted || plain(properties?.["device.string"]) === wanted;
+}
+
+// whether an output is of something connected by Bluetooth
+export function isBluetooth(name) {
+    return /^bluez/.test(name ?? "");
 }
 
 // what went wrong, from BluezQt's number of the error: "off", "refused", "wait", "silent" (did not answer)

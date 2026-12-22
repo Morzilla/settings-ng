@@ -75,27 +75,34 @@ public:
     static void restore(const KScreen::ConfigPtr &config, const KScreen::ConfigPtr &before);
     // the same, for kscreen-doctor
     static QStringList restoreArguments(const KScreen::ConfigPtr &config, const KScreen::ConfigPtr &before);
+    // the screens that were plugged in then and are not now
+    static QStringList missing(const KScreen::ConfigPtr &config, const KScreen::ConfigPtr &before);
 
 Q_SIGNALS:
     void changed();
     void tryingChanged();
 
 protected:
-    // (the only two that reach the screens, and the clock: the tests put their own in place)
+    // (the only ones that reach the screens, and the clock: the tests put their own in place)
     virtual void readScreens();
     virtual void applyScreens(const KScreen::ConfigPtr &config);
     virtual void restoreDetached(const QStringList &arguments);
+    // puts the screens back if that program dies, or stops answering, before the mark is removed
+    virtual void startGuard(qint64 program, const QString &mark, const QStringList &arguments);
     void screensRead(const KScreen::ConfigPtr &config, const QString &error);
     void screensApplied(const QString &error);
     QTimer m_timer;
 
 private:
     void endTry();
+    void endGuard();
     void goBackTo(const KScreen::ConfigPtr &before);
 
     KScreen::ConfigPtr m_config;
     KScreen::ConfigPtr m_beforeTry;
     KScreen::ConfigPtr m_before;
+    KScreen::ConfigPtr m_owed; // (how the screens go back to be, once the one that was unplugged is there again)
+    QString m_guard; // (the mark of the try that is running)
     QString m_first;
     QString m_second;
     int m_trying = 0;

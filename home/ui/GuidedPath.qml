@@ -32,6 +32,15 @@ KCM.SimpleKCM {
     property int step: 0
     property bool done: false // (the last step has been carried out)
 
+    // The page shows something else: from its top, and with the keyboard there too (PathSteps), or it would stay on a
+    // button that now does another thing, or is gone.
+    signal arrived()
+    function arrive() {
+        flickable.contentY = 0;
+        arrived();
+    }
+    onStepChanged: Qt.callLater(arrive)
+
     topPadding: Kirigami.Units.gridUnit * 1.2
     leftPadding: Kirigami.Units.gridUnit * 1.6
     rightPadding: Kirigami.Units.gridUnit * 1.6

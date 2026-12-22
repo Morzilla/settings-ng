@@ -106,6 +106,8 @@ public:
     KScreen::ConfigPtr real = laptop();
     QString refuse;
     QStringList detached;
+    QString guarded;
+    QStringList guardArguments;
     bool answers = true;
 
     Desk()
@@ -130,6 +132,13 @@ public:
     {
         detached = arguments;
     }
+    void startGuard(qint64, const QString &mark, const QStringList &arguments) override
+    {
+        QFile file(mark);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        guarded = mark;
+        guardArguments = arguments;
+    }
     void pull(const QString &name)
     {
         // (as KWin does: the screen that is left is turned on)
@@ -137,6 +146,32 @@ public:
         named(real, name)->setEnabled(false);
         readScreens();
     }
+    void plug(const KScreen::ConfigPtr &remembered)
+    {
+        // (as KWin does: what was set last for these screens together)
+        real = remembered->clone();
+        readScreens();
+    }
+};
+
+// the ones that are on, in words: "name x,y priority"
+QString placesOf(const KScreen::ConfigPtr &config)
+{
+    QStringList all;
+    for (const auto &out : config->outputs()) {
+        if (out->isEnabled()) {
+            all << u"%1 %2,%3 p%4"_s.arg(out->name()).arg(out->pos().x()).arg(out->pos().y()).arg(out->priority());
+        }
+    }
+    all.sort();
+    return all.join(u"; "_s);
+}
+
+// the guard as it is, without touching the screens
+class Guard : public SecondScreen
+{
+public:
+    using SecondScreen::startGuard;
 };
 
 // PowerDevil, its screen brightness and UPower, as far as the path needs them
@@ -253,6 +288,7 @@ private Q_SLOTS:
         qputenv("DBUS_SYSTEM_BUS_ADDRESS", address);
         qputenv("XDG_CONFIG_HOME", QFile::encodeName(m_dir.path() + u"/config"_s));
         qputenv("XDG_CONFIG_DIRS", QFile::encodeName(m_dir.path() + u"/system"_s));
+        qputenv("XDG_RUNTIME_DIR", QFile::encodeName(m_dir.path()));
         qputenv("XDG_CACHE_HOME", QFile::encodeName(m_dir.path() + u"/cache"_s));
         m_power.config = rc();
         QDBusConnection fake = QDBusConnection::connectToBus(QString::fromLatin1(address), u"fake"_s);
@@ -334,6 +370,50 @@ private Q_SLOTS:
         QCOMPARE(named(left, u"DP-2"_s)->pos(), QPoint(3200, 0));
     }
 
+    void threeScreensWithoutHoles_data()
+    {
+        QTest::addColumn<QList<QRect>>("places"); // (first, second, third; no size: off)
+        QTest::addColumn<QString>("use");
+        QTest::addColumn<QString>("state");
+        const QList<QRect> middle{{0, 0, 1920, 1080}, {1920, 0, 1920, 1080}, {3840, 0, 1920, 1080}};
+        QTest::newRow("from the middle, left") << middle << u"left"_s << u"A 1920,0 p1; B 0,0 p2; C 3840,0 p3"_s;
+        QTest::newRow("from the middle, right") << middle << u"right"_s << u"A 0,0 p1; B 3840,0 p2; C 1920,0 p3"_s;
+        QTest::newRow("from the middle, same") << middle << u"same"_s << u"A 0,0 p1; B 0,0 p2; C 1920,0 p3"_s;
+        // (beside the first, not beside the widest one, that it would meet only at a corner)
+        const QList<QRect> below{{0, 0, 1920, 1080}, {1920, 0, 1280, 1024}, {0, 1080, 2560, 1440}};
+        QTest::newRow("a wide one below, right") << below << u"right"_s << u"A 0,0 p1; B 1920,0 p2; C 0,1080 p3"_s;
+        QTest::newRow("a wide one below, left") << below << u"left"_s << u"A 1280,0 p1; B 0,0 p2; C 1280,1080 p3"_s;
+        // a laptop on the desk, closed: its panel does not cover the third, nor takes the main role from it
+        const QList<QRect> closed{{0, 0, 0, 0}, {1920, 0, 1920, 1080}, {0, 0, 1920, 1080}};
+        QTest::newRow("the first was off, right") << closed << u"right"_s << u"A 1920,0 p4; B 3840,0 p2; C 0,0 p3"_s;
+        QTest::newRow("the first was off, same") << closed << u"same"_s << u"A 1920,0 p2; B 1920,0 p4; C 0,0 p3"_s;
+    }
+    void threeScreensWithoutHoles()
+    {
+        QFETCH(QList<QRect>, places);
+        QFETCH(QString, use);
+        QFETCH(QString, state);
+        QList<KScreen::OutputPtr> outputs;
+        for (int i = 0; i < 3; ++i) {
+            const bool on = places[i].width() > 0;
+            outputs << output(i + 1, QString(QChar(u'A' + i)), on ? places[i].size() : QSize(1920, 1080), places[i].topLeft(), on, on ? i + 1 : 0);
+        }
+        const auto config = desk(outputs);
+        QVERIFY(SecondScreen::arrange(config, u"A"_s, u"B"_s, use));
+        QCOMPARE(placesOf(config), state);
+        QCOMPARE(SecondScreen::useOf(config, u"A"_s, u"B"_s), use);
+    }
+
+    // from a side to the other nobody asked to move the panel
+    void mainScreenStays()
+    {
+        const auto config = desk({output(1, u"A"_s, {1920, 1080}, {0, 0}, true, 2), output(2, u"B"_s, {1920, 1080}, {1920, 0}, true, 1)});
+        QVERIFY(SecondScreen::arrange(config, u"A"_s, u"B"_s, u"left"_s));
+        QCOMPARE(placesOf(config), u"A 1920,0 p2; B 0,0 p1"_s);
+        QVERIFY(SecondScreen::arrange(config, u"A"_s, u"B"_s, u"same"_s));
+        QCOMPARE(placesOf(config), u"A 0,0 p2; B 0,0 p3"_s);
+    }
+
     void tryGoesBack()
     {
         Desk path;
@@ -381,9 +461,12 @@ private Q_SLOTS:
     {
         Desk path;
         path.tryUse(u"only"_s);
+        const QStringList back = path.guardArguments;
         path.leave();
         QCOMPARE(path.trying(), 0);
-        QCOMPARE(path.detached, (QStringList{u"output.eDP-1.enable"_s, u"output.eDP-1.mode.m1"_s, u"output.eDP-1.position.0,0"_s, u"output.eDP-1.mirror.none"_s, u"output.eDP-1.priority.1"_s, u"output.HDMI-A-1.disable"_s}));
+        QCOMPARE(path.detached, back);
+        // (no resolution: its number means nothing to another program)
+        QCOMPARE(path.detached, (QStringList{u"output.eDP-1.enable"_s, u"output.eDP-1.position.0,0"_s, u"output.eDP-1.mirror.none"_s, u"output.eDP-1.priority.1"_s, u"output.HDMI-A-1.disable"_s}));
     }
 
     void unpluggedDuringATry()
@@ -396,6 +479,117 @@ private Q_SLOTS:
         QVERIFY(named(path.real, u"eDP-1"_s)->isEnabled());
         QVERIFY(path.second().isEmpty());
         QVERIFY(!path.canUndo());
+    }
+
+    // KWin has saved the try for these screens together: it is taken back when they are, even with the page closed
+    void pluggedAgainAfterATry()
+    {
+        Desk path;
+        const QString before = stateOf(path.real);
+        path.tryUse(u"only"_s);
+        const auto remembered = path.real->clone();
+        path.pull(u"HDMI-A-1"_s);
+        path.leave();
+        path.plug(remembered);
+        QCOMPARE(stateOf(path.real), before);
+        QVERIFY(!path.unplugged());
+        QCOMPARE(path.second(), u"HDMI-A-1"_s);
+        // only once: what is set from then on is the user's
+        path.plug(remembered);
+        QCOMPARE(path.now(), u"only"_s);
+    }
+
+    void pluggedAgainAfterAKeptOne()
+    {
+        Desk path;
+        path.tryUse(u"left"_s);
+        path.keep();
+        const auto remembered = path.real->clone();
+        path.pull(u"HDMI-A-1"_s);
+        path.plug(remembered);
+        QCOMPARE(path.now(), u"left"_s);
+    }
+
+    void oldMessagesAreNotToldAgain()
+    {
+        Desk path;
+        path.tryUse(u"only"_s);
+        path.pull(u"HDMI-A-1"_s);
+        QVERIFY(path.unplugged());
+        path.load();
+        QVERIFY(!path.unplugged());
+        path.plug(laptop());
+        path.refuse = u"no"_s;
+        path.tryUse(u"right"_s);
+        QCOMPARE(path.error(), u"no"_s);
+        path.load();
+        QCOMPARE(path.error(), QString());
+    }
+
+    void guardOfATry()
+    {
+        Desk path;
+        path.tryUse(u"only"_s);
+        const QString first = path.guarded;
+        QVERIFY(QFile::exists(first));
+        path.stopTrying();
+        QVERIFY(!QFile::exists(first));
+        path.tryUse(u"right"_s);
+        QVERIFY(path.guarded != first);
+        path.keep();
+        QVERIFY(!QFile::exists(path.guarded));
+        path.tryUse(u"only"_s);
+        path.leave();
+        QVERIFY(!QFile::exists(path.guarded));
+        // while they have not answered, it still watches
+        path.answers = false;
+        path.tryUse(u"only"_s);
+        path.stopTrying();
+        QVERIFY(QFile::exists(path.guarded));
+    }
+
+    // the real one, with a kscreen-doctor that only writes down what it is told
+    void guardAfterACrash()
+    {
+        const QString folder = m_dir.path() + u"/bin"_s;
+        QVERIFY(QDir().mkpath(folder));
+        QFile doctor(folder + u"/kscreen-doctor"_s);
+        QVERIFY(doctor.open(QIODevice::WriteOnly));
+        doctor.write("#!/bin/sh\necho \"$@\" >> \"$0.told\"\n");
+        doctor.close();
+        QVERIFY(doctor.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        const QByteArray path = qgetenv("PATH");
+        qputenv("PATH", QByteArray(QFile::encodeName(folder) + ':' + path));
+        const QString told = doctor.fileName() + u".told"_s;
+        Guard guard;
+        for (const bool ended : {true, false}) {
+            QProcess program;
+            program.start(u"sleep"_s, {u"60"_s});
+            QVERIFY(program.waitForStarted());
+            const QString mark = m_dir.path() + u"/mark"_s;
+            guard.startGuard(program.processId(), mark, {u"output.A.enable"_s, u"output.B.disable"_s});
+            QVERIFY(QFile::exists(mark));
+            QTest::qWait(1500);
+            QVERIFY(!QFile::exists(told)); // (it is still there: nothing is done)
+            if (ended) {
+                QFile::remove(mark);
+            }
+            program.kill();
+            program.waitForFinished();
+            if (ended) {
+                QTest::qWait(2500);
+                QVERIFY(!QFile::exists(told));
+            } else {
+                QTRY_VERIFY(QFile::exists(told));
+                QVERIFY(!QFile::exists(mark));
+                const auto text = [&told] {
+                    QFile file(told);
+                    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+                };
+                QTRY_COMPARE(text(), QByteArray("output.A.enable output.B.disable\n"));
+            }
+        }
+        qputenv("PATH", path);
     }
 
     // what is there now is not what was there before: one screen at least stays on
@@ -437,7 +631,7 @@ private Q_SLOTS:
         QVERIFY(saver.hasBattery());
         QCOMPARE(saver.facts(), (QVariantMap{{u"percent"_s, 63}, {u"onBattery"_s, true}, {u"watts"_s, 8.4}, {u"seconds"_s, 9000}}));
         QCOMPARE(saver.brightness(), 80); // (the computer's own screen, not the other one)
-        QCOMPARE(saver.settings(), (QVariantMap{{u"profile"_s, QString()}, {u"brightness"_s, -1}, {u"dim"_s, 120}, {u"off"_s, 300}, {u"locked"_s, false}}));
+        QCOMPARE(saver.settings(), (QVariantMap{{u"profile"_s, QString()}, {u"brightness"_s, -1}, {u"dim"_s, 120}, {u"off"_s, 300}, {u"locked"_s, false}, {u"pluggedProfile"_s, QString()}, {u"pluggedBrightness"_s, -1}}));
         // plugged in: what goes in is not what is used, and is not told as such
         m_power.state = 1;
         saver.start();
@@ -450,7 +644,7 @@ private Q_SLOTS:
 
     void batteryApplyAndUndo()
     {
-        const QByteArray mine = "[AC][Display]\nDimDisplayIdleTimeoutSec=600\n\n[Battery][Display]\nDimDisplayIdleTimeoutSec=240\n";
+        const QByteArray mine = "[AC][Display]\nDimDisplayIdleTimeoutSec=600\nDisplayBrightness=90\nUseProfileSpecificDisplayBrightness=true\n\n[AC][Performance]\nPowerProfile=performance\n\n[Battery][Display]\nDimDisplayIdleTimeoutSec=240\n";
         save(mine);
         BatterySaver saver;
         saver.start();
@@ -459,7 +653,7 @@ private Q_SLOTS:
         QVERIFY(saver.busy());
         QTRY_VERIFY(!saver.busy());
         QCOMPARE(saver.error(), QString());
-        QCOMPARE(saver.settings(), (QVariantMap{{u"profile"_s, u"power-saver"_s}, {u"brightness"_s, 40}, {u"dim"_s, 60}, {u"off"_s, 0}, {u"locked"_s, false}}));
+        QCOMPARE(saver.settings(), (QVariantMap{{u"profile"_s, u"power-saver"_s}, {u"brightness"_s, 40}, {u"dim"_s, 60}, {u"off"_s, 0}, {u"locked"_s, false}, {u"pluggedProfile"_s, u"performance"_s}, {u"pluggedBrightness"_s, 90}}));
         QTRY_COMPARE(saver.currentProfile(), u"power-saver"_s);
         QTRY_COMPARE(saver.brightness(), 40);
         QVERIFY(saved().contains("DimDisplayIdleTimeoutSec=600")); // (the plugged in ones are not touched)
@@ -508,6 +702,27 @@ private Q_SLOTS:
         QVERIFY(saver.canUndo());
     }
 
+    // a value that is already the system's own is not written in the user's file: it is saved all the same
+    void batterySystemDefaults()
+    {
+        save({});
+        QVERIFY(QDir().mkpath(m_dir.path() + u"/system"_s));
+        QFile system(m_dir.path() + u"/system/powerdevilrc"_s);
+        QVERIFY(system.open(QIODevice::WriteOnly));
+        system.write("[Battery][Display]\nDimDisplayWhenIdle=true\n");
+        system.close();
+        BatterySaver saver;
+        saver.apply({{u"dim"_s, 60}});
+        QCOMPARE(saver.error(), QString());
+        QVERIFY(saver.canUndo());
+        QVERIFY(!saved().contains("DimDisplayWhenIdle"));
+        QTRY_VERIFY(!saver.busy());
+        saver.undo();
+        QTRY_VERIFY(!saver.busy());
+        QCOMPARE(saver.settings()[u"dim"_s], QVariant(120));
+        QVERIFY(system.remove());
+    }
+
     void batteryLocked()
     {
         save("[Battery][Performance]\nPowerProfile[$i]=balanced\n");
@@ -518,6 +733,30 @@ private Q_SLOTS:
         QCOMPARE(saver.error(), u"write"_s);
         QVERIFY(!saver.canUndo());
         QCOMPARE(saved(), before);
+    }
+
+    void batteryModule()
+    {
+        QJSEngine engine;
+        const QJSValue module = engine.importModule(QStringLiteral(BATTERY));
+        QVERIFY2(!module.isError(), qPrintable(module.toString()));
+        const auto time = [&](int seconds) {
+            return module.property(u"hoursAndMinutes"_s).call({seconds}).toVariant().toList();
+        };
+        QCOMPARE(time(7180), (QVariantList{2, 0}));
+        QCOMPARE(time(3590), (QVariantList{1, 0}));
+        QCOMPARE(time(9300), (QVariantList{2, 35}));
+        QCOMPARE(time(600), (QVariantList{0, 10}));
+        const auto light = [&](int now) {
+            return module.property(u"lowerLight"_s).call({now}).toInt();
+        };
+        QCOMPARE(light(100), 50);
+        QCOMPARE(light(80), 50);
+        QCOMPARE(light(30), 20);
+        QCOMPARE(light(5), 10);
+        for (int now = 15; now <= 100; ++now) {
+            QVERIFY(light(now) < now);
+        }
     }
 
     void programs()
@@ -581,6 +820,8 @@ private Q_SLOTS:
         QVERIFY(!isOutput(u"alsa_output.pci-0000_00_1f.3.analog-stereo"_s, {}));
         QVERIFY(isOutput(u"x"_s, {{u"api.bluez5.address"_s, address}}));
         QVERIFY(!call(u"isOutputOf"_s, {QString(), QString(), QVariantMap()}).toBool());
+        QVERIFY(call(u"isBluetooth"_s, {u"bluez_output.AA_BB_CC_DD_EE_FF.1"_s}).toBool());
+        QVERIFY(!call(u"isBluetooth"_s, {u"alsa_output.pci-0000_00_1f.3.analog-stereo"_s}).toBool());
         QCOMPARE(call(u"reasonOf"_s, {16}).toString(), u"refused"_s);
         QCOMPARE(call(u"reasonOf"_s, {98}).toString(), u"silent"_s);
     }

@@ -137,6 +137,7 @@ QVariantMap BatterySaver::settings() const
     const auto config = powerConfig();
     const KConfigGroup screen = batteryGroup(config, u"Display"_s);
     const KConfigGroup performance = batteryGroup(config, u"Performance"_s);
+    const KConfigGroup plugged = config->group(u"AC"_s).group(u"Display"_s);
     const bool locked = screen.isImmutable() || performance.isImmutable() || performance.isEntryImmutable("PowerProfile") || screen.isEntryImmutable("DisplayBrightness")
         || screen.isEntryImmutable("UseProfileSpecificDisplayBrightness") || screen.isEntryImmutable("DimDisplayWhenIdle") || screen.isEntryImmutable("DimDisplayIdleTimeoutSec")
         || screen.isEntryImmutable("TurnOffDisplayWhenIdle") || screen.isEntryImmutable("TurnOffDisplayIdleTimeoutSec");
@@ -146,6 +147,8 @@ QVariantMap BatterySaver::settings() const
         {u"dim"_s, screen.readEntry("DimDisplayWhenIdle", true) ? screen.readEntry("DimDisplayIdleTimeoutSec", 120) : 0},
         {u"off"_s, screen.readEntry("TurnOffDisplayWhenIdle", true) ? screen.readEntry("TurnOffDisplayIdleTimeoutSec", 300) : 0},
         {u"locked"_s, locked},
+        {u"pluggedProfile"_s, config->group(u"AC"_s).group(u"Performance"_s).readEntry("PowerProfile", QString())},
+        {u"pluggedBrightness"_s, plugged.readEntry("UseProfileSpecificDisplayBrightness", false) ? plugged.readEntry("DisplayBrightness", 70) : -1},
     };
 }
 
@@ -386,14 +389,31 @@ bool BatterySaver::write(const QList<std::pair<std::pair<QString, QString>, QStr
     for (const auto &[place, value] : entries) {
         batteryGroup(config, place.first).writeEntry(place.second, value, KConfig::Notify);
     }
-    if (!config->sync()) {
-        return false;
+    // (read again from the disk: what is told as done is there. With the system's own values: one that is the same as
+    // theirs is not written in the user's file)
+    if (config->sync()) {
+        const KConfig written(u"powerdevilrc"_s);
+        if (std::all_of(entries.cbegin(), entries.cend(), [&written](const auto &entry) {
+                return written.group(u"Battery"_s).group(entry.first.first).readEntry(entry.first.second, QString()) == entry.second;
+            })) {
+            return true;
+        }
     }
-    // (read again from the disk: what is told as done is there)
-    const KConfig written(u"powerdevilrc"_s, KConfig::SimpleConfig);
-    return std::all_of(entries.cbegin(), entries.cend(), [&written](const auto &entry) {
-        return written.group(u"Battery"_s).group(entry.first.first).readEntry(entry.first.second, QString()) == entry.second;
-    });
+    putBack(config); // (not half of it)
+    return false;
+}
+
+bool BatterySaver::putBack(const KSharedConfig::Ptr &config)
+{
+    for (const Entry &entry : std::as_const(m_before)) {
+        KConfigGroup group = batteryGroup(config, entry.group);
+        if (entry.own) {
+            group.writeEntry(entry.key, entry.before, KConfig::Notify);
+        } else {
+            group.revertToDefault(entry.key, KConfig::Notify);
+        }
+    }
+    return config->sync();
 }
 
 void BatterySaver::tellService(const std::function<void()> &then)
@@ -464,17 +484,8 @@ void BatterySaver::undo()
         return;
     }
     m_canUndo = false;
-    const auto config = powerConfig();
-    for (const Entry &entry : std::as_const(m_before)) {
-        KConfigGroup group = batteryGroup(config, entry.group);
-        if (entry.own) {
-            group.writeEntry(entry.key, entry.before, KConfig::Notify);
-        } else {
-            group.revertToDefault(entry.key, KConfig::Notify);
-        }
-    }
     m_error.clear();
-    if (!config->sync()) {
+    if (!putBack(powerConfig())) {
         m_error = u"write"_s;
         Q_EMIT changed();
         return;

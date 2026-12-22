@@ -22,7 +22,13 @@ GuidedPath {
         return other ? titleOf(other) : "";
     }
     function titleOf(screen) {
-        return screen.title || t("External screen", "Schermo esterno");
+        const title = screen.title || t("External screen", "Schermo esterno");
+        // (two of the same kind: the plug tells them apart)
+        return screens.others.some(s => s.name !== screen.name && s.title === screen.title) ? title + " (" + plugOf(screen.name) + ")" : title;
+    }
+    function plugOf(name) {
+        const parts = /^(HDMI|DP|DVI|VGA)(?:-[A-Z]+)?-(\d+)$/.exec(name);
+        return parts ? t("%1 port %2", "presa %1 %2").arg(parts[1] === "DP" ? "DisplayPort/USB‑C" : parts[1]).arg(parts[2]) : name;
     }
 
     property string use: ""      // what is asked; empty until it is chosen
@@ -45,6 +51,16 @@ GuidedPath {
 
     // unplugged after having chosen how to use it: back to the beginning
     onFoundChanged: if (!found && step === 1) step = 0
+
+    // (a second press, given without seeing, must be the one that goes back)
+    readonly property bool inTry: screens.trying > 0
+    onInTryChanged: Qt.callLater(() => {
+        if (inTry) {
+            goBack.forceActiveFocus(Qt.OtherFocusReason);
+        } else if (step === 1) {
+            arrive();
+        }
+    })
 
     // two screens in small: how they will be
     component SmallScreen: Rectangle {
@@ -86,7 +102,7 @@ GuidedPath {
             Layout.fillWidth: true
             visible: path.screens.unplugged
             type: Kirigami.MessageType.Information
-            text: path.t("The second screen was unplugged during the try: nothing was kept.", "Il secondo schermo si è staccato durante la prova: non è stato tenuto nulla.")
+            text: path.t("The second screen was unplugged during the try. When you plug it in again the screens go back as they were, as long as this program is open.", "Il secondo schermo si è staccato durante la prova. Quando lo riattacchi gli schermi tornano com'erano, se questo programma è ancora aperto.")
         }
 
         // 1. plug it in
@@ -197,6 +213,26 @@ GuidedPath {
                     page: path
                     text: path.t("If you do nothing, it all goes back as it was in %1 s.", "Se non fai nulla, torna tutto com'era fra %1 s.").arg(path.screens.trying)
                 }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 10
+                    QQC2.Button {
+                        id: goBack
+                        text: path.t("Go back now", "Torna subito com'era")
+                        onClicked: path.screens.stopTrying()
+                    }
+                    QQC2.Button {
+                        highlighted: true
+                        enabled: !path.screens.busy
+                        text: path.t("Keep it like this", "Tieni così")
+                        onClicked: {
+                            path.kept = path.use;
+                            path.screens.keep();
+                            path.done = true;
+                            path.step = 2;
+                        }
+                    }
+                }
             }
             PathHint {
                 page: path
@@ -216,7 +252,8 @@ GuidedPath {
                 level: 2
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: !path.screens.canUndo && path.done ? path.t("Back as it was", "Tornato com'era")
+                text: !path.found ? path.t("The second screen is unplugged", "Il secondo schermo è staccato")
+                    : !path.screens.canUndo && path.done ? path.t("Back as it was", "Tornato com'era")
                     : parent.holds ? path.t("Done", "Fatto") : path.t("The screens have changed since", "Nel frattempo gli schermi sono cambiati")
             }
             PathCard {
@@ -224,18 +261,18 @@ GuidedPath {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 16
-                    Sketch { visible: ["right", "left", "same", "only"].includes(path.screens.now); use: path.screens.now }
+                    Sketch { visible: path.found && ["right", "left", "same", "only"].includes(path.screens.now); use: path.screens.now }
                     ColumnLayout {
                         spacing: 2
-                        QQC2.Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: path.nameOf(path.screens.now); font.weight: Font.DemiBold }
-                        PathHint { page: path; text: "1: " + path.firstName + "    2: " + path.secondName }
+                        QQC2.Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: path.found ? path.nameOf(path.screens.now) : path.t("In use: %1", "In uso: %1").arg(path.firstName); font.weight: Font.DemiBold }
+                        PathHint { page: path; visible: path.found; text: "1: " + path.firstName + "    2: " + path.secondName }
                     }
                 }
             }
             PathHint {
                 page: path
-                text: path.t("Unplug it whenever you like: the computer goes on with its own screen. Resolution, size and exact position are on the page Screens.",
-                             "Puoi staccarlo quando vuoi: il computer continua con il suo schermo. Risoluzione, dimensione e posizione precisa sono nella pagina Schermi.")
+                text: (path.found ? path.t("Unplug it whenever you like: the computer goes on with its own screen. ", "Puoi staccarlo quando vuoi: il computer continua con il suo schermo. ") : "")
+                    + path.t("Resolution, size and exact position are on the page Screens.", "Risoluzione, dimensione e posizione precisa sono nella pagina Schermi.")
             }
             Kirigami.LinkButton { text: path.t("Open Screens", "Apri Schermi"); onClicked: kcm.open("kcm_ngscreens") }
         }
@@ -251,26 +288,25 @@ GuidedPath {
                 onClicked: path.step = 0
             }
             QQC2.Button {
-                visible: path.screens.trying > 0
-                text: path.t("Go back now", "Torna subito com'era")
-                onClicked: path.screens.stopTrying()
-            }
-            QQC2.Button {
-                visible: path.step === 2 && path.screens.canUndo
+                visible: path.step === 2 && path.screens.canUndo && path.found
                 enabled: !path.screens.busy
                 text: path.t("Undo", "Annulla")
                 icon.name: "edit-undo"
-                onClicked: path.screens.undo()
+                onClicked: {
+                    path.screens.undo();
+                    path.arrive();
+                }
             }
             Item { Layout.fillWidth: true }
             QQC2.Button {
                 id: forward
+                visible: path.screens.trying === 0
                 highlighted: true
-                readonly property bool same: path.step === 1 && path.screens.trying === 0 && path.use === path.screens.now
+                readonly property bool same: path.step === 1 && path.use === path.screens.now
                 enabled: path.step === 0 ? path.found : path.step === 1 ? path.use.length > 0 && !path.screens.busy : true
                 text: path.step === 0 ? path.t("Next: how to use it", "Avanti: come usarlo")
                     : path.step === 2 || same ? path.t("Close", "Chiudi")
-                    : path.screens.trying > 0 ? path.t("Keep it like this", "Tieni così") : path.t("Try it for 15 seconds", "Prova per 15 secondi")
+                    : path.t("Try it for 15 seconds", "Prova per 15 secondi")
                 onClicked: {
                     if (path.step === 0) {
                         const now = path.screens.now;
@@ -278,11 +314,6 @@ GuidedPath {
                         path.step = 1;
                     } else if (path.step === 2 || same) {
                         kcm.pop();
-                    } else if (path.screens.trying > 0) {
-                        path.kept = path.use;
-                        path.screens.keep();
-                        path.done = true;
-                        path.step = 2;
                     } else {
                         path.screens.tryUse(path.use);
                     }

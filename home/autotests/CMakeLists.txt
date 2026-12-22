@@ -4,4 +4,4 @@ ecm_add_test(pathstest.cpp ../secondscreen.cpp ../batterysaver.cpp
     TEST_NAME pathstest
     LINK_LIBRARIES Qt::Test Qt::DBus Qt::Gui Qt::Qml KF6::ConfigCore KF6::Service KF6::Screen)
 target_include_directories(pathstest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
-target_compile_definitions(pathstest PRIVATE -DHEADPHONES="${CMAKE_CURRENT_SOURCE_DIR}/../ui/headphones.mjs")
+target_compile_definitions(pathstest PRIVATE -DHEADPHONES="${CMAKE_CURRENT_SOURCE_DIR}/../ui/headphones.mjs" -DBATTERY="${CMAKE_CURRENT_SOURCE_DIR}/../ui/battery.mjs")

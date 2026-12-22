@@ -16,7 +16,16 @@ RowLayout {
     Layout.fillWidth: true
     spacing: Kirigami.Units.largeSpacing
     Accessible.role: Accessible.StaticText
+    Accessible.focusable: true
     Accessible.name: !page ? "" : page.t("Step %1 of %2: %3", "Passo %1 di %2: %3").arg(page.step + 1).arg(page.steps.length).arg(page.steps[page.step])
+
+    Connections {
+        target: row.page
+        function onArrived() {
+            row.forceActiveFocus(Qt.OtherFocusReason);
+            row.Accessible.announce(row.Accessible.name);
+        }
+    }
 
     Repeater {
         model: row.page?.steps ?? []
