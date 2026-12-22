@@ -325,8 +325,15 @@ void Reloader::watch()
                         m_mode->done = true;
                         return;
                     }
-                    part(m_mode->put(m_mode->before), [this](const QDBusMessage &) {
-                        m_mode->done = true;
+                    // (read once more: somebody else may have chosen another while the holds were asked for)
+                    part(m_mode->read, [this](const QDBusMessage &reply) {
+                        if (m_choosing > 0 || !m_mode->pending() || m_mode->value(reply) != m_mode->set) {
+                            return;
+                        }
+                        // (refused: it is tried again, as long as there is time)
+                        part(m_mode->put(m_mode->before), [this](const QDBusMessage &reply) {
+                            m_mode->done = answered(reply);
+                        });
                     });
                 });
             }
@@ -337,8 +344,9 @@ void Reloader::watch()
             part(m_lights[i].read, [this, i](const QDBusMessage &reply) {
                 Kept &light = m_lights[i];
                 if (light.value(reply) == light.set) {
-                    light.done = true;
-                    part(light.put(light.before), [](const QDBusMessage &) { });
+                    part(light.put(light.before), [this, i](const QDBusMessage &reply) {
+                        m_lights[i].done = answered(reply);
+                    });
                 }
             });
         }

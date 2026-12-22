@@ -192,7 +192,16 @@ public:
     }
     QString set(const QString &group, const QString &key) const
     {
-        return KConfig(config, KConfig::SimpleConfig).group(u"Battery"_s).group(group).readEntry(key, QString());
+        return KConfig(config, KConfig::SimpleConfig).group(state == 2 ? u"Battery"_s : u"AC"_s).group(group).readEntry(key, QString());
+    }
+    // as PowerDevil, now and when the plug goes in or out: what has a value is applied, the rest stays where it is
+    void load()
+    {
+        const QString wanted = set(u"Performance"_s, u"PowerProfile"_s);
+        profile = wanted.isEmpty() ? profile : wanted;
+        if (set(u"Display"_s, u"UseProfileSpecificDisplayBrightness"_s) == "true"_L1) {
+            brightness = set(u"Display"_s, u"DisplayBrightness"_s).toInt() * 100;
+        }
     }
     bool handleMessage(const QDBusMessage &message, const QDBusConnection &bus) override
     {
@@ -208,15 +217,8 @@ public:
             return answer(QVariantMap{{u"Type"_s, battery ? 2u : 0u}, {u"IsPresent"_s, battery}, {u"Percentage"_s, 63.0}, {u"State"_s, state}, {u"EnergyRate"_s, 8.4}, {u"TimeToEmpty"_s, qlonglong(state == 2 ? 9000 : 0)}});
         }
         if (member == "refreshStatus"_L1) {
-            // (as PowerDevil on battery: what has a value is applied, the rest stays where it is)
             calls << member;
-            if (state == 2) {
-                const QString wanted = set(u"Performance"_s, u"PowerProfile"_s);
-                profile = wanted.isEmpty() ? profile : wanted;
-                if (set(u"Display"_s, u"UseProfileSpecificDisplayBrightness"_s) == "true"_L1) {
-                    brightness = set(u"Display"_s, u"DisplayBrightness"_s).toInt() * 100;
-                }
-            }
+            load();
             return bus.send(message.createReply());
         }
         if (member == "profileChoices"_L1) {
@@ -631,7 +633,7 @@ private Q_SLOTS:
         QVERIFY(saver.hasBattery());
         QCOMPARE(saver.facts(), (QVariantMap{{u"percent"_s, 63}, {u"onBattery"_s, true}, {u"watts"_s, 8.4}, {u"seconds"_s, 9000}}));
         QCOMPARE(saver.brightness(), 80); // (the computer's own screen, not the other one)
-        QCOMPARE(saver.settings(), (QVariantMap{{u"profile"_s, QString()}, {u"brightness"_s, -1}, {u"dim"_s, 120}, {u"off"_s, 300}, {u"locked"_s, false}, {u"pluggedProfile"_s, QString()}, {u"pluggedBrightness"_s, -1}}));
+        QCOMPARE(saver.settings(), (QVariantMap{{u"profile"_s, QString()}, {u"brightness"_s, -1}, {u"dim"_s, 120}, {u"off"_s, 300}, {u"locked"_s, false}, {u"pluggedProfile"_s, QString()}, {u"pluggedBrightness"_s, -1}, {u"pluggedLocked"_s, false}}));
         // plugged in: what goes in is not what is used, and is not told as such
         m_power.state = 1;
         saver.start();
@@ -653,7 +655,7 @@ private Q_SLOTS:
         QVERIFY(saver.busy());
         QTRY_VERIFY(!saver.busy());
         QCOMPARE(saver.error(), QString());
-        QCOMPARE(saver.settings(), (QVariantMap{{u"profile"_s, u"power-saver"_s}, {u"brightness"_s, 40}, {u"dim"_s, 60}, {u"off"_s, 0}, {u"locked"_s, false}, {u"pluggedProfile"_s, u"performance"_s}, {u"pluggedBrightness"_s, 90}}));
+        QCOMPARE(saver.settings(), (QVariantMap{{u"profile"_s, u"power-saver"_s}, {u"brightness"_s, 40}, {u"dim"_s, 60}, {u"off"_s, 0}, {u"locked"_s, false}, {u"pluggedProfile"_s, u"performance"_s}, {u"pluggedBrightness"_s, 90}, {u"pluggedLocked"_s, false}}));
         QTRY_COMPARE(saver.currentProfile(), u"power-saver"_s);
         QTRY_COMPARE(saver.brightness(), 40);
         QVERIFY(saved().contains("DimDisplayIdleTimeoutSec=600")); // (the plugged in ones are not touched)
@@ -665,6 +667,45 @@ private Q_SLOTS:
         QTRY_COMPARE(m_power.profile, u"balanced"_s);
         QTRY_COMPARE(m_power.brightness, 8000);
         QVERIFY(!saver.canUndo());
+    }
+
+    // unplugged, plugged in again: it goes back to what is set for that, and the undo takes both away
+    void batteryPluggedAgain()
+    {
+        save("[AC][Display]\nDimDisplayIdleTimeoutSec=600\n");
+        m_power.state = 1;
+        BatterySaver saver;
+        saver.start();
+        QTRY_VERIFY(saver.ready() && saver.brightness() == 80 && saver.currentProfile() == "balanced"_L1);
+        saver.apply({{u"profile"_s, u"power-saver"_s}, {u"brightness"_s, 40}, {u"pluggedProfile"_s, u"performance"_s}, {u"pluggedBrightness"_s, 90}});
+        QTRY_VERIFY(!saver.busy());
+        QCOMPARE(saver.error(), QString());
+        QCOMPARE(saver.settings()[u"pluggedProfile"_s], QVariant(u"performance"_s));
+        QCOMPARE(saver.settings()[u"pluggedBrightness"_s], QVariant(90));
+        QCOMPARE(m_power.profile, u"performance"_s);
+        m_power.state = 2;
+        m_power.load();
+        QCOMPARE(m_power.profile, u"power-saver"_s);
+        QCOMPARE(m_power.brightness, 4000);
+        m_power.state = 1;
+        m_power.load();
+        QCOMPARE(m_power.profile, u"performance"_s);
+        QCOMPARE(m_power.brightness, 9000);
+
+        saver.undo();
+        QTRY_VERIFY(!saver.busy());
+        QTRY_COMPARE(m_power.profile, u"balanced"_s);
+        QTRY_COMPARE(m_power.brightness, 8000);
+        QCOMPARE(KConfig(rc(), KConfig::SimpleConfig).group(u"AC"_s).group(u"Display"_s).entryMap(), (QMap<QString, QString>{{u"DimDisplayIdleTimeoutSec"_s, u"600"_s}}));
+        QVERIFY(!saved().contains("PowerProfile"));
+
+        // and it can be taken away
+        save("[AC][Display]\nDisplayBrightness=90\nUseProfileSpecificDisplayBrightness=true\n\n[AC][Performance]\nPowerProfile=balanced\n");
+        saver.apply({{u"pluggedProfile"_s, QString()}, {u"pluggedBrightness"_s, -1}});
+        QTRY_VERIFY(!saver.busy());
+        QCOMPARE(saver.error(), QString());
+        QCOMPARE(saver.settings()[u"pluggedProfile"_s], QVariant(QString()));
+        QCOMPARE(saver.settings()[u"pluggedBrightness"_s], QVariant(-1));
     }
 
     // only what is asked is written, and what the user moved meanwhile is left alone
@@ -757,6 +798,21 @@ private Q_SLOTS:
         for (int now = 15; now <= 100; ++now) {
             QVERIFY(light(now) < now);
         }
+        const auto profile = [&](const QString &now, const QString &onBattery, const QStringList &all) {
+            return module.property(u"returnProfile"_s).call({now, onBattery, engine.toScriptValue(all)}).toString();
+        };
+        const QStringList all{u"power-saver"_s, u"balanced"_s, u"performance"_s};
+        QCOMPARE(profile(u"performance"_s, u"power-saver"_s, all), u"performance"_s);
+        QCOMPARE(profile(u"balanced"_s, u"balanced"_s, all), u"balanced"_s);
+        QCOMPARE(profile(u"power-saver"_s, u"power-saver"_s, all), u"balanced"_s);
+        QCOMPARE(profile(u"power-saver"_s, u"balanced"_s, all), u"power-saver"_s);
+        QCOMPARE(profile(u"power-saver"_s, u"power-saver"_s, {u"power-saver"_s}), u"power-saver"_s);
+        const auto lightBack = [&](int now, int onBattery) {
+            return module.property(u"returnLight"_s).call({now, onBattery}).toInt();
+        };
+        QCOMPARE(lightBack(83, 50), 83);
+        QCOMPARE(lightBack(40, 40), 80);
+        QCOMPARE(lightBack(60, 95), 95);
     }
 
     void programs()

@@ -126,7 +126,7 @@ NgPage {
             id: pair
             readonly property bool wide: width >= 600
             // (nothing at all that this computer can do)
-            readonly property bool some: kcm.can.screen === true || kcm.can.lid === true || kcm.can.sleep === true
+            readonly property bool some: kcm.can.screen === true || kcm.can.lid === true || kcm.can.sleep === true || ["battery", "plugged"].some(where => (kcm.settings[where]?.action ?? 0) > 1)
             visible: kcm.ready && some
             Layout.fillWidth: true
             columns: wide && root.portable ? 2 : 1
