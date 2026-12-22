@@ -22,8 +22,8 @@ KCM.SimpleKCM {
     title: t("Read better", "Leggere meglio")
 
     readonly property bool dark: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
-    readonly property color cardColor: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(1, 1, 1, 0.45)
-    readonly property color cardEdge: dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.85)
+    readonly property color cardColor: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(1, 1, 1, 0.34)
+    readonly property color cardEdge: dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.55)
     readonly property color hint: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.textColor, Kirigami.Theme.backgroundColor, 0.35)
     readonly property real textSize: Kirigami.Theme.defaultFont.pointSize
 
@@ -43,7 +43,7 @@ KCM.SimpleKCM {
     readonly property real suggested: comfortable > 0 ? Math.max(startScale, Math.min(reading.maximumScale, Math.round(startScale * comfortable * 4) / 4)) : 0
     readonly property var sizes: {
         const found = [startScale];
-        for (const more of [0.25, 0.5, suggested - startScale]) {
+        for (const more of [0.25, 0.5, suggested > 0 ? suggested - startScale : 0]) {
             const size = Math.round((startScale + more) * 100) / 100;
             if (size <= reading.maximumScale && !found.some(s => Math.abs(s - size) < 0.01)) {
                 found.push(size);
@@ -96,7 +96,7 @@ KCM.SimpleKCM {
         Accessible.checked: chosen
         background: Rectangle {
             radius: 14
-            color: choice.chosen || choice.hovered ? Qt.alpha(path.dark ? Qt.lighter(path.cardColor, 1.2) : "white", path.dark ? 0.12 : 0.75) : path.cardColor
+            color: choice.chosen || choice.hovered ? Qt.alpha(path.dark ? Qt.lighter(path.cardColor, 1.2) : "white", path.dark ? 0.12 : 0.5) : path.cardColor
             border.width: choice.chosen || choice.visualFocus ? 2 : 1
             border.color: choice.chosen || choice.visualFocus ? Kirigami.Theme.highlightColor : path.cardEdge
         }
@@ -229,7 +229,7 @@ KCM.SimpleKCM {
                                 Layout.fillHeight: true
                                 implicitHeight: sample.implicitHeight + 24
                                 radius: 10
-                                color: Kirigami.Theme.backgroundColor
+                                color: Qt.alpha(Kirigami.Theme.backgroundColor, 0.35)
                                 border.color: Qt.alpha(Kirigami.Theme.textColor, 0.12)
                                 ColumnLayout {
                                     id: sample

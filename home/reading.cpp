@@ -173,6 +173,8 @@ void Reading::setScale(qreal scale, const QHash<int, QPoint> &positions)
     if (!target) {
         return;
     }
+    // (never a size the screen cannot be used at, whatever the page asks for)
+    scale = std::clamp(scale, 0.5, 3.0);
     const QRect before = target->geometry();
     target->setScale(scale);
     if (positions.isEmpty()) {

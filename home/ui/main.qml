@@ -27,9 +27,9 @@ KCM.SimpleKCM {
 
     readonly property bool dark: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
     // a card of the glass and the frost of a control on it: one step less see-through each (2026-12-21)
-    readonly property color cardColor: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(1, 1, 1, 0.45)
-    readonly property color cardEdge: dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.85)
-    readonly property color controlColor: dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.62)
+    readonly property color cardColor: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(1, 1, 1, 0.34)
+    readonly property color cardEdge: dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.55)
+    readonly property color controlColor: dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.42)
     readonly property color hint: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.textColor, Kirigami.Theme.backgroundColor, 0.35)
     readonly property bool wide: width > Kirigami.Units.gridUnit * 58
 
@@ -159,6 +159,7 @@ KCM.SimpleKCM {
         id: goalButton
         property var item
         Layout.fillWidth: true
+        Layout.fillHeight: true // (one height for a whole row)
         Layout.preferredWidth: 1
         implicitWidth: Kirigami.Units.gridUnit * 10
         implicitHeight: Math.max(60, goalRow.implicitHeight + 20)
@@ -169,7 +170,7 @@ KCM.SimpleKCM {
         Accessible.name: item.title
         background: Rectangle {
             radius: 12
-            color: goalButton.hovered ? Qt.lighter(root.controlColor, root.dark ? 1.3 : 1.08) : root.controlColor
+            color: goalButton.hovered ? Qt.rgba(1, 1, 1, root.dark ? 0.15 : 0.55) : root.controlColor
             border.color: goalButton.hovered ? Qt.alpha(Kirigami.Theme.highlightColor, 0.45) : Qt.rgba(0.27, 0.24, 0.59, 0.10)
         }
         contentItem: RowLayout {
@@ -207,7 +208,8 @@ KCM.SimpleKCM {
             Layout.fillWidth: true
             spacing: Kirigami.Units.largeSpacing
             Kirigami.Heading {
-                Layout.alignment: Qt.AlignHCenter
+                Layout.fillWidth: true // (without one item that fills, the column is as wide as the search and leans left)
+                horizontalAlignment: Text.AlignHCenter
                 level: 1
                 font.weight: Font.DemiBold
                 text: root.t("What do you want to do?", "Cosa vuoi fare?")

@@ -438,7 +438,7 @@ KCM.AbstractKCM {
             Kirigami.Theme.inherit: false
             Kirigami.Theme.colorSet: Kirigami.Theme.View
 
-            color: Kirigami.Theme.backgroundColor
+            color: Qt.alpha(Kirigami.Theme.backgroundColor, 0.35)
 
             // Animating height directly would occur during window resize
             property real heightMultiplier: screen.interactive ? 1 : 0.5
@@ -503,8 +503,8 @@ KCM.AbstractKCM {
                 implicitHeight: singleRow.implicitHeight + Kirigami.Units.gridUnit * 1.5
                 radius: 14
                 readonly property bool dark: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
-                color: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(1, 1, 1, 0.45)
-                border.color: dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.85)
+                color: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(1, 1, 1, 0.34)
+                border.color: dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.55)
                 RowLayout {
                     id: singleRow
                     anchors.fill: parent
