@@ -5,7 +5,7 @@
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 
 # Settings NG is a program of its own (ng-settings), beside the system's System Settings, which it leaves as it is.
-# Its own pages (the home, Devices & volumes, Screens, Check-up) are in a plugin folder of its own, which the program adds to
+# Its own pages (the home, Wi-Fi & networks, Devices & volumes, Screens, Check-up) are in a plugin folder of its own, which the program adds to
 # its plugin path: the system's System Settings does not list them.
 %global ngplugins   %{_libdir}/ng-settings/plugins
 
@@ -42,6 +42,7 @@ BuildRequires:  cmake(KF6JobWidgets)
 BuildRequires:  cmake(KF6Runner)
 BuildRequires:  cmake(KF6ColorScheme)
 BuildRequires:  cmake(KF6CoreAddons)
+BuildRequires:  cmake(KF6NetworkManagerQt)
 BuildRequires:  cmake(PlasmaActivities)
 BuildRequires:  cmake(PlasmaActivitiesStats)
 BuildRequires:  cmake(KF6Screen)
@@ -50,6 +51,8 @@ BuildRequires:  systemd-rpm-macros
 # (what its pages use at run time: Plasma's audio and network modules, Bluetooth, the power data, the screens)
 Requires:       plasma-pa
 Requires:       plasma-nm
+# (the code to share a Wi-Fi network)
+Requires:       kf6-prison
 Requires:       kf6-bluez-qt
 Requires:       plasma5support
 Requires:       kscreen

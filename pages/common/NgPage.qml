@@ -1,0 +1,53 @@
+/*
+    SPDX-FileCopyrightText: 2026 Morzilla
+    SPDX-License-Identifier: GPL-2.0-or-later
+*/
+// A page of Settings NG's own: its margins, its colours, its texts in Italian or English
+
+import QtQuick
+import org.kde.kirigami as Kirigami
+import org.kde.kcmutils as KCM
+
+KCM.SimpleKCM {
+    id: page
+
+    readonly property Look look: Look { around: page }
+    readonly property bool italian: Qt.locale().name.startsWith("it")
+    function t(en, it) {
+        return italian ? it : en;
+    }
+
+    topPadding: Kirigami.Units.gridUnit
+    leftPadding: Kirigami.Units.gridUnit * 1.5
+    // (the scroll bar comes and goes inside this margin: the cards keep their width, and what is under the pointer its place)
+    rightPadding: Math.max(Kirigami.Units.smallSpacing, Kirigami.Units.gridUnit * 1.5 - (width - (flickable?.width ?? width)))
+
+    // the keyboard never goes where one cannot see
+    readonly property Item focused: Window.activeFocusItem
+    onFocusedChanged: follow.restart()
+    Timer {
+        id: follow
+        // (what has just been opened takes a moment to be laid out)
+        interval: 50
+        onTriggered: {
+            const ground = page.flickable?.contentItem;
+            let inside = page.focused;
+            while (inside && inside !== ground) {
+                inside = inside.parent;
+            }
+            if (!inside || page.focused === ground || page.focused.height > page.flickable.height) {
+                return;
+            }
+            const margin = Kirigami.Units.gridUnit * 1.5;
+            const top = page.focused.mapToItem(ground, 0, 0).y - margin;
+            const bottom = top + page.focused.height + margin * 2;
+            const view = page.flickable;
+            const last = Math.max(0, view.contentHeight + view.bottomMargin - view.height);
+            if (top < view.contentY) {
+                view.contentY = Math.max(0, top);
+            } else if (bottom > view.contentY + view.height) {
+                view.contentY = Math.min(last, bottom - view.height);
+            }
+        }
+    }
+}

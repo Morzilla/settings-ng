@@ -194,6 +194,8 @@ void NgHome::readFrequent()
             id = QStringLiteral("kcm_ngscreens");
         } else if (id == QLatin1String("kcm_pulseaudio")) {
             id = QStringLiteral("kcm_ngsound");
+        } else if (id == QLatin1String("kcm_networkmanagement")) {
+            id = QStringLiteral("kcm_ngnetwork");
         }
         bool known = false;
         for (const QVariant &page : std::as_const(m_pages)) {

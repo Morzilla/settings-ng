@@ -1,0 +1,69 @@
+/*
+    SPDX-FileCopyrightText: 2026 Morzilla
+    SPDX-License-Identifier: GPL-2.0-or-later
+*/
+// A thing to turn on or off: a glyph (optional), its name, a line about it, a switch. "on" is how things are, "toggled"
+// what one asks for: if nothing comes of it, the switch goes back to how things are.
+
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+
+RowLayout {
+    id: row
+    property string text
+    property string hint
+    property color hintColor: look.hint
+    property string icon
+    // the name as a card's title
+    property bool title
+    property color tint: "#3f8fd9"
+    property bool on
+    property bool busy
+    property alias switchEnabled: control.enabled
+    signal toggled(bool on)
+
+    function settle() {
+        control.checked = Qt.binding(() => row.on);
+    }
+
+    function takeFocus() {
+        control.forceActiveFocus(Qt.TabFocusReason);
+    }
+
+    Layout.fillWidth: true
+    spacing: 12
+
+    Look { id: look; around: row }
+    Tile { visible: row.icon.length > 0; icon: row.icon; tint: row.tint; lit: row.on }
+    ColumnLayout {
+        Layout.fillWidth: true
+        spacing: 1
+        QQC2.Label {
+            Layout.fillWidth: true
+            text: row.text
+            textFormat: Text.PlainText
+            font.weight: row.title ? Font.DemiBold : Font.Normal
+            elide: Text.ElideRight
+            // (the name turns it on and off too, as one expects)
+            TapHandler { enabled: control.enabled; onTapped: { control.toggle(); control.toggled(); } }
+        }
+        Hint { visible: text.length > 0; text: row.hint; color: row.hintColor }
+    }
+    QQC2.BusyIndicator {
+        visible: row.busy
+        implicitWidth: 22
+        implicitHeight: 22
+    }
+    QQC2.Switch {
+        id: control
+        checked: row.on
+        Accessible.name: row.text
+        Accessible.description: row.hint
+        onToggled: {
+            row.toggled(checked);
+            back.restart();
+        }
+        Timer { id: back; interval: 6000; onTriggered: row.settle() }
+    }
+}
