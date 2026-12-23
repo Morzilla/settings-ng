@@ -57,8 +57,14 @@ pages themselves are KDE's own settings modules; Settings NG decides where each 
   writes Plasma's own settings, one key at a time, so the panel follows at once, and opening it changes nothing. A silence
   that a program asked for is told, and ended with the panel's own action. The kinds of events, the sounds, the
   unimportant ones and the key stay on KDE's page, listed as "Advanced notifications". See `pages/notifications/`.
+- **Default apps**: a card for each use (browser, mail, pictures, music, video, PDF, text, folders, terminal) with the app
+  in use; a click unfolds the ones that can do it, with what each one does not open, and “Undo”. Below, any other kind of
+  file: one types its extension or drops a file, and sees or changes what opens it, for that kind alone. It writes the
+  user's `mimeapps.list` as KDE's page does, line by line, so that the rest of the file stays as it is; opening it changes
+  nothing. Phone numbers, maps, calendars and archives stay on KDE's page, listed as "Advanced default apps". See
+  `pages/apps/`.
 - **Sidebar**: each category is a row with a coloured icon; only the open one shows its pages.
-- **Shorter names** for some pages (Screens, Devices & volumes, Default apps…).
+- **Shorter names** for some pages (Screens, Devices & volumes, Language & region…).
 
 ## Building
 

@@ -77,7 +77,7 @@ KCM.SimpleKCM {
         { name: t("Work faster", "Lavorare più veloce"), goals: [
             goal("Keyboard shortcuts", "Scorciatoie da tastiera", "learn and change them", "impararle e cambiarle", "#5a6b8c", "input-keyboard-symbolic", "kcm_keys",
                  "shortcut keys keyboard combination scorciatoie tasti combinazione tastiera"),
-            goal("Open files with the right app", "Aprire i file con l'app giusta", "photos, PDF, music, links", "foto, PDF, musica, link", "#2f9e6a", "document-open-symbolic", "kcm_componentchooser",
+            goal("Open files with the right app", "Aprire i file con l'app giusta", "photos, PDF, music, links", "foto, PDF, musica, link", "#2f9e6a", "document-open-symbolic", "kcm_ngapps",
                  "default app browser email open with predefinita apri con programma"),
             goal("Find files and apps at once", "Ritrovare file e app al volo", "what the search looks at", "cosa guarda la ricerca", "#3f8fd9", "search-symbolic", "kcm_baloofile",
                  "search find index files cerca trova ricerca indicizzazione file"),

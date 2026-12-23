@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Description": "Which app opens web pages, mail, pictures, music, PDFs and any other kind of file",
+        "Description[it]": "Con quale app si aprono siti, posta, immagini, musica, PDF e ogni altro tipo di file",
+        "Icon": "preferences-desktop-default-applications",
+        "Name": "Default apps",
+        "Name[it]": "App predefinite"
+    },
+    "X-KDE-Keywords": "default apps,default applications,open with,browser,web browser,email,mail,pictures,images,music,video,pdf,text editor,file manager,terminal,file type,extension,association",
+    "X-KDE-Keywords[it]": "app predefinite,applicazioni predefinite,apri con,browser,posta,email,immagini,foto,musica,video,pdf,editor di testo,gestore dei file,cartelle,terminale,tipo di file,estensione,associazione",
+    "X-KDE-System-Settings-Parent-Category": "applications",
+    "X-KDE-Weight": 1
+}
