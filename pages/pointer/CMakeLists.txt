@@ -13,7 +13,7 @@ target_link_libraries(kcm_ngpointer PRIVATE Qt::Quick Qt::DBus KF6::CoreAddons K
 
 # what gives a pointer back if nobody answers, or if the page is no longer there
 add_executable(ng-settings-pointer-guard guard.cpp)
-target_link_libraries(ng-settings-pointer-guard PRIVATE Qt::Core Qt::DBus)
+target_link_libraries(ng-settings-pointer-guard PRIVATE Qt::Core Qt::DBus KF6::ConfigCore)
 install(TARGETS ng-settings-pointer-guard DESTINATION ${KDE_INSTALL_LIBEXECDIR})
 
 if(BUILD_TESTING)

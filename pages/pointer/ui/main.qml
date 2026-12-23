@@ -184,12 +184,13 @@ NgPage {
                 switchEnabled: (its.can.enabled ?? false) && !(kcm.question.kind === "touchpad" && !kcm.question.until)
                 hint: on && (its.values.disableEventsOnExternalMouse ?? false) && kcm.mouseThere ? root.t("It rests while you use the mouse", "Riposa mentre usi il mouse") : its.names ?? ""
             }
+            // (also while it is off: the other one may be the one to set)
+            Which { kind: "touchpad" }
+            Missing { kind: "touchpad" }
             ColumnLayout {
                 visible: padHead.on
                 Layout.fillWidth: true
                 spacing: 12
-                Which { kind: "touchpad" }
-                Missing { kind: "touchpad" }
                 Mixed { its: kcm.touchpad }
                 SpeedRow { page: root; kind: "touchpad"; property: "pointerAcceleration"; steps: root.pointerSteps; words: root.pointerWords }
                 SpeedRow { page: root; kind: "touchpad"; property: "scrollFactor"; steps: root.scrollSteps; words: root.scrollWords }
@@ -270,12 +271,13 @@ NgPage {
                 switchEnabled: (its.can.enabled ?? false) && !(kcm.question.kind === "stick" && !kcm.question.until)
                 hint: root.red ? root.t("The little red stick among the keys", "Il pallino rosso in mezzo ai tasti") : root.t("The little stick among the keys", "Il pallino in mezzo ai tasti")
             }
+            // (also while it is off: the other one may be the one to set)
+            Which { kind: "stick" }
+            Missing { kind: "stick" }
             ColumnLayout {
                 visible: stickHead.on
                 Layout.fillWidth: true
                 spacing: 12
-                Which { kind: "stick" }
-                Missing { kind: "stick" }
                 Mixed { its: kcm.stick }
                 SpeedRow { page: root; kind: "stick"; property: "pointerAcceleration"; steps: root.pointerSteps; words: root.pointerWords }
                 SpeedRow { page: root; kind: "stick"; property: "scrollFactor"; steps: root.scrollSteps; words: root.scrollWords }

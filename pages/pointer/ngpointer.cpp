@@ -471,7 +471,15 @@ void NgPointer::set(const QString &kind, const QString &property, const QVariant
             return;
         }
         if (acts && left == Left::Outside) {
-            ask(kind, property, value, its);
+            // (one that is so already is not in question: it would be "given back" what it did not have)
+            its.removeIf([this, &property, &value](const QString &sysName) {
+                return alike(this->value(*device(sysName), property), value);
+            });
+            if (its.isEmpty()) {
+                Q_EMIT settle();
+            } else {
+                ask(kind, property, value, its);
+            }
             return;
         }
     } else if (!m_question.isEmpty() && m_question.value(u"kind"_s) == kind && m_question.value(u"property"_s) == property) {
@@ -566,7 +574,12 @@ void NgPointer::written(const Key &key, const QVariant &now)
         setTrouble(write.kind, key.second, u"failed"_s);
         Q_EMIT settle();
         if (asked && alike(now, m_before)) {
-            endQuestion();
+            if (m_questionOf.size() == 1) {
+                endQuestion();
+            } else {
+                // (the others may be off: all of them go back, with the guard behind it)
+                takeBack();
+            }
         }
     } else if (asked && m_question.contains(u"back"_s)) {
         // it is back, on all of them: the guard may go
@@ -577,6 +590,9 @@ void NgPointer::written(const Key &key, const QVariant &now)
         if (all) {
             endQuestion();
         }
+    } else if (m_late == key.second && m_trouble.isEmpty()) {
+        // (nobody answered, and it is only now that it is back)
+        setTrouble(write.kind, key.second, u"time"_s);
     }
     picture();
 }
@@ -624,6 +640,7 @@ void NgPointer::ask(const QString &kind, const QString &property, const QVariant
     m_question = {{u"kind"_s, kind}, {u"property"_s, property}, {u"until"_s, 0.0}, {u"mouse"_s, mouse}};
     m_questionOf = sysNames;
     m_questionLost = false;
+    m_late.clear();
     m_before = !value.toBool();
     QStringList arguments{property, m_before.toBool() ? u"true"_s : u"false"_s, QString::number(Seconds)};
     for (const QString &sysName : sysNames) {
@@ -645,10 +662,26 @@ void NgPointer::ask(const QString &kind, const QString &property, const QVariant
         }
     });
     connect(guard, &QProcess::readyReadStandardOutput, this, [this, guard, kind, property, value] {
-        if (m_guard != guard || m_question.value(u"until"_s).toDouble() > 0 || !guard->readAllStandardOutput().contains("ready")) {
+        const QByteArray said = guard->readAllStandardOutput();
+        if (m_guard != guard) {
             return;
         }
-        m_question.insert(u"until"_s, double(QDateTime::currentMSecsSinceEpoch() + Seconds * 1000));
+        if (said.contains("waiting")) {
+            // (time is up, or the page let go: what is there is back, and the guard waits for what was unplugged)
+            for (const QString &sysName : std::as_const(m_questionOf)) {
+                m_writes.remove({sysName, property});
+            }
+            m_questionLost = true;
+            endQuestion();
+            setTrouble(kind, property, u"lost"_s);
+            Q_EMIT settle();
+            read();
+            return;
+        }
+        if (m_question.value(u"until"_s).toDouble() > 0 || !said.startsWith("ready ")) {
+            return;
+        }
+        m_question.insert(u"until"_s, said.mid(6).trimmed().toDouble());
         Q_EMIT questionChanged();
         for (const QString &sysName : std::as_const(m_questionOf)) {
             write(sysName, kind, property, value);
@@ -683,7 +716,9 @@ void NgPointer::ask(const QString &kind, const QString &property, const QVariant
                 }
             }
         }
-        setTrouble(kind, property, u"time"_s);
+        // (written by this page then, it is said once it is seen to be so)
+        m_late = gaveBack ? QString() : property;
+        setTrouble(kind, property, gaveBack ? u"time"_s : QString());
         picture();
         Q_EMIT settle();
         read();
@@ -694,7 +729,9 @@ void NgPointer::ask(const QString &kind, const QString &property, const QVariant
 
 void NgPointer::keep()
 {
-    if (m_question.value(u"until"_s).toDouble() > 0 && !m_question.contains(u"back"_s)) {
+    // (at the last moment it is too late: the guard is giving it back)
+    const double until = m_question.value(u"until"_s).toDouble();
+    if (until > 0 && QDateTime::currentMSecsSinceEpoch() < until && !m_question.contains(u"back"_s)) {
         endQuestion(true);
     }
 }
@@ -736,6 +773,17 @@ void NgPointer::endQuestion(bool kept)
                 refresh();
             });
         } else {
+            if (kept) {
+                const QString kind = m_question.value(u"kind"_s).toString();
+                const QString property = m_question.value(u"property"_s).toString();
+                connect(guard, &QProcess::finished, this, [this, kind, property](int code) {
+                    if (code == 0) {
+                        // (it did not hear it in time)
+                        setTrouble(kind, property, u"time"_s);
+                        refresh();
+                    }
+                });
+            }
             guard->write("keep\n");
             // (at once: the page may be closed the next moment)
             guard->waitForBytesWritten(300);
