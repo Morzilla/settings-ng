@@ -21,7 +21,9 @@ Card {
     Accessible.name: heading.text
 
     Component.onCompleted: shown = now
-    onNowChanged: later.restart()
+    // (only when they change: the list itself is made anew at every look at the desktop)
+    readonly property string names: now.join()
+    onNamesChanged: later.restart()
     Timer {
         id: later
         interval: 600
@@ -32,6 +34,9 @@ Card {
                 at = pills.itemAt(i).activeFocus ? i : at;
             }
             const last = at >= 0 ? strip.shown[at] : "";
+            const view = strip.page.flickable;
+            // (at the end of the page it moves by itself, when this becomes smaller)
+            const from = view.contentY;
             const before = strip.visible ? strip.height + strip.parent.spacing : 0;
             strip.shown = strip.now;
             if (at >= 0) {
@@ -41,10 +46,9 @@ Card {
             Qt.callLater(() => {
                 // (further down the page nothing moves)
                 const by = (strip.visible ? strip.implicitHeight + strip.parent.spacing : 0) - before;
-                const view = strip.page.flickable;
                 // (nor at the top, for who has just used something here: the strip is found above)
-                if (at < 0 && by !== 0 && (strip.page.used || view.contentY > Math.max(1, before))) {
-                    view.contentY = Math.max(0, view.contentY + by);
+                if (at < 0 && by !== 0 && (strip.page.used || from > Math.max(1, before))) {
+                    view.contentY = Math.max(0, from + by);
                 }
             });
         }

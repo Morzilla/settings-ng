@@ -31,10 +31,11 @@ KCM.SimpleKCM {
         interval: 50
         onTriggered: {
             const ground = page.flickable?.contentItem;
+            const margin = Kirigami.Units.gridUnit * 1.5;
             let inside = page.focused;
             let shown = page.focused;
             while (inside && inside !== ground) {
-                if (inside.shownWhole === true && inside.height < page.flickable.height) {
+                if (inside.shownWhole === true && inside.height + margin * 2 <= page.flickable.height) {
                     shown = inside;
                 }
                 inside = inside.parent;
@@ -42,7 +43,6 @@ KCM.SimpleKCM {
             if (!inside || page.focused === ground || page.focused.height > page.flickable.height) {
                 return;
             }
-            const margin = Kirigami.Units.gridUnit * 1.5;
             const top = shown.mapToItem(ground, 0, 0).y - margin;
             const bottom = top + shown.height + margin * 2;
             const view = page.flickable;

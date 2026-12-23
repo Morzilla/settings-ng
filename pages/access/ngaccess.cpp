@@ -72,6 +72,8 @@ NgAccessPage::NgAccessPage(QObject *parent, const KPluginMetaData &data)
             m_wanted.erase(wanted);
             if (m_reader.on() != on) {
                 failed(Reading, on);
+            } else if (on && m_question.value(u"what"_s) == Reading && !m_question.contains(u"back"_s)) {
+                answer("on\n"); // (for the guard to know this start of it from another)
             }
             Q_EMIT changed();
         }
@@ -184,6 +186,7 @@ QVariantMap NgAccessPage::values() const
         {u"bounceDelay"_s, m_settings.bounceDelay},
         {u"animations"_s, qRound(m_settings.animations * 100)},
         {u"pointerSize"_s, m_settings.pointerSize},
+        // (not among the "Things": it is on from the start for everybody, and "On now" would always be there)
         {u"shake"_s, isOn(u"shake"_s)},
     };
     for (const QString &what : Things) {
@@ -328,6 +331,7 @@ void NgAccessPage::carryOut(const QString &what, bool on)
         setTrouble({}, {});
         m_wanted.insert(what, on);
         m_reader.set(on);
+        noteLate();
         Q_EMIT changed();
         return;
     }
@@ -336,9 +340,16 @@ void NgAccessPage::carryOut(const QString &what, bool on)
     const bool ready = what == "zoom"_L1 && (!on || (loaded.contains(effectOf(what)) && !loaded.contains(effectOf(u"lens"_s))));
     QList<Entry> entries = ready ? QList<Entry>() : entriesFor(what, on);
     if (const int kind = std::exchange(m_kind, -1); kind >= 0 && what == "colours"_L1 && on) {
+        if (!sayKind(kind)) {
+            return;
+        }
         entries += kindEntry(kind);
     }
-    if (what == "sticky"_L1 && !on && m_settings.holds && m_sight.state() == "here"_L1) {
+    const bool onTrial = on && m_question.value(u"what"_s) == what;
+    if (onTrial && !entries.isEmpty()) {
+        entries += trialNote(what);
+    }
+    if (what == "sticky"_L1 && !on && m_settings.holds && !m_settings.locked.contains(u"holds"_s) && m_sight.state() == "here"_L1) {
         const Kept holds = keepHolds();
         write(what, stickyOff());
         m_sight.settle();
@@ -346,7 +357,9 @@ void NgAccessPage::carryOut(const QString &what, bool on)
         takeSettings();
         return;
     }
-    if (!write(what, entries)) {
+    const bool written = write(what, entries);
+    noteLate();
+    if (!written) {
         if (m_question.value(u"what"_s) == what) {
             answer("back\n");
         }
@@ -354,7 +367,9 @@ void NgAccessPage::carryOut(const QString &what, bool on)
     }
     if (const Want want = wantFor(what, on); m_sight.state() == "here"_L1 && (!want.loaded.isEmpty() || !want.active.isEmpty())) {
         m_wanted.insert(what, on);
-        m_sight.reach(want, m_settings.zoomStep);
+        // (nothing more is done once the guard is giving it back)
+        const double left = m_question.value(u"until"_s).toDouble() - QDateTime::currentMSecsSinceEpoch();
+        m_sight.reach(want, m_settings.zoomStep, onTrial ? int(qBound(0.0, left, 5000.0)) : 5000);
     }
     Q_EMIT changed();
 }
@@ -387,11 +402,21 @@ void NgAccessPage::setKind(int kind)
         m_kind = m_question.value(u"what"_s) == colours && m_question.value(u"until"_s).toDouble() == 0 ? kind : -1;
         return;
     }
-    if (kind == m_settings.kind || !write(colours, kindEntry(kind))) {
+    if (kind == m_settings.kind) {
+        return;
+    }
+    const bool onTrial = m_question.value(u"what"_s) == colours;
+    if (onTrial && (!inTime() || !sayKind(kind))) {
+        Q_EMIT settle(); // (it is going back)
+        return;
+    }
+    const bool written = write(colours, kindEntry(kind));
+    noteLate();
+    if (!written) {
         return;
     }
     m_sight.reconfigure(effectOf(colours));
-    if (m_question.value(u"what"_s) == colours) {
+    if (onTrial) {
         answer("again\n"); // (time to look at this one too)
     }
 }
@@ -423,6 +448,8 @@ void NgAccessPage::ask(const QString &what)
 {
     setTrouble({}, {});
     m_kept = NgAccess::keep(what);
+    m_before = m_sight.now(what);
+    m_late = false;
     m_question = {{u"what"_s, what}, {u"until"_s, 0.0}};
     auto *guard = new QProcess(this);
     m_guard = guard;
@@ -439,8 +466,12 @@ void NgAccessPage::ask(const QString &what)
             if (m_guard != guard || m_question.contains(u"back"_s) || !said.startsWith("ready ")) {
                 continue;
             }
+            const double until = said.mid(6).trimmed().toDouble();
+            if (until <= QDateTime::currentMSecsSinceEpoch()) {
+                continue; // (this page stood still meanwhile: the guard is giving it back already)
+            }
             const bool first = m_question.value(u"until"_s).toDouble() == 0;
-            m_question.insert(u"until"_s, said.mid(6).trimmed().toDouble());
+            m_question.insert(u"until"_s, until);
             Q_EMIT questionChanged();
             if (first) {
                 carryOut(what, true);
@@ -458,11 +489,29 @@ void NgAccessPage::ask(const QString &what)
     Q_EMIT changed();
 }
 
-void NgAccessPage::answer(const char *word)
+bool NgAccessPage::inTime() const
+{
+    return m_question.value(u"until"_s).toDouble() > QDateTime::currentMSecsSinceEpoch() && !m_question.contains(u"back"_s);
+}
+
+// after something was written: the time may have ended in that very moment
+void NgAccessPage::noteLate()
+{
+    m_late = m_late || (m_question.value(u"until"_s).toDouble() > 0 && !inTime());
+}
+
+// tells the guard which kind is about to be written, for it to know it again. False: it is too late
+bool NgAccessPage::sayKind(int kind)
+{
+    tryKind(m_kept, kind);
+    answer("kind " + QByteArray::number(kind) + '\n');
+    return inTime(); // (the guard may have ended while it was being told)
+}
+
+void NgAccessPage::answer(const QByteArray &word)
 {
     if (m_guard) {
-        const bool back = qstrcmp(word, "back\n") == 0;
-        if (back) {
+        if (word == "back\n") {
             // (nothing more from this side: the guard has the last word)
             m_sight.stop();
             m_wanted.clear();
@@ -477,9 +526,9 @@ void NgAccessPage::answer(const char *word)
 
 void NgAccessPage::keep()
 {
-    // (at the last moment it is too late: the guard is giving it back)
-    const double until = m_question.value(u"until"_s).toDouble();
-    if (until > 0 && QDateTime::currentMSecsSinceEpoch() < until && !m_question.contains(u"back"_s)) {
+    // (at the last moment it is too late: the guard is giving it back. And too early while it is not all there: should it
+    // fail, the guard is the one that knows how things were)
+    if (inTime() && !m_wanted.contains(m_question.value(u"what"_s).toString())) {
         m_question.insert(u"kept"_s, true);
         answer("keep\n");
         Q_EMIT questionChanged();
@@ -496,12 +545,14 @@ void NgAccessPage::takeBack()
     }
 }
 
-// the guard is gone: 0, all is back; 3, it is kept; 4, the reader was on already; anything else, it could not do it
+// the guard is gone: 0, all is back; 3, it is kept; 4, the reader is on by someone else's doing; anything else, it could not do it
 void NgAccessPage::ended(int code)
 {
     const QVariantMap question = std::exchange(m_question, {});
     const QString what = question.value(u"what"_s).toString();
     const QList<Kept> kept = std::exchange(m_kept, {});
+    const Want before = std::exchange(m_before, {});
+    const bool late = std::exchange(m_late, false);
     m_guard = nullptr;
     m_kind = -1;
     if (code != 3) {
@@ -512,11 +563,20 @@ void NgAccessPage::ended(int code)
             // (nothing to ask: the switch shows it in a moment)
         } else if (never && !question.contains(u"asked"_s)) {
             setTrouble(what, u"failed"_s);
-        } else if (code != 0 && !never) {
-            carryOut(what, false); // (it ended before its time: this page does it)
-            putBack(kept);
-        } else if (!question.contains(u"back"_s)) {
-            setTrouble(what, u"time"_s);
+        } else {
+            if (!never && (code != 0 || late)) {
+                // (it ended before its time, or before the last thing written here: this page does it)
+                if (what == Reading) {
+                    carryOut(what, false);
+                } else {
+                    putBack(kept);
+                    takeSettings();
+                    m_sight.reach(before, m_settings.zoomStep);
+                }
+            }
+            if (code == 0 && !question.contains(u"back"_s)) {
+                setTrouble(what, u"time"_s);
+            }
         }
         Q_EMIT settle();
     }

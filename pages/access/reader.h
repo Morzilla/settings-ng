@@ -10,6 +10,8 @@
 
 #include <optional>
 
+class QDBusMessage;
+
 // The screen reader (Orca), which KDE's service starts and stops
 class Reader : public QObject
 {
@@ -26,14 +28,27 @@ public:
     QString state() const;
     bool on() const;
 
+    // whether Orca is at work, by systemd's answer
+    enum Runs {
+        No,
+        Yes,
+        Ending,
+        Unknown,
+    };
+    static Runs runs(const QDBusMessage &answer);
+
     void refresh();
     // the same, unless an answer is still awaited: to ask again and again
     void look();
     void set(bool on);
 
-    // the same, waiting for the answer; nothing: the service does not answer
+    // the same, waiting for the answer; nothing: it cannot be known (nor said yet, while it is ending)
     static std::optional<bool> onNow();
     static bool setNow(bool on);
+    // which of its starts this is, by systemd's name for it ("": not known), and whether someone has started it again since.
+    // systemd itself does it after a crash: that is not someone
+    static QString startNow();
+    static bool startedAgain(const QString &since);
 
 Q_SIGNALS:
     void changed();
@@ -42,6 +57,7 @@ Q_SIGNALS:
 private:
     void ask();
     void told(bool here, bool on);
+    void untold();
 
     QString m_state;
     bool m_on = false;

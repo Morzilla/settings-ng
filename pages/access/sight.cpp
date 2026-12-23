@@ -80,6 +80,23 @@ Want asNow(const QString &what, const View &view)
     return now;
 }
 
+double sizeIn(const QString &information)
+{
+    const QString name = u"targetZoom: "_s;
+    const QStringList lines = information.split(u'\n');
+    for (const QString &line : lines) {
+        if (line.startsWith(name)) {
+            return QStringView(line).mid(name.size()).toDouble();
+        }
+    }
+    return 0;
+}
+
+int pressesFor(double from, double to, double zoomStep)
+{
+    return from >= 1 && to >= 1 && zoomStep > 1.01 ? qBound(-60, qRound(std::log(to / from) / std::log(zoomStep)), 60) : 0;
+}
+
 Step nextStep(const Want &want, const View &view, double zoomStep, bool deaf)
 {
     const auto loaded = [&](const QString &effect) {
@@ -113,6 +130,9 @@ Step nextStep(const Want &want, const View &view, double zoomStep, bool deaf)
     }
     for (const QString &effect : All) {
         if (want.active.value(effect, false) && !active(effect)) {
+            if (const double size = want.sizes.value(effect); size > 1) {
+                return {Step::Press, u"view_zoom_in"_s, qMax(1, pressesFor(1, size, zoomStep))};
+            }
             if (effect == Zoom) {
                 // (enough to see it: about once and a half)
                 const int times = zoomStep > 1.01 ? qBound(1, int(std::ceil(std::log(1.5) / std::log(zoomStep))), 12) : 1;
@@ -140,6 +160,10 @@ Sight::Sight(QObject *parent)
     });
     m_next.setSingleShot(true);
     connect(&m_next, &QTimer::timeout, this, &Sight::refresh);
+    m_deadline.setSingleShot(true);
+    connect(&m_deadline, &QTimer::timeout, this, [this] {
+        finish(false);
+    });
 
     auto *watcher = new QDBusServiceWatcher(Service, QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForOwnerChange, this);
     connect(watcher, &QDBusServiceWatcher::serviceOwnerChanged, this, [this](const QString &, const QString &, const QString &owner) {
@@ -243,14 +267,34 @@ void Sight::refresh()
     });
 }
 
+Want Sight::now(const QString &what) const
+{
+    Want now = asNow(what, m_view);
+    for (const QString &effect : {Zoom, Lens}) {
+        if (now.active.value(effect)) {
+            QDBusMessage message = QDBusMessage::createMethodCall(Service, Path, Interface, u"supportInformation"_s);
+            message.setArguments({effect});
+            message.setAutoStartService(false);
+            const QDBusMessage reply = QDBusConnection::sessionBus().call(message, QDBus::Block, 1000);
+            if (const double size = sizeIn(reply.arguments().value(0).toString()); reply.type() == QDBusMessage::ReplyMessage && size > 1) {
+                now.sizes.insert(effect, size);
+            }
+        }
+    }
+    return now;
+}
+
 void Sight::reach(const Want &want, double zoomStep, int patience)
 {
     m_want.loaded.insert(want.loaded);
     m_want.active.insert(want.active);
+    m_want.sizes.insert(want.sizes);
     m_zoomStep = zoomStep;
     m_until.setRemainingTime(patience);
+    m_deadline.start(patience);
     m_last = {};
     m_resets = 0;
+    m_measures = 0;
     m_reaching = true;
     refresh();
 }
@@ -260,6 +304,7 @@ void Sight::stop()
     m_reaching = false;
     m_want = {};
     m_next.stop();
+    m_deadline.stop();
 }
 
 bool Sight::reaching() const
@@ -291,7 +336,7 @@ void Sight::go()
     }
     const Step step = nextStep(m_want, m_view, m_zoomStep, m_resets >= 2);
     if (step.kind == Step::None) {
-        finish(true);
+        m_want.sizes.isEmpty() ? finish(true) : measure();
         return;
     }
     if (m_until.hasExpired()) {
@@ -326,6 +371,25 @@ void Sight::go()
             }
         }
         refresh();
+    });
+}
+
+// (KWin has one size for the zoom and the lens: it gives to one that of the other, even if changed meanwhile)
+void Sight::measure()
+{
+    const QString effect = m_want.sizes.firstKey();
+    ask(Path, Interface, u"supportInformation"_s, {effect}, [this, effect](const QDBusMessage &reply) {
+        if (!m_reaching) {
+            return;
+        }
+        const double size = reply.type() == QDBusMessage::ReplyMessage ? sizeIn(reply.arguments().value(0).toString()) : 0;
+        const int presses = pressesFor(size, m_want.sizes.value(effect), m_zoomStep);
+        if (presses == 0 || ++m_measures > 3) {
+            finish(presses == 0);
+            return;
+        }
+        press(presses > 0 ? u"view_zoom_in"_s : u"view_zoom_out"_s, qAbs(presses));
+        m_next.start(80);
     });
 }
 

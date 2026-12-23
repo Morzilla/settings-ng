@@ -55,6 +55,13 @@ Kind kindOf(const QString &file, const QString &group, const QString &key)
             || key.startsWith("Latitude"_L1) || key.startsWith("Longitude"_L1)) {
             return Noise;
         }
+        // (how large the zoom is, which KWin writes at every press of its keys and starts from the next time)
+        if (first == "Effect-zoom"_L1 && key == "InitialZoom"_L1) {
+            return Noise;
+        }
+        if (isTrialNote(name, group, key)) {
+            return Companion;
+        }
     } else if (name == "knighttimerc"_L1) {
         // (where the user is)
         if (key == "Latitude"_L1 || key == "Longitude"_L1) {
@@ -84,6 +91,11 @@ Kind kindOf(const QString &file, const QString &group, const QString &key)
         }
     }
     return Setting;
+}
+
+bool isTrialNote(const QString &file, const QString &group, const QString &key)
+{
+    return file == "kwinrc"_L1 && group == "NgAccess"_L1 && key == "OnTrial"_L1;
 }
 
 namespace
