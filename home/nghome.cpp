@@ -4,6 +4,7 @@
 */
 #include "nghome.h"
 #include "checks.h"
+#include "kcmmetadatahelpers.h"
 #include "lookundo.h"
 #include "ngcategories.h"
 #include "themes.h"
@@ -29,6 +30,7 @@
 #include <QFile>
 #include <QHash>
 #include <QProcess>
+#include <QSet>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
@@ -44,11 +46,11 @@ QString tintOf(const QString &category)
     static const QHash<QString, QString> tints = {
         {QStringLiteral("ng-network"), QStringLiteral("#3f8fd9")},  {QStringLiteral("ng-display"), QStringLiteral("#6a5ad8")},
         {QStringLiteral("ng-sound"), QStringLiteral("#d9772f")},    {QStringLiteral("ng-appearance"), QStringLiteral("#c2509a")},
-        {QStringLiteral("ng-windows"), QStringLiteral("#4a55c9")},  {QStringLiteral("ng-devices"), QStringLiteral("#5a6b8c")},
+        {QStringLiteral("ng-windows"), QStringLiteral("#4a55c9")},  {QStringLiteral("ng-devices"), QStringLiteral("#7085b0")},
         {QStringLiteral("ng-apps"), QStringLiteral("#2f9e6a")},     {QStringLiteral("ng-privacy"), QStringLiteral("#b04848")},
-        {QStringLiteral("ng-system"), QStringLiteral("#5d5f7a")},
+        {QStringLiteral("ng-system"), QStringLiteral("#8583a8")},
     };
-    return tints.value(category, QStringLiteral("#5d5f7a"));
+    return tints.value(category, QStringLiteral("#8583a8"));
 }
 
 // the names of our categories, in the user's language, from their files
@@ -70,9 +72,15 @@ NgHome::NgHome(QObject *parent, const KPluginMetaData &data)
 {
     setButtons(NoAdditionalButton);
     const QHash<QString, QString> names = categoryNames();
-    const QList<KPluginMetaData> plugins = KPluginMetaData::findPlugins(QStringLiteral("plasma/kcms/systemsettings"));
+    // (the same pages as the program itself lists: not those of a phone, nor those the administrator forbids)
+    const QList<KPluginMetaData> plugins = findKCMsMetaData(SystemSettings);
+    QSet<QString> seen;
     for (const KPluginMetaData &plugin : plugins) {
         const QString id = plugin.pluginId();
+        if (seen.contains(id)) {
+            continue;
+        }
+        seen.insert(id);
         if (plugin.isHidden() || id == QLatin1String("kcm_landingpage") || id == QLatin1String("kcm_ngsettingshome")) {
             continue;
         }

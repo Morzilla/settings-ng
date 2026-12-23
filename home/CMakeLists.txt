@@ -12,7 +12,7 @@ kcmutils_add_qml_kcm(kcm_ngsettingshome SOURCES nghome.cpp nghome.h reading.cpp 
     # (light, dark or automatic: the same choice as the page "Look")
     ${CMAKE_SOURCE_DIR}/pages/look/themes.cpp ${CMAKE_SOURCE_DIR}/pages/look/themes.h
     ${CMAKE_SOURCE_DIR}/pages/look/lookundo.cpp ${CMAKE_SOURCE_DIR}/pages/look/lookundo.h)
-target_include_directories(kcm_ngsettingshome PRIVATE ${CMAKE_SOURCE_DIR}/app ${CMAKE_SOURCE_DIR}/pages/control ${CMAKE_SOURCE_DIR}/pages/look ${CMAKE_SOURCE_DIR}/pages/power)
+target_include_directories(kcm_ngsettingshome PRIVATE ${CMAKE_SOURCE_DIR}/app ${CMAKE_BINARY_DIR}/app ${CMAKE_SOURCE_DIR}/pages/control ${CMAKE_SOURCE_DIR}/pages/look ${CMAKE_SOURCE_DIR}/pages/power)
 target_link_libraries(kcm_ngsettingshome PRIVATE
     ng_history
     Qt::Quick
@@ -22,6 +22,7 @@ target_link_libraries(kcm_ngsettingshome PRIVATE
     KF6::ConfigCore
     KF6::ConfigGui
     KF6::CoreAddons
+    KF6::KCMUtils
     KF6::Service
     KF6::Screen
     Plasma::ActivitiesStats

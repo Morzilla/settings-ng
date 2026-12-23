@@ -58,14 +58,15 @@ private:
     KScreen::OutputPtr output() const;
     void setScale(qreal scale, const QHash<int, QPoint> &positions = {});
     void endTry();
-    void changeFonts(int points, bool heavier);
-    void restoreFonts();
+    bool changeFonts(int points, bool heavier);
+    bool restoreFonts();
 
     struct Font {
         QString group;
         QString key;
         QString before;
         bool own; // written in the user's own file, not only a default
+        QString after; // what was written in its place
     };
 
     KScreen::ConfigPtr m_config;
@@ -80,4 +81,5 @@ private:
     QList<Font> m_fontsBefore;
     bool m_canUndo = false;
     QString m_error;
+    bool m_fontsFailed = false; // (told until the next attempt: the screen's answers come and go meanwhile)
 };

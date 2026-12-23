@@ -53,11 +53,11 @@ KCM.SimpleKCM {
     function goal(en, it, metaEn, metaIt, tint, icon, pageId, words, path) {
         return { path: path ?? "", title: t(en, it), meta: t(metaEn, metaIt), tint: tint, icon: icon, page: pageId, words: (en + " " + it + " " + words).toLowerCase() };
     }
-    readonly property var groups: [
+    readonly property var allGroups: [
         { name: t("Connect", "Collegare"), goals: [
             goal("Bluetooth headphones or speakers", "Cuffie o altoparlanti Bluetooth", "pair them, find them again", "associarle, ritrovarle", "#4a55c9", "network-bluetooth-symbolic", "kcm_ngbluetooth",
                  "bluetooth headset earbuds pair associa cuffie auricolari non si sentono audio", "Headphones.qml"),
-            goal("Add a printer", "Aggiungere una stampante", "also on the network", "anche in rete", "#5a6b8c", "printer-symbolic", "kcm_printer_manager",
+            goal("Add a printer", "Aggiungere una stampante", "also on the network", "anche in rete", "#7085b0", "printer-symbolic", "kcm_printer_manager",
                  "printer print stampa stampare scanner"),
             goal("Use a second screen", "Usare un secondo schermo", "beside, the same, or only that one", "accanto, uguale o solo quello", "#6a5ad8", "video-display-symbolic", "kcm_ngscreens",
                  "monitor display projector proiettore tv televisore hdmi duplica estendi schermo esterno", "SecondScreen.qml"),
@@ -75,7 +75,7 @@ KCM.SimpleKCM {
                  "battery power energy sleep suspend batteria energia dura poco consumo sospensione spegnimento", "BatteryLonger.qml")
         ] },
         { name: t("Work faster", "Lavorare più veloce"), goals: [
-            goal("Keyboard shortcuts", "Scorciatoie da tastiera", "learn and change them", "impararle e cambiarle", "#5a6b8c", "input-keyboard-symbolic", "kcm_keys",
+            goal("Keyboard shortcuts", "Scorciatoie da tastiera", "learn and change them", "impararle e cambiarle", "#7085b0", "input-keyboard-symbolic", "kcm_keys",
                  "shortcut keys keyboard combination scorciatoie tasti combinazione tastiera"),
             goal("Open files with the right app", "Aprire i file con l'app giusta", "photos, PDF, music, links", "foto, PDF, musica, link", "#2f9e6a", "document-open-symbolic", "kcm_ngapps",
                  "default app browser email open with predefinita apri con programma"),
@@ -96,6 +96,9 @@ KCM.SimpleKCM {
         ] }
     ]
 
+    // (a page that is not on this computer has no goal; a guided path does without it)
+    readonly property var groups: allGroups.map(g => ({ name: g.name, goals: g.goals.filter(one => one.path || pageById[one.page]) })).filter(g => g.goals.length > 0)
+
     function openItem(item) {
         if (item.path) {
             kcm.push(item.path);
@@ -108,16 +111,25 @@ KCM.SimpleKCM {
     readonly property var emptyWords: ["the", "and", "too", "very", "want", "would", "like", "how", "can", "are", "not", "with", "for", "from", "this", "that", "out", "runs", "does",
                                        "troppo", "troppa", "molto", "poco", "voglio", "vorrei", "come", "posso", "che", "non", "con", "per", "una", "uno", "del", "della", "gli", "mio", "mia", "sono", "questo", "quando"]
 
+    // (the same, as short as a word that says something: "tv", "pc", "4k")
+    readonly property var emptyShortWords: ["a", "i", "an", "as", "at", "be", "by", "do", "go", "he", "if", "in", "is", "it", "me", "my", "no", "of", "on", "or", "so", "to", "up", "us", "we",
+                                            "e", "o", "ad", "ai", "al", "ci", "da", "dà", "di", "ed", "è", "ha", "ho", "il", "io", "la", "le", "li", "lo", "ma", "mi", "ne", "se", "si", "sì", "su", "ti", "tu", "un", "va", "vi"]
+
+    // a short word only counts whole: "tv" is not in "attività"
+    function holds(text, word) {
+        return word.length > 2 ? text.includes(word) : text.split(/[\s,.;:!?«»"'()\/]+/).includes(word);
+    }
+
     // what a search in one's own words finds: goals first, then pages
     function search(text) {
-        const words = text.toLowerCase().split(/[\s,.;:!?«»"']+/).filter(w => w.length > 2 && !emptyWords.includes(w));
+        const words = text.toLowerCase().split(/[\s,.;:!?«»"']+/).filter(w => w.length > 0 && !emptyWords.includes(w) && !emptyShortWords.includes(w));
         if (words.length === 0) {
             return [];
         }
         const scored = [];
         for (const group of groups) {
             for (const g of group.goals) {
-                const hits = words.filter(w => g.words.includes(w)).length;
+                const hits = words.filter(w => holds(g.words, w)).length;
                 if (hits > 0) {
                     scored.push({ score: hits * 2 + 1, kind: "goal", title: g.title, meta: g.meta, tint: g.tint, icon: g.icon, page: g.page, path: g.path });
                 }
@@ -125,7 +137,7 @@ KCM.SimpleKCM {
         }
         for (const p of kcm.pages) {
             const text = (p.name + " " + p.description + " " + p.keywords + " " + p.category).toLowerCase();
-            const hits = words.filter(w => text.includes(w)).length;
+            const hits = words.filter(w => holds(text, w)).length;
             if (hits > 0) {
                 scored.push({ score: hits, kind: "page", title: p.name, meta: p.category, tint: p.tint, icon: p.icon, page: p.id });
             }
@@ -185,6 +197,15 @@ KCM.SimpleKCM {
             radius: 12
             color: goalButton.hovered ? Qt.rgba(1, 1, 1, root.dark ? 0.15 : 0.55) : root.controlColor
             border.color: goalButton.hovered ? Qt.alpha(root.accent, 0.45) : root.veil
+            Rectangle { // (reached with the keyboard)
+                anchors.fill: parent
+                anchors.margins: -3
+                visible: goalButton.visualFocus
+                radius: parent.radius + 3
+                color: "transparent"
+                border.width: 2
+                border.color: Qt.alpha(Kirigami.Theme.textColor, 0.7)
+            }
         }
         contentItem: RowLayout {
             id: goalRow
@@ -313,7 +334,8 @@ KCM.SimpleKCM {
                         }
                         GridLayout {
                             Layout.fillWidth: true
-                            columns: Math.max(1, Math.min(4, Math.floor(width / (Kirigami.Units.gridUnit * 12))))
+                            // (four in a group: four beside each other, or two and two; three would leave one alone)
+                            columns: width >= Kirigami.Units.gridUnit * 48 ? 4 : width >= Kirigami.Units.gridUnit * 24 ? 2 : 1
                             columnSpacing: 10
                             rowSpacing: 10
                             Repeater {
@@ -524,11 +546,23 @@ KCM.SimpleKCM {
                                     hoverEnabled: true
                                     onClicked: kcm.setLook(modelData.look)
                                     Accessible.name: modelData.name
+                                    Accessible.role: Accessible.RadioButton
+                                    Accessible.checkable: true
+                                    Accessible.checked: chosen
                                     background: Rectangle {
                                         radius: 10
                                         color: root.controlColor
                                         border.width: lookChoice.chosen ? 2 : 1
                                         border.color: lookChoice.chosen ? root.accent : root.veil
+                                        Rectangle { // (reached with the keyboard)
+                                            anchors.fill: parent
+                                            anchors.margins: -3
+                                            visible: lookChoice.visualFocus
+                                            radius: parent.radius + 3
+                                            color: "transparent"
+                                            border.width: 2
+                                            border.color: Qt.alpha(Kirigami.Theme.textColor, 0.7)
+                                        }
                                     }
                                     contentItem: ColumnLayout {
                                         spacing: 4

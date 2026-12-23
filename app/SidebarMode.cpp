@@ -774,14 +774,20 @@ bool SidebarMode::canGoBack() const
 void SidebarMode::goBack()
 {
     while (!d->history.isEmpty()) {
-        const QString id = d->history.takeLast();
+        const QString id = d->history.constLast();
         MenuItem *item = rootItem()->descendantForModule(id);
         if (item) {
+            const QString shown = d->moduleView->activeModuleMetadata().pluginId();
             d->goingBack = true;
             loadModule(d->model->indexForItem(item));
             d->goingBack = false;
+            // (still there, for the changes not applied: the way back stays too)
+            if (id == shown || d->moduleView->activeModuleMetadata().pluginId() != shown) {
+                d->history.removeLast();
+            }
             break;
         }
+        d->history.removeLast();
     }
     Q_EMIT canGoBackChanged();
 }

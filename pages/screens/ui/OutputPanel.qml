@@ -98,6 +98,7 @@ Kirigami.Form {
         // keeps every value in between
         Kirigami.FormEntry {
             title: Qt.locale().name.startsWith("it") ? "Dimensione di testo e finestre:" : "Size of text and windows:"
+            visible: element.replicationSourceIndex == 0
             contentItem: RowLayout {
                 spacing: Kirigami.Units.smallSpacing
                 Repeater {
@@ -107,7 +108,11 @@ Kirigami.Form {
                         text: modelData + "%"
                         checkable: true
                         checked: Math.round(element.scale * 100) === modelData
-                        onClicked: element.scale = modelData / 100
+                        Accessible.role: Accessible.RadioButton
+                        onClicked: {
+                            element.scale = modelData / 100;
+                            checked = Qt.binding(() => Math.round(element.scale * 100) === modelData); // (the click has set it by hand)
+                        }
                         Accessible.name: text
                     }
                 }
@@ -432,6 +437,15 @@ Kirigami.Form {
 
     Kirigami.FormGroup {
         title: Qt.locale().name.startsWith("it") ? "Avanzate" : "Advanced"
+        // (a screen may have none of what is below: then there is no empty card. Not asked to the entries themselves, which
+        // are never visible inside a card that is not)
+        visible: {
+            const any = KScreen.Output.Capability.Overscan | KScreen.Output.Capability.RgbRange | KScreen.Output.Capability.IccProfile
+                | KScreen.Output.Capability.HdrIccProfile | KScreen.Output.Capability.BuiltInColorProfile;
+            return (element.capabilities & any) !== 0
+                || ((element.capabilities & KScreen.Output.Capability.MaxBitsPerColor) !== 0 && element.minSupportedMaxBitsPerColor != element.maxSupportedMaxBitsPerColor)
+                || root.hdrActive || element.colorProfileSource != KScreen.Output.ColorProfileSource.sRGB || replicaChoice.count > 0;
+        }
         Kirigami.FormEntry {
             title: i18nd("kcm_kscreen", "Overscan:")
             visible: element.capabilities & KScreen.Output.Capability.Overscan
@@ -674,6 +688,7 @@ Due to graphics driver limitations, the actually used resolution cannot be known
             title: i18nd("kcm_kscreen", "Replica of:")
             visible: contentItem.count > 0
             contentItem: QQC2.ComboBox {
+                id: replicaChoice
                 Layout.minimumWidth: root.comboboxWidth
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 14
                 model: element.replicationSourceModelWithNumbers

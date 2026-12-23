@@ -163,7 +163,7 @@ KCM.SimpleKCM {
             Layout.fillWidth: true
             visible: path.reading.error.length > 0
             type: Kirigami.MessageType.Error
-            text: path.reading.error
+            text: path.reading.error === "fonts" ? path.t("The fonts could not be changed: their settings cannot be written (is the disk full?).", "Non è stato possibile cambiare i caratteri: le loro impostazioni non si possono scrivere (il disco è pieno?).") : path.reading.error
         }
 
         // 1. how well do you see from here
@@ -391,7 +391,7 @@ KCM.SimpleKCM {
                 icon.name: "edit-undo"
                 onClicked: {
                     path.reading.undo();
-                    path.done = false;
+                    path.done = path.reading.canUndo; // (it did not work: it can be tried again)
                 }
             }
             Item { Layout.fillWidth: true }
@@ -414,7 +414,7 @@ KCM.SimpleKCM {
                         kcm.pop();
                     } else {
                         path.reading.apply(path.scale, path.points, path.heavier);
-                        path.done = true;
+                        path.done = path.reading.canUndo; // (false: nothing was changed, and the error says why)
                     }
                 }
             }
