@@ -15,6 +15,8 @@
 #include <QSet>
 #include <QStandardPaths>
 
+#include <algorithm>
+
 using namespace Qt::StringLiterals;
 
 namespace
@@ -78,7 +80,11 @@ QList<Sender> Senders::all(const KConfig &config)
                 continue; // (the first one wins)
             }
             files.insert(file.fileName());
-            const KConfig described(file.filePath(), KConfig::SimpleConfig);
+            // (all its copies, as KDE's page reads them; a Flatpak's is found by its path only)
+            KConfig described(file.fileName(), KConfig::NoGlobals);
+            QStringList copies = QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, file.dir().dirName() + u'/' + file.fileName());
+            std::reverse(copies.begin(), copies.end());
+            described.addConfigSources(copies.isEmpty() ? QStringList{file.filePath()} : copies);
             const KConfigGroup global = described.group(u"Global"_s);
             const QString events = file.fileName().chopped(9);
             const QString desktop = global.readEntry("DesktopEntry");

@@ -15,6 +15,11 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimeZone>
+
+#include <atomic>
+#include <ctime>
+#include <thread>
 
 using namespace Qt::StringLiterals;
 using namespace NotifySettings;
@@ -178,6 +183,73 @@ private Q_SLOTS:
         QCOMPARE(hours(at(23, 30)).hour, at(0, 30, 23));
     }
 
+    void theHourThatComesTwice()
+    {
+        const QByteArray before = qgetenv("TZ");
+        qputenv("TZ", "Europe/Rome");
+        tzset();
+        const auto back = qScopeGuard([before] {
+            before.isNull() ? qunsetenv("TZ") : qputenv("TZ", before);
+            tzset();
+        });
+        // (summer time ends at 3:00 on 25 October, that is at 01:00 UTC)
+        const auto at = [](int hour, int minute) {
+            return QDateTime(QDate(2026, 10, 25), QTime(hour, minute, 20), QTimeZone::UTC).toLocalTime();
+        };
+        QCOMPARE(at(0, 10).time(), QTime(2, 10, 20));
+        QCOMPARE(at(1, 10).time(), QTime(2, 10, 20));
+        for (const QDateTime &moment : {at(0, 0), at(0, 10), at(0, 59), at(1, 0), at(1, 10), at(1, 59)}) {
+            const QDateTime until = hours(moment).hour;
+            QVERIFY2(until > moment, qPrintable(moment.toString(Qt::ISODate)));
+            QVERIFY(moment.secsTo(until) <= 7200);
+            QVERIFY(set(entry(u"until"_s), until));
+            QCOMPARE(now(u"until"_s).toDateTime(), until);
+            QVERIFY(hours(moment, until).hour > until); // one more
+        }
+        QCOMPARE(hours(at(0, 10)).hour.time(), QTime(3, 10));
+    }
+
+    void startedByTheKeys()
+    {
+        const QDateTime told(QDate(2026, 12, 22), QTime(15, 10, 42, 300));
+        const QDateTime later = told.addMSecs(800);
+        // (as the panel does it, and as it is read again)
+        QVERIFY(set(entry(u"until"_s), told.addMSecs(20).addYears(1)));
+        QVERIFY(isFromKeys(now(u"until"_s).toDateTime(), told, later));
+        // what is chosen on a page, or a time that was there already
+        QVERIFY(!isFromKeys(hours(told).ever, told, later));
+        QVERIFY(!isFromKeys(hours(told).morning, told, later));
+        QVERIFY(!isFromKeys(told.addYears(1).addSecs(-60), told, later));
+        QVERIFY(!isFromKeys(told.addYears(1).addSecs(5), told, later));
+        QVERIFY(!isFromKeys(QDateTime(), told, later));
+    }
+
+    // Somebody else writes the same thing just after: theirs stays, or ours if it was first read again; never the old one
+    void notOverSomebodyElse()
+    {
+        const auto rename = [this](const QByteArray &time) {
+            const QByteArray path = m_dir.filePath(u"config/plasmanotifyrc"_s).toUtf8();
+            put(u"config/theirs"_s, "[Notifications]\nPopupTimeout=" + time + "\n");
+            ::rename(m_dir.filePath(u"config/theirs"_s).toUtf8().constData(), path.constData());
+        };
+        int met = 0;
+        for (int i = 0; i < 300; ++i) {
+            rc("[Notifications]\nPopupTimeout=7000\n");
+            std::atomic<bool> watching = false;
+            std::thread other([&] {
+                watching = true;
+                while (!get().contains("3000")) { }
+                rename("9000");
+            });
+            while (!watching) { }
+            const bool done = set(entry(u"timeout"_s), 3000);
+            other.join();
+            met += done ? 0 : 1;
+            QCOMPARE(get(), "[Notifications]\nPopupTimeout=9000");
+        }
+        qInfo("%d of 300 between the writing and the reading", met);
+    }
+
     void thePanel()
     {
         const auto of = [this](const QByteArray &text) {
@@ -205,6 +277,8 @@ private Q_SLOTS:
         put(u"data/applications/org.kde.post2.desktop"_s, "[Desktop Entry]\nType=Application\nName=Post\nIcon=post\nExec=true\n");
         put(u"data/knotifications6/phone.notifyrc"_s, "[Global]\nName=Phone daemon\n");
         put(u"data/knotifications6/post2.notifyrc"_s, "[Global]\nName=Server\nDesktopEntry=org.kde.post\n");
+        // (the user's copy has one of its events only)
+        put(u"home/knotifications6/mail.notifyrc"_s, "[Event/new]\nAction=Popup\n");
         KSycoca::self()->ensureCacheValid();
         rc("[Applications][silent]\nSeen=true\n[Applications][gone]\nSeen=true\n[Applications][hidden]\nSeen=true\n");
         QStringList found;
