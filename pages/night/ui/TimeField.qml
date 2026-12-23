@@ -72,9 +72,11 @@ QQC2.TextField {
         soon.stop();
     }
     onEditingFinished: take()
-    // (gone with the page: what was typed is taken, if it is an hour)
+    // (gone with the page: what was typed is taken, if it is an hour. The other one too, before this is forgotten: two
+    // hours too close for one alone may be right together)
     onVisibleChanged: if (!visible) {
         take();
+        other.take();
         reset();
     }
     onActiveFocusChanged: if (activeFocus) selectAll()
