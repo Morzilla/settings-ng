@@ -16,6 +16,8 @@ Notice {
     tint: page.look.bad
     text: what === "overruled" ? page.t("It is saved, but another list (%1, in your settings folder) names a different app for this desktop, and that one counts.",
                                         "È salvato, ma un altro elenco (%1, nella tua cartella delle impostazioni) indica un'app diversa per questo desktop, e vale quello.").arg(kcm.error.file)
+        : what === "partly" ? page.t("Done, but not everywhere: %1, in your settings folder, cannot be written, and some programs go by that file.",
+                                     "Fatto, ma non dappertutto: %1, nella tua cartella delle impostazioni, non si può scrivere, e alcuni programmi guardano quel file.").arg(kcm.error.file)
                                : page.t("It could not be saved: the file with your choices cannot be written.", "Non si è potuto salvare: il file con le tue scelte non si può scrivere.")
     QQC2.ToolButton {
         icon.name: "window-close-symbolic"

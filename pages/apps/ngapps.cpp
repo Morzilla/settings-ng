@@ -152,6 +152,7 @@ void NgApps::listen()
         } else if (!path.endsWith("mimeapps.list"_L1)) {
             m_later.start();
         } else if (contentOf(userLists()) != m_lists) { // (not what was written here)
+            forget();
             rebuild();
         }
     };
@@ -228,6 +229,7 @@ void NgApps::check()
 
 void NgApps::refresh()
 {
+    forget();
     if (!busy() || m_apps.isEmpty()) {
         const auto trust = trustServices(0);
         m_apps = Uses::apps(KApplicationTrader::query([](const KService::Ptr &) {
@@ -558,6 +560,9 @@ void NgApps::choose(const QString &place, const QString &appId, bool everywhere)
         const QStringList fixed = Associations::locked(types);
         for (const QString &type : std::as_const(types)) {
             KService::Ptr face = app.faceFor(type);
+            if (const KService::Ptr now = holder(type); !face && app.has(now)) {
+                face = now; // (a list gives it the type, whatever it says of itself)
+            }
             if (!face && forKind) {
                 face = app.shown; // (the user has added it to this type by hand)
             }
@@ -575,32 +580,38 @@ void NgApps::choose(const QString &place, const QString &appId, bool everywhere)
         Q_EMIT changed();
         return;
     }
-    if (place == "browser"_L1 && general().hasKey("BrowserApplication")) {
+    m_error.clear();
+    if (const KConfigGroup group = general(); place == "browser"_L1 && group.hasKey("BrowserApplication") && !group.isEntryImmutable("BrowserApplication")) {
         // (KDE neither writes nor reads it any more, xdg-settings and older programs do: if it is there, it must agree)
-        Associations::write(configFile(u"kdeglobals"_s), {{General, u"BrowserApplication"_s, Associations::textValue(app.id())}}, steps);
+        const QString globals = configFile(u"kdeglobals"_s);
+        if (!Associations::write(globals, {{General, u"BrowserApplication"_s, Associations::textValue(app.id())}}, steps)) {
+            partly(place, globals);
+        }
     }
     if (place == "mail"_L1) {
         // as KDE's page does, in the user's mail profile; no profile, nothing to keep in agreement
-        NgHistory::ConfigFile mail(configFile(u"emaildefaults"_s));
+        const QString profiles = configFile(u"emaildefaults"_s);
+        NgHistory::ConfigFile mail(profiles);
         const QString profile = mail.load() ? NgHistory::unescaped(mail.value(u"Defaults"_s, u"Profile"_s).raw) : QString();
         if (!profile.isEmpty()) {
             const QString group = "PROFILE_"_L1 + profile;
             const bool kmail = app.id() == "org.kde.kmail2.desktop"_L1;
-            Associations::write(configFile(u"emaildefaults"_s),
-                                {{group, u"ClientProgram"_s, Associations::textValue(kmail ? QString() : app.id())},
-                                 {group, u"ClientTerminal"_s, Associations::textValue(app.shown->terminal() && !kmail ? u"true"_s : u"false"_s)}},
-                                steps);
+            if (!Associations::write(profiles,
+                                     {{group, u"ClientProgram"_s, Associations::textValue(kmail ? QString() : app.id())},
+                                      {group, u"ClientTerminal"_s, Associations::textValue(app.shown->terminal() && !kmail ? u"true"_s : u"false"_s)}},
+                                     steps)) {
+                partly(place, profiles);
+            }
         }
     }
-    Undo undo{.steps = steps, .appBefore = before, .app = app.id(), .held = {}};
+    Undo undo{.place = undoPlace(place), .steps = steps, .appBefore = before, .app = app.id(), .held = {}};
     for (const Associations::Wish &wish : std::as_const(wishes)) {
         const KService::Ptr held = holder(wish.type);
         undo.held.insert(wish.type, held ? held->storageId() : QString());
     }
     if (Associations::stands(steps)) {
-        m_undo[undoPlace(place)].append(undo);
+        m_undo.append(undo);
     }
-    m_error.clear();
     if (place != Terminal) {
         m_expected.removeIf([&place](const Expected &expected) {
             return expected.place == place;
@@ -623,12 +634,35 @@ QString NgApps::undoPlace(const QString &place) const
 qsizetype NgApps::standing(const QString &place) const
 {
     // (what has been changed since cannot be taken back; it is kept, for that change may be undone in its turn)
-    const auto undos = m_undo.value(undoPlace(place));
-    qsizetype at = undos.size() - 1;
-    while (at >= 0 && !Associations::stands(undos.at(at).steps)) {
+    const QString its = undoPlace(place);
+    qsizetype at = m_undo.size() - 1;
+    while (at >= 0 && (m_undo.at(at).place != its || !Associations::stands(left(at)))) {
         --at;
     }
     return at;
+}
+
+Associations::Steps NgApps::left(qsizetype at) const
+{
+    Associations::Steps newer;
+    for (qsizetype i = at + 1; i < m_undo.size(); ++i) {
+        newer.append(m_undo.at(i).steps);
+    }
+    return Associations::own(m_undo.at(at).steps, newer);
+}
+
+void NgApps::forget()
+{
+    QList<Associations::Steps *> changes;
+    for (Undo &undo : m_undo) {
+        changes.append(&undo.steps);
+    }
+    Associations::forget(changes);
+}
+
+void NgApps::partly(const QString &place, const QString &path)
+{
+    m_error = {{u"place"_s, place}, {u"what"_s, u"partly"_s}, {u"file"_s, QFileInfo(path).fileName()}};
 }
 
 void NgApps::putUndo(QVariantMap &map, const QString &place) const
@@ -638,7 +672,7 @@ void NgApps::putUndo(QVariantMap &map, const QString &place) const
     if (at < 0) {
         return;
     }
-    const Undo undo = m_undo.value(undoPlace(place)).at(at);
+    const Undo undo = m_undo.at(at);
     if (undo.appBefore != undo.app) {
         map.insert(u"undo"_s, nameOf(undo.appBefore));
         return;
@@ -676,21 +710,43 @@ void NgApps::undo(const QString &place)
         refresh();
         return;
     }
-    auto &undos = m_undo[undoPlace(place)];
-    const Undo last = undos.at(at);
-    if (!Associations::undo(last.steps)) {
-        m_error = {{u"place"_s, place}, {u"what"_s, u"write"_s}};
+    Undo last = m_undo.at(at);
+    last.steps = left(at);
+    QStringList types;
+    const Associations::Undone undone = Associations::undo(last.steps, types);
+    if (undone == Associations::Undone::Nothing) {
+        // (the rest of an undo in part: the file with the choices is as it was already)
+        if (const QString path = last.steps.constFirst().path; place != Terminal && path != Associations::userList()) {
+            partly(place, path);
+        } else {
+            m_error = {{u"place"_s, place}, {u"what"_s, u"write"_s}};
+        }
         Q_EMIT changed();
         return;
     }
-    undos.resize(at);
+    m_undo.removeAt(at);
     m_error.clear();
     m_expected.removeIf([&place](const Expected &expected) {
         return expected.place == place;
     });
     if (place != Terminal) {
-        m_pending.insert(last.held);
+        for (auto held = last.held.cbegin(); held != last.held.cend(); ++held) {
+            // (one that did not come back is with whom the list says)
+            if (types.contains(held.key())) {
+                m_pending.insert(held.key(), held.value());
+            } else if (const QString chosen = Associations::chosen(held.key()); !chosen.isEmpty()) {
+                m_pending.insert(held.key(), chosen);
+            } else {
+                m_pending.remove(held.key());
+            }
+        }
         rebuild();
+    }
+    if (undone == Associations::Undone::Partly) {
+        // (the button stays, for the rest)
+        partly(place, last.steps.constFirst().path);
+        last.held.clear();
+        m_undo.insert(at, last);
     }
     refresh();
     Q_EMIT changed();
