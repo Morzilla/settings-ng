@@ -19,8 +19,8 @@ QtObject {
     readonly property color cardColor: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(1, 1, 1, 0.34)
     readonly property color cardEdge: dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.55)
     readonly property color controlColor: dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.42)
-    // secondary text
-    readonly property color hint: Kirigami.ColorUtils.linearInterpolation(text, ground, dark ? 0.12 : 0.18)
+    // secondary text (a page may ask for a darker one with a "hintPaleness" of its own)
+    readonly property color hint: Kirigami.ColorUtils.linearInterpolation(text, ground, around.hintPaleness ?? (dark ? 0.12 : 0.18))
     readonly property color good: around.Kirigami.Theme.positiveTextColor
     readonly property color warning: around.Kirigami.Theme.neutralTextColor
     // (the schemes' red is too dark to read on a dark card)

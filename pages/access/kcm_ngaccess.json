@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Description": "Help with seeing, hearing, typing and pointing: zoom, colours, screen reader, keys",
+        "Description[it]": "Aiuti per vedere, sentire, scrivere e puntare: ingrandimento, colori, lettore dello schermo, tasti",
+        "Icon": "preferences-desktop-accessibility",
+        "Name": "Accessibility",
+        "Name[it]": "Accessibilità"
+    },
+    "X-KDE-Keywords": "accessibility,access,see,sight,low vision,blind,zoom,magnifier,magnifying glass,lens,enlarge,invert,inverted colours,colour blind,color blindness,daltonism,protanopia,deuteranopia,tritanopia,screen reader,orca,voice,read aloud,hear,deaf,flash,visible bell,beep,sticky keys,slow keys,bounce keys,tremor,number pad,mouse keys,shake pointer,find pointer,animations,movement,dizzy",
+    "X-KDE-Keywords[it]": "accessibilità,vedere,vista,ipovedente,cieco,non vedente,zoom,lente,ingrandire,ingrandimento,invertire,colori invertiti,daltonico,daltonismo,protanopia,deuteranopia,tritanopia,lettore dello schermo,orca,voce,leggere ad alta voce,sentire,sordo,udito,lampeggio,avviso visivo,suono,tasti permanenti,tasti lenti,tasti ripetuti,tremore,mano,tastierino numerico,scuotere il puntatore,trovare il puntatore,animazioni,movimento,nausea",
+    "X-KDE-System-Settings-Parent-Category": "personalization",
+    "X-KDE-Weight": 1
+}

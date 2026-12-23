@@ -16,7 +16,7 @@ QStringList files()
         QStringList names{
             u"kdeglobals"_s,        u"kwinrc"_s,     u"kcminputrc"_s,   u"kxkbrc"_s,    u"plasmarc"_s,         u"kscreenlockerrc"_s,
             u"powerdevilrc"_s,      u"breezengrc"_s, u"ksplashrc"_s,    u"krunnerrc"_s, u"plasmanotifyrc"_s,   u"kglobalshortcutsrc"_s,
-            u"plasma-localerc"_s,   u"klaunchrc"_s,  u"knighttimerc"_s, u"ksmserverrc"_s,
+            u"plasma-localerc"_s,   u"klaunchrc"_s,  u"knighttimerc"_s, u"ksmserverrc"_s,   u"kaccessrc"_s,
         };
         for (const auto &name : {"kdeglobals"_L1, "kwinrc"_L1, "kcminputrc"_L1, "plasmarc"_L1, "ksplashrc"_L1, "kscreenlockerrc"_L1}) {
             names.append(ThemeFolder + name);
@@ -66,6 +66,11 @@ Kind kindOf(const QString &file, const QString &group, const QString &key)
         }
     } else if (name == "kdeglobals"_L1) {
         if (key == "ColorSchemeHash"_L1) {
+            return Companion;
+        }
+    } else if (name == "kaccessrc"_L1) {
+        // (a note of the page "Accessibility": see pages/access/settings.cpp)
+        if (key == "NgSilenced"_L1) {
             return Companion;
         }
     } else if (name == "kglobalshortcutsrc"_L1) {

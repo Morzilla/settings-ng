@@ -26,6 +26,9 @@ RowLayout {
     property alias switchEnabled: control.enabled
     // a line around the switch while the keyboard is on it (the style draws none)
     property bool ring
+    // for large letters, unsteady hands and tired eyes: a long name goes on a second line, there is more to press than the
+    // drawn switch, and one that is off has an edge (the style's own is hardly seen on a light card)
+    property bool roomy
     // (larger, for the one thing a page is about)
     property int tileSize: 38
     property font hintFont: Kirigami.Theme.smallFont
@@ -52,7 +55,8 @@ RowLayout {
             text: row.text
             textFormat: Text.PlainText
             font.weight: row.title ? Font.DemiBold : Font.Normal
-            elide: Text.ElideRight
+            elide: row.roomy ? Text.ElideNone : Text.ElideRight
+            wrapMode: row.roomy ? Text.Wrap : Text.NoWrap
             // (the name turns it on and off too, as one expects)
             TapHandler { enabled: control.enabled; onTapped: { control.toggle(); control.toggled(); } }
         }
@@ -65,6 +69,7 @@ RowLayout {
     }
     QQC2.Switch {
         id: control
+        Layout.minimumHeight: row.roomy ? 36 : -1
         checked: row.on
         Accessible.name: row.spoken
         Accessible.description: row.hint
@@ -73,6 +78,17 @@ RowLayout {
             back.restart();
         }
         Timer { id: back; interval: 6000; onTriggered: row.settle() }
+        Rectangle {
+            visible: row.roomy && !control.checked && control.indicator !== null
+            x: control.indicator?.x ?? 0
+            y: (control.indicator?.y ?? 0) + ((control.indicator?.height ?? 0) - height) / 2
+            width: control.indicator?.width ?? 0
+            height: Math.min(control.indicator?.height ?? 0, Math.round(width * 0.55))
+            radius: height / 2
+            color: "transparent"
+            border.color: Qt.alpha(look.hint, 0.7)
+            opacity: control.enabled ? 1 : 0.5
+        }
         Rectangle {
             visible: row.ring && control.visualFocus
             anchors.fill: parent

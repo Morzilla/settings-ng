@@ -70,6 +70,11 @@ NgHome::NgHome(QObject *parent, const KPluginMetaData &data)
     : KQuickConfigModule(parent, data)
 {
     setButtons(NoAdditionalButton);
+    // (it may come before there is a page to open it)
+    connect(this, &NgHome::activationRequested, this, [this](const QVariantList &args) {
+        m_wantedPath = args.value(0).toString();
+        Q_EMIT wanted();
+    });
     const QHash<QString, QString> names = categoryNames();
     // (the same pages as the program itself lists: not those of a phone, nor those the administrator forbids)
     const QList<KPluginMetaData> plugins = findKCMsMetaData(SystemSettings);
@@ -216,6 +221,11 @@ bool NgHome::historyOn() const
     return bus && bus->isServiceRegistered(QStringLiteral("org.ng.settings.history")).value();
 }
 
+QString NgHome::takeWanted()
+{
+    return std::exchange(m_wantedPath, {});
+}
+
 void NgHome::readFrequent()
 {
     using namespace KActivities::Stats;
@@ -247,6 +257,8 @@ void NgHome::readFrequent()
             id = QStringLiteral("kcm_ngnotifications");
         } else if (id == QLatin1String("kcm_componentchooser")) {
             id = QStringLiteral("kcm_ngapps");
+        } else if (id == QLatin1String("kcm_access")) {
+            id = QStringLiteral("kcm_ngaccess");
         }
         bool known = false;
         for (const QVariant &page : std::as_const(m_pages)) {

@@ -49,6 +49,10 @@ NgPage {
                  "notifications do not disturb focus silence notifiche non disturbare concentrarsi silenzio popup"),
             goal("Rest the eyes in the evening", "Riposare gli occhi la sera", "warm light by itself", "luce calda da sola", "#6a5ad8", "weather-clear-night-symbolic", "kcm_ngnight",
                  "night light evening warm blue eyes bright sera notte luce calda occhi blu luminoso troppo luminoso"),
+            goal("Enlarge the screen or have it read aloud", "Ingrandire lo schermo o farselo leggere", "magnifying glass, colours, voice", "lente, colori, voce", "#8583a8", "zoom-in-symbolic", "kcm_ngaccess",
+                 "accessibility magnifier zoom invert colour blind daltonic screen reader orca speech blind low vision pointer lost animations accessibilità lente ingrandimento ingrandire invertire colori daltonico daltonismo leggere ad alta voce voce cieco ipovedente vedo male puntatore perso animazioni"),
+            goal("Write and point with less effort", "Scrivere e puntare con meno fatica", "keys one at a time, number pad", "tasti uno alla volta, tastierino", "#8583a8", "input-keyboard-symbolic", "kcm_ngaccess",
+                 "accessibility sticky slow bounce keys tremor one hand number pad mouse keys deaf hearing visual bell flash accessibilità tasti permanenti lenti rimbalzo tremano mano tastierino numerico muovere puntatore senza mouse sordo sento suono lampo avviso"),
             goal("Make the battery last longer", "Far durare di più la batteria", "what uses it, what to change", "cosa consuma, cosa cambiare", "#2f9e6a", "battery-symbolic", "kcm_ngpower",
                  "battery power energy sleep suspend batteria energia dura poco consumo sospensione spegnimento", "BatteryLonger.qml")
         ] },
@@ -145,6 +149,21 @@ NgPage {
         return scored.sort((a, b) => b.score - a.score).slice(0, 12).map(one => one.shown);
     }
 
+    // (another page of ours opens a guided path: only one of these)
+    function openWanted() {
+        const file = kcm.takeWanted();
+        if (paths.some(one => one.file === file)) {
+            while (kcm.depth > 1) {
+                kcm.pop();
+            }
+            kcm.push(file);
+        }
+    }
+    Connections {
+        target: kcm
+        function onWanted() { root.openWanted(); }
+    }
+
     // the guided paths, on the last line
     readonly property var paths: [
         { text: t("read text better", "leggere meglio il testo"), file: "ReadBetter.qml", shown: true },
@@ -157,6 +176,7 @@ NgPage {
     bottomPadding: 18
 
     Component.onCompleted: {
+        Qt.callLater(root.openWanted);
         kcm.silence.setPage(root);
         tellBluetooth();
         kcm.refresh();

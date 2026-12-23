@@ -17,6 +17,8 @@ Rectangle {
     property string spoken: text
     property string icon: "dialog-warning-symbolic"
     property color tint: look.warning
+    // what to do about it goes under the words
+    property bool stacked
     Layout.fillWidth: true
     implicitHeight: row.implicitHeight + 20
     radius: 10
@@ -26,14 +28,18 @@ Rectangle {
     Accessible.name: spoken
 
     Look { id: look; around: notice }
-    RowLayout {
+    GridLayout {
         id: row
+        columns: notice.stacked ? 2 : 3
         anchors.fill: parent
+        anchors.topMargin: 10
+        anchors.bottomMargin: 10
         anchors.leftMargin: 12
         anchors.rightMargin: 10
-        spacing: 10
+        columnSpacing: 10
+        rowSpacing: 10
         Kirigami.Icon { implicitWidth: 18; implicitHeight: 18; source: notice.icon; isMask: true; color: notice.tint }
         QQC2.Label { Layout.fillWidth: true; text: notice.text; wrapMode: Text.Wrap; textFormat: Text.PlainText }
-        RowLayout { id: buttons; spacing: 8 }
+        RowLayout { id: buttons; Layout.row: notice.stacked ? 1 : 0; Layout.column: notice.stacked ? 1 : 2; spacing: 8 }
     }
 }

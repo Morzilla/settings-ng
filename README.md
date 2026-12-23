@@ -65,6 +65,12 @@ pages themselves are KDE's own settings modules; Settings NG decides where each 
   user's `mimeapps.list` as KDE's page does, line by line, so that the rest of the file stays as it is; opening it changes
   nothing. Phone numbers, maps, calendars and archives stay on KDE's page, listed as "Advanced default apps". See
   `pages/apps/`.
+- **Accessibility**: by what is hard (seeing, hearing, typing, pointing, things that move), with what is on at the top and
+  a button to turn each off. The enlarged screen, the magnifying glass, the inverted and the corrected colours and the
+  screen reader are on trial for 15 seconds: without a “Yes, keep it” they go back by themselves, also if the program is closed
+  or crashes meanwhile (`ng-settings-access-guard`). The correction of the colours is chosen by looking at four samples.
+  Text size, pointer, light and contrast are links to the pages that set them; the rest stays on KDE's page, listed as
+  "Advanced accessibility". See `pages/access/`.
 - **Sidebar**: each category is a row with a coloured icon; only the open one shows its pages.
 - **Shorter names** for some pages (Screens, Devices & volumes, Language & region…).
 

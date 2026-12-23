@@ -224,6 +224,8 @@ private Q_SLOTS:
         row("plasmanotifyrc", "Notifications", "PopupPosition", "TopRight", "in alto a destra");
         row("kwinrc", "org.kde.kdecoration2", "ButtonsOnRight", "IAX", "riduci, ingrandisci, chiudi");
         row("kwinrc", "org.kde.kdecoration2", "ButtonsOnRight", "I?X", ""); // (a letter we do not know: not said by halves)
+        row("kwinrc", "Effect-colorblindnesscorrection", "Mode", "1", "il verde");
+        row("kaccessrc", "Keyboard", "SlowKeysDelay", "1500", "1,5 secondi");
         row("kdeglobals", "General", "XftHintStyle", "hintslight", "leggera");
         row("plasma-localerc", "Formats", "LANG", "en_US.UTF-8", "United States (American English)");
         row("kdeglobals", "KDE", "AnimationDurationFactor", "0.5", "0,5 volte quella normale");
