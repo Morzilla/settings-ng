@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Description": "What you are connected to, the networks near you, VPN and hotspot",
+        "Description[it]": "A cosa sei collegato, le reti vicine, VPN e hotspot",
+        "Icon": "network-wireless",
+        "Name": "Wi‑Fi & networks",
+        "Name[it]": "Wi‑Fi e reti"
+    },
+    "X-KDE-Keywords": "network,wifi,wi-fi,wireless,internet,connection,password,cable,ethernet,vpn,hotspot,tethering",
+    "X-KDE-Keywords[it]": "rete,reti,wifi,wi-fi,senza fili,internet,connessione,password,cavo,ethernet,vpn,hotspot,condividere",
+    "X-KDE-System-Settings-Parent-Category": "network",
+    "X-KDE-Weight": 1
+}

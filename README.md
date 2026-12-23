@@ -17,6 +17,9 @@ pages themselves are KDE's own settings modules; Settings NG decides where each 
   button that puts it right or opens its page, and a history of the settings that changed with an undo of each. The
   history is off until it is switched on there: a small systemd user service (`ng-settings-history`, see `history/`)
   then watches a fixed list of KDE's configuration files. See `pages/control/`.
+- **Wi-Fi & networks**: one page for what you are connected to, the networks near you, the cable, VPNs and the hotspot.
+  Fixed addresses, hidden and company networks, new VPNs stay on KDE's page, listed as "Advanced connections". See
+  `pages/network/`; the parts that such pages share (cards, rows, colours) are in `pages/common/`.
 - **Sidebar**: each category is a row with a coloured icon; only the open one shows its pages.
 - **Shorter names** for some pages (Screens, Devices & volumes, Power & battery…).
 

@@ -61,7 +61,7 @@ KCM.SimpleKCM {
                  "printer print stampa stampare scanner"),
             goal("Use a second screen", "Usare un secondo schermo", "beside, the same, or only that one", "accanto, uguale o solo quello", "#6a5ad8", "video-display-symbolic", "kcm_ngscreens",
                  "monitor display projector proiettore tv televisore hdmi duplica estendi schermo esterno", "SecondScreen.qml"),
-            goal("Connect to a network", "Collegarsi a una rete", "Wi‑Fi, cable, phone hotspot", "Wi‑Fi, cavo, hotspot del telefono", "#3f8fd9", "network-wireless-symbolic", "kcm_networkmanagement",
+            goal("Connect to a network", "Collegarsi a una rete", "Wi‑Fi, cable, phone hotspot", "Wi‑Fi, cavo, hotspot del telefono", "#3f8fd9", "network-wireless-symbolic", "kcm_ngnetwork",
                  "wifi wi-fi internet rete password hotspot ethernet cavo vpn non va internet")
         ] },
         { name: t("Feel good at the screen", "Stare bene davanti allo schermo"), goals: [
