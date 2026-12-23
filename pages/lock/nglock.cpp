@@ -40,6 +40,11 @@ const QString Accounts = u"org.freedesktop.Accounts"_s;
 const QString UPower = u"org.freedesktop.UPower"_s;
 const QString UPowerPath = u"/org/freedesktop/UPower"_s;
 
+QString accountPath()
+{
+    return u"/org/freedesktop/Accounts/User%1"_s.arg(KUserId::currentEffectiveUserId().nativeId());
+}
+
 template<typename T>
 T valueOf(const QDBusMessage &message, const T &otherwise = {})
 {
@@ -88,10 +93,7 @@ struct NgLock::Round {
     }
     QPointer<NgLock> page;
     Picture picture;
-    bool powerService = false;
-    QString profile;
-    bool lid = true; // (as long as nobody says that there is none)
-    PowerSettings::Computer computer;
+    Facts facts;
 };
 
 NgLock::NgLock(QObject *parent, const KPluginMetaData &data)
@@ -124,6 +126,8 @@ void NgLock::listen()
     auto system = QDBusConnection::systemBus();
     system.connect(UPower, UPowerPath, UPower, u"DeviceAdded"_s, this, SLOT(later()));
     system.connect(UPower, UPowerPath, UPower, u"DeviceRemoved"_s, this, SLOT(later()));
+    // (a password set, or taken away, on the page of the users)
+    system.connect(Accounts, accountPath(), Accounts + u".User"_s, u"Changed"_s, this, SLOT(later()));
     auto *services = new QDBusServiceWatcher(this);
     services->setConnection(session);
     services->setWatchMode(QDBusServiceWatcher::WatchForOwnerChange);
@@ -177,17 +181,17 @@ void NgLock::refresh()
 
     // when the screen goes off and the computer sleeps, which only PowerDevil sees to
     ask(QDBusMessage::createMethodCall(PowerSettings::Service, PowerSettings::Path, PowerSettings::Service, u"currentProfile"_s), false, [r](const QDBusMessage &reply) {
-        r->powerService = reply.type() == QDBusMessage::ReplyMessage;
-        r->profile = valueOf<QString>(reply);
+        r->facts.powerService = reply.type() == QDBusMessage::ReplyMessage;
+        r->facts.profile = valueOf<QString>(reply);
     });
     ask(QDBusMessage::createMethodCall(u"org.freedesktop.PowerManagement"_s, u"/org/freedesktop/PowerManagement"_s, u"org.freedesktop.PowerManagement"_s, u"CanSuspend"_s), false,
         [r](const QDBusMessage &reply) {
-            r->computer.canSuspend = valueOf<bool>(reply);
+            r->facts.computer.canSuspend = valueOf<bool>(reply);
         });
     QDBusMessage machine = QDBusMessage::createMethodCall(u"org.freedesktop.systemd1"_s, u"/org/freedesktop/systemd1"_s, u"org.freedesktop.DBus.Properties"_s, u"Get"_s);
     machine.setArguments({u"org.freedesktop.systemd1.Manager"_s, u"Virtualization"_s});
     ask(machine, true, [r](const QDBusMessage &reply) {
-        r->computer.virtualMachine = !valueOf<QDBusVariant>(reply).variant().toString().isEmpty();
+        r->facts.computer.virtualMachine = !valueOf<QDBusVariant>(reply).variant().toString().isEmpty();
     });
 
     // a battery of its own, or a UPS: without one there is nothing to tell apart (not answering, it is as it was)
@@ -198,31 +202,38 @@ void NgLock::refresh()
         }
     });
     ask(PowerSettings::getAll(UPower, UPowerPath, UPower), true, [r](const QDBusMessage &reply) {
-        r->lid = PowerSettings::mapOf(reply).value(u"LidIsPresent"_s, true).toBool();
+        r->facts.lid = PowerSettings::mapOf(reply).value(u"LidIsPresent"_s, true).toBool();
     });
 
-    QDBusMessage account = QDBusMessage::createMethodCall(Accounts, u"/org/freedesktop/Accounts/User%1"_s.arg(KUserId::currentEffectiveUserId().nativeId()),
-                                                          u"org.freedesktop.DBus.Properties"_s, u"Get"_s);
+    round->picture.noPassword = m_now.noPassword; // (not answering, it is as it was)
+    QDBusMessage account = QDBusMessage::createMethodCall(Accounts, accountPath(), u"org.freedesktop.DBus.Properties"_s, u"Get"_s);
     account.setArguments({QString(Accounts + u".User"_s), u"PasswordMode"_s});
     ask(account, true, [r](const QDBusMessage &reply) {
-        r->picture.noPassword = valueOf<QDBusVariant>(reply).variant().toInt() == 2; // (0: one; 1: to be chosen at the next login; 2: none)
+        if (reply.type() == QDBusMessage::ReplyMessage) {
+            r->picture.noPassword = valueOf<QDBusVariant>(reply).variant().toInt() == 2; // (0: one; 1: to be chosen at the next login; 2: none)
+        }
     });
 }
 
-void NgLock::readPower(Picture &picture, const Round &round) const
+void NgLock::readPower(Picture &picture, const Facts &facts)
 {
-    if (!round.powerService || round.profile.isEmpty()) {
+    picture.power = {};
+    picture.rests = false;
+    picture.where.clear();
+    picture.elsewhere.clear();
+    picture.whereOff.clear();
+    if (!facts.powerService || facts.profile.isEmpty()) {
         return;
     }
-    PowerSettings::Computer computer = round.computer;
+    PowerSettings::Computer computer = facts.computer;
     computer.tablet = Kirigami::Platform::TabletModeWatcher::self()->isTabletMode();
     const auto config = PowerSettings::config();
     const auto powerOf = [&config, &computer](const QString &profile) {
         const QVariantMap values = PowerSettings::values(config, profile, computer);
         return LockSettings::Power{.known = true, .off = values.value(u"off"_s).toInt(), .sleep = values.value(u"sleep"_s).toInt(), .action = values.value(u"action"_s).toInt()};
     };
-    picture.power = powerOf(round.profile);
-    const bool plugged = round.profile == "AC"_L1;
+    picture.power = powerOf(facts.profile);
+    const bool plugged = facts.profile == "AC"_L1;
     const bool battery = picture.battery || !plugged;
     // (said only where it matters: with the same outcome, the plug changes nothing)
     if (battery) {
@@ -241,7 +252,7 @@ void NgLock::readPower(Picture &picture, const Round &round) const
         const auto sleeps = [](int action) {
             return action == PowerSettings::Sleep || action == PowerSettings::Hibernate;
         };
-        picture.rests = picture.rests || (values.value(u"sleep"_s).toInt() > 0 && sleeps(values.value(u"action"_s).toInt())) || (round.lid && sleeps(values.value(u"lid"_s).toInt()));
+        picture.rests = picture.rests || (values.value(u"sleep"_s).toInt() > 0 && sleeps(values.value(u"action"_s).toInt())) || (facts.lid && sleeps(values.value(u"lid"_s).toInt()));
     }
 }
 
@@ -252,8 +263,12 @@ void NgLock::finish(Round &round)
     picture.values = LockSettings::read(*m_config);
     picture.picture = LockFacts::picture(*m_config);
     picture.entersAlone = LockFacts::entersAlone(KUser(KUser::UseEffectiveUID).loginName());
-    readPower(picture, round);
+    m_facts = round.facts;
+    readPower(picture, m_facts);
     m_now = picture;
+    if (m_now.service && std::exchange(m_untold, false)) {
+        tellAgain();
+    }
     const bool first = !std::exchange(m_ready, true);
     const QVariantMap all{{u"settings"_s, settings()}, {u"outcome"_s, outcome()}, {u"power"_s, power()}, {u"keys"_s, keys()}, {u"picture"_s, m_now.picture},
                           {u"others"_s, QVariantList{m_now.service, m_now.entersAlone, m_now.noPassword}}};
@@ -271,9 +286,13 @@ void NgLock::set(const QString &what, double value)
     const bool done = LockSettings::write(m_config, what, value);
     m_unsaved = !done;
     m_now.values = LockSettings::read(*m_config);
+    readPower(m_now, m_facts);
+    m_shown.clear(); // (what is read next may be again what was shown before this)
     Q_EMIT changed();
     if (done && m_now.service) {
         tellAgain();
+    } else if (done) {
+        m_untold = true; // (it may have come meanwhile, and have read the old ones)
     }
     later();
 }
@@ -291,10 +310,22 @@ void NgLock::tellAgain()
 void NgLock::lockNow()
 {
     PowerSettings::ask(this, QDBusMessage::createMethodCall(Locker, LockerPath, u"org.freedesktop.ScreenSaver"_s, u"Lock"_s), false, [this](const QDBusMessage &reply) {
-        const bool well = reply.type() == QDBusMessage::ReplyMessage;
-        if (std::exchange(m_lockFailed, !well) == well) {
-            Q_EMIT changed();
+        const auto went = [this](bool well) {
+            if (std::exchange(m_lockFailed, !well) == well) {
+                Q_EMIT changed();
+            }
+        };
+        if (reply.type() != QDBusMessage::ReplyMessage) {
+            went(false);
+            return;
         }
+        // It answers before the lock is on the screen, and lets go at once if that cannot start: looked at a moment later,
+        // too soon for anyone to have opened it.
+        QTimer::singleShot(300, this, [this, went] {
+            PowerSettings::ask(this, QDBusMessage::createMethodCall(Locker, LockerPath, u"org.freedesktop.ScreenSaver"_s, u"GetActive"_s), false, [went](const QDBusMessage &reply) {
+                went(valueOf<bool>(reply, true));
+            });
+        });
     });
 }
 

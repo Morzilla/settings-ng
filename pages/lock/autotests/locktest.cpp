@@ -191,7 +191,11 @@ private Q_SLOTS:
         row("as it comes", {}, none, u"lock 300 5 0 0"_s);
         row("the screen first", {}, {true, 120, 900, 1}, u"lock 300 5 120 0"_s);
         row("the screen no sooner than half a minute", {.minutes = 0.4}, {true, 1, 0, 0}, u"lock 24 5 0 0"_s);
-        row("both together", {}, {true, 300, 300, 1}, u"lock 300 5 0 0"_s);
+        row("both together", {}, {true, 300, 300, 1}, u"lock 300 0 0 0"_s);
+        row("sleep ends the time to come back", {.minutes = 1, .grace = 300}, {true, 0, 120, 1}, u"lock 60 60 0 0"_s);
+        row("sleep that does not lock leaves it", {.minutes = 1, .grace = 300, .resume = false}, {true, 0, 120, 1}, u"lock 60 300 0 0"_s);
+        row("asked only once it sleeps", {.grace = Never}, {true, 0, 900, 1}, u"lock 300 600 0 0"_s);
+        row("locked again by the power service", {.minutes = 1, .grace = 300}, {true, 0, 120, 32}, u"lock 60 60 0 0"_s);
         row("never", {.minutes = 0}, {true, 0, 0, 0}, u"never 0 5 0 0"_s);
         row("never, but the screen goes off", {.minutes = 0}, {true, 600, 0, 0}, u"never 0 5 600 0"_s);
         row("by going to sleep", {.minutes = 0}, {true, 0, 900, 1}, u"sleep 900 0 0 0"_s);
