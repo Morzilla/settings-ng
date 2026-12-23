@@ -678,7 +678,10 @@ QVariantMap NgNames::describe(const Change &change)
         // (what the page "Mouse & touchpad" does not have is on KDE's)
         static const QStringList ours{u"PointerAcceleration"_s, u"ScrollFactor"_s, u"NaturalScroll"_s, u"TapToClick"_s, u"DisableWhileTyping"_s, u"DisableEventsOnExternalMouse"_s, u"LeftHanded"_s, u"Enabled"_s};
         const bool touchpad = group.contains("touchpad"_L1, Qt::CaseInsensitive);
-        const bool redrawn = ours.contains(change.key) && !(touchpad && change.key == "LeftHanded"_L1);
+        // (ours turns a mouse on again, never off)
+        const bool stick = group.contains("trackpoint"_L1, Qt::CaseInsensitive) || group.contains("stick"_L1, Qt::CaseInsensitive);
+        const bool mouseOff = change.key == "Enabled"_L1 && change.after.raw == "false"_L1 && !touchpad && !stick;
+        const bool redrawn = ours.contains(change.key) && !(touchpad && change.key == "LeftHanded"_L1) && !mouseOff;
         map.insert(u"page"_s, redrawn ? u"kcm_ngpointer"_s : touchpad ? u"kcm_touchpad"_s : u"kcm_mouse"_s);
     } else if (found && found->en) {
         title = t(found->en, found->it);

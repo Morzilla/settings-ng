@@ -137,6 +137,8 @@ private:
     // one of them has been unplugged meanwhile
     bool m_questionLost = false;
     QVariant m_before;
+    // the property that this page is giving back because the guard could not
+    QString m_late;
     QPointer<QProcess> m_guard;
     QVariantMap m_trouble;
 };
