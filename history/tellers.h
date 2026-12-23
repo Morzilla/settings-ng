@@ -9,7 +9,10 @@
 // Telling the running programs what was put back, each in the way KDE's own pages do it.
 namespace NgHistory
 {
-// the global shortcuts are held by a service that writes the file itself: it is asked to set them. False: it refused
+// the actions that have now a key these shortcuts would take
+QList<Holder> shortcutHolders(const QList<Change> &changes);
+// The global shortcuts are held by a service that writes the file itself: it is asked to set them, and to take their
+// keys away from who has them now. False: it refused
 bool askForShortcuts(const QList<Change> &changes);
 // everything else, after the files are written
 bool tellPrograms(const QList<Change> &changes);

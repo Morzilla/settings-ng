@@ -501,6 +501,20 @@ private Q_SLOTS:
         QCOMPARE(path.now(), u"only"_s);
     }
 
+    // the screen that was left is set otherwise while the other is away: that is what is wanted now
+    void changedWhileUnplugged()
+    {
+        Desk path;
+        path.tryUse(u"only"_s);
+        const auto remembered = path.real->clone();
+        path.pull(u"HDMI-A-1"_s);
+        const auto changed = path.real->clone();
+        named(changed, u"eDP-1"_s)->setScale(1.75);
+        path.plug(changed);
+        path.plug(remembered);
+        QCOMPARE(path.now(), u"only"_s);
+    }
+
     void pluggedAgainAfterAKeptOne()
     {
         Desk path;

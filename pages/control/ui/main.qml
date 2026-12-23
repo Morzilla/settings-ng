@@ -501,7 +501,7 @@ KCM.SimpleKCM {
                                 // (a moment, and it will say how it went)
                             } else if (checked) {
                                 kcm.turnHistoryOn();
-                            } else if (kcm.entryCount > 0) {
+                            } else if (kcm.entryCount > 0 || kcm.entriesState !== "ready") { // (not read: there may be some)
                                 const reason = focusReason; // (gone with the next line, which switches this off)
                                 root.askOff = true;
                                 leaveOn.forceActiveFocus(reason);
@@ -675,8 +675,8 @@ KCM.SimpleKCM {
                                         const what = root.answer.what;
                                         switch (root.answer.result) {
                                         case "changed":
-                                            return root.t("Changed again since then. ", "Da allora è cambiato ancora. ")
-                                                 + what.slice(0, 3).map(w => w.many ? w.title : w.title + root.t(": now ", ": adesso ") + w.from + root.t(", it would go back to ", ", tornerebbe ") + w.to).join("; ")
+                                            return (what.some(w => !w.key) ? root.t("Changed again since then. ", "Da allora è cambiato ancora. ") : "")
+                                                 + what.slice(0, 3).map(w => w.key ? root.t("%1 is now the shortcut of “%2” (%3), which would lose it", "%1 adesso è la scorciatoia di «%2» (%3), che la perderebbe").arg(w.key).arg(w.holder).arg(w.program) : w.many ? w.title : w.title + root.t(": now ", ": adesso ") + w.from + root.t(", it would go back to ", ", tornerebbe ") + w.to).join("; ")
                                                  + (what.length > 3 ? root.t("; and %1 more", "; e altre %1").arg(what.length - 3) : "") + ".";
                                         case "immutable":
                                             return root.t("This setting is locked by who manages the computer: it was left as it is.", "Questa impostazione è bloccata da chi gestisce il computer: è rimasta com'è.");

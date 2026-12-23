@@ -6,6 +6,7 @@
 #include "checks.h"
 #include "history.h"
 #include "names.h"
+#include "kcmmetadatahelpers.h"
 #include "ngcategories.h"
 
 #include <KPluginFactory>
@@ -67,8 +68,8 @@ NgControl::NgControl(QObject *parent, const KPluginMetaData &data)
     : KQuickConfigModule(parent, data)
 {
     setButtons(NoAdditionalButton);
-    // (the second folder: the pages that are still made of widgets, Alt+Tab's for one)
-    const QList<KPluginMetaData> plugins = KPluginMetaData::findPlugins(u"plasma/kcms/systemsettings"_s) + KPluginMetaData::findPlugins(u"plasma/kcms/systemsettings_qwidgets"_s);
+    // (the same pages as the program itself lists)
+    const QList<KPluginMetaData> plugins = findKCMsMetaData(SystemSettings);
     for (const KPluginMetaData &plugin : plugins) {
         if (plugin.isHidden()) {
             continue;
@@ -396,6 +397,10 @@ void NgControl::undo(qlonglong id, bool force)
         const QDBusPendingReply<QString> reply = *watcher;
         const QJsonObject answer = reply.isError() ? QJsonObject() : QJsonDocument::fromJson(reply.value().toUtf8()).object();
         QVariantList what;
+        const QJsonArray taken = answer["taken"_L1].toArray();
+        for (const QJsonValue &json : taken) {
+            what.append(QVariantMap{{u"key"_s, json["key"_L1].toString()}, {u"holder"_s, json["action"_L1].toString()}, {u"program"_s, json["program"_L1].toString()}});
+        }
         const QJsonArray changed = answer["changed"_L1].toArray();
         for (const QJsonValue &json : changed) {
             // (in words, as a change from what is there now to what would come back)

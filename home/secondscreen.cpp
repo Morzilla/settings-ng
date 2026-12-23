@@ -166,6 +166,29 @@ void normalize(const KScreen::ConfigPtr &config)
     }
 }
 
+// how the screens are set, to tell whether somebody has changed it (not their rotation: a tablet does it by itself)
+QString layoutOf(const KScreen::ConfigPtr &config)
+{
+    QStringList parts;
+    const auto outputs = plugged(config);
+    for (const auto &output : outputs) {
+        const auto mode = output->currentMode();
+        parts << output->name() + u' ' + (output->isEnabled() ? u"%1,%2 %3 %4 %5 %6x%7"_s.arg(output->pos().x()).arg(output->pos().y()).arg(output->scale()).arg(output->priority()).arg(output->replicationSource()).arg(mode ? mode->size().width() : 0).arg(mode ? mode->size().height() : 0) : u"off"_s);
+    }
+    parts.sort();
+    return parts.join(u'\n');
+}
+
+QStringList namesOf(const QString &layout)
+{
+    QStringList names;
+    const QStringList lines = layout.split(u'\n');
+    for (const QString &line : lines) {
+        names << line.section(u' ', 0, 0);
+    }
+    return names;
+}
+
 QString titleOf(const KScreen::OutputPtr &output)
 {
     const QString vendor = output->vendor();
@@ -321,6 +344,14 @@ void SecondScreen::screensRead(const KScreen::ConfigPtr &config, const QString &
                 m_second = output->name();
                 break;
             }
+        }
+    }
+    if (m_owed && m_trying <= 0 && m_applying == 0 && !missing(config, m_owed).isEmpty()) {
+        const QString layout = layoutOf(config);
+        if (m_left.isEmpty() || namesOf(m_left) != namesOf(layout)) {
+            m_left = layout;
+        } else if (m_left != layout) {
+            m_owed.reset();
         }
     }
     if (gone) {
@@ -575,6 +606,7 @@ void SecondScreen::endTry()
 
 void SecondScreen::goBackTo(const KScreen::ConfigPtr &before)
 {
+    m_left.clear();
     // (with a screen unplugged only a part can go back: the rest does when it is there again)
     m_owed = missing(m_config, before).isEmpty() ? KScreen::ConfigPtr() : before;
     const auto wanted = m_config->clone();
@@ -602,6 +634,7 @@ void SecondScreen::keep()
     }
     m_before = m_beforeTry;
     m_beforeTry.reset();
+    m_owed.reset(); // (this is what is wanted now)
     endTry();
     endGuard();
     Q_EMIT changed();

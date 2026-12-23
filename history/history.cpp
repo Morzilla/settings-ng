@@ -190,6 +190,26 @@ QString themeOf(const Groups &globals, const QString &key)
     return globals.value(u"KDE"_s).value(key).raw;
 }
 
+// Colours taken from the wallpaper change at every new picture, which a slideshow does all day: not the user's doing.
+void leaveOutWallpaperColours(QList<Change> &changes, const Groups &was, const Groups &now)
+{
+    const auto fromWallpaper = [](const Groups &globals) {
+        return globals.value(u"General"_s).value(u"accentColorFromWallpaper"_s).raw == "true"_L1;
+    };
+    const auto of = [](const Groups &globals, const QString &key) {
+        return globals.value(u"General"_s).value(key).raw;
+    };
+    // (Another colour scheme, chosen by hand, does change the colours. "AccentColor" says nothing: Plasma writes only the
+    // colours it has worked out.)
+    if (!fromWallpaper(was) || !fromWallpaper(now) || of(was, u"ColorScheme"_s) != of(now, u"ColorScheme"_s)) {
+        return;
+    }
+    changes.removeIf([](const Change &change) {
+        return change.file == "kdeglobals"_L1
+            && (change.group.startsWith("Color"_L1) || change.group == "WM"_L1 || change.key == "AccentColor"_L1 || change.key == "ColorSchemeHash"_L1);
+    });
+}
+
 // A theme that follows day and night changes twice a day by itself: that is not the user's doing, and not kept.
 void leaveOutAutomaticTheme(QList<Change> &changes, const Groups &was, const Groups &now)
 {
@@ -234,6 +254,11 @@ void History::setTellers(const Teller &before, const Teller &after)
 {
     m_before = before;
     m_after = after;
+}
+
+void History::setHolders(const std::function<QList<Holder>(const QList<Change> &)> &holders)
+{
+    m_holders = holders;
 }
 
 void History::setQuietTime(int quiet, int longest)
@@ -435,6 +460,7 @@ bool History::compareAs(qint64 undoOf, bool atStart)
         m_snapshot.insert(file, now);
     }
     leaveOutAutomaticTheme(found, globalsBefore, m_snapshot.value(u"kdeglobals"_s));
+    leaveOutWallpaperColours(found, globalsBefore, m_snapshot.value(u"kdeglobals"_s));
     if (!found.isEmpty()) {
         const qint64 present = QDateTime::currentMSecsSinceEpoch();
         // (at the start, when the file was written; not in the future, whatever its date says)
@@ -681,19 +707,33 @@ QJsonObject History::undo(qint64 id, bool force)
         back.before = now;
         todo.append(back);
     }
-    if (!changed.isEmpty() && !force) {
-        return {{u"result"_s, u"changed"_s}, {u"changed"_s, changed}};
+    const bool shortcuts = std::any_of(todo.cbegin(), todo.cend(), [](const Change &back) {
+        return back.file == "kglobalshortcutsrc"_L1;
+    });
+    if (shortcuts) {
+        // Without the locks: the shortcuts are held by KWin, which writes them half a second after a change. Were it
+        // waiting for a file of ours while we wait for its answer, the whole screen would stand still.
+        locks.clear();
+    }
+    if (!force) {
+        // (a key given meanwhile to another action would be taken from it: the user is asked first)
+        QJsonArray taken;
+        const QList<Holder> holders = shortcuts && m_holders ? m_holders(todo) : QList<Holder>();
+        for (const Holder &holder : holders) {
+            taken.append(QJsonObject{{u"key"_s, holder.key}, {u"action"_s, holder.action}, {u"program"_s, holder.program}});
+        }
+        if (!changed.isEmpty() || !taken.isEmpty()) {
+            return {{u"result"_s, u"changed"_s}, {u"changed"_s, changed}, {u"taken"_s, taken}};
+        }
     }
     if (todo.isEmpty()) {
         return {{u"result"_s, immutable > 0 ? u"immutable"_s : refused > 0 ? u"failed"_s : u"nothing"_s}};
     }
-    const bool shortcuts = std::any_of(todo.cbegin(), todo.cend(), [](const Change &back) {
-        return back.file == "kglobalshortcutsrc"_L1;
-    });
-    if (m_before && shortcuts) {
-        // Without the locks: the shortcuts are held by KWin, which writes them half a second after a change. Were it
-        // waiting for a file of ours while we wait for its answer, the whole screen would stand still.
-        locks.clear();
+    if (shortcuts && !m_before) {
+        if (!lockAndRead()) {
+            return {{u"result"_s, u"failed"_s}};
+        }
+    } else if (shortcuts) {
         if (!m_before(todo)) {
             return {{u"result"_s, u"failed"_s}};
         }

@@ -98,6 +98,7 @@ Kirigami.Form {
         // keeps every value in between
         Kirigami.FormEntry {
             title: Qt.locale().name.startsWith("it") ? "Dimensione di testo e finestre:" : "Size of text and windows:"
+            visible: element.replicationSourceIndex == 0
             contentItem: RowLayout {
                 spacing: Kirigami.Units.smallSpacing
                 Repeater {
@@ -105,8 +106,11 @@ Kirigami.Form {
                     delegate: QQC2.Button {
                         required property int modelData
                         text: modelData + "%"
-                        checkable: true
+                        // (not checkable: a click would undo the binding, and two would look chosen)
                         checked: Math.round(element.scale * 100) === modelData
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.checkable: true
+                        Accessible.checked: checked
                         onClicked: element.scale = modelData / 100
                         Accessible.name: text
                     }

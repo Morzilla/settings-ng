@@ -47,6 +47,17 @@ KSharedConfig::Ptr globals()
     return config;
 }
 
+// false: nothing was written, and what was asked is not left waiting for the next one who writes
+bool written(const KSharedConfig::Ptr &config)
+{
+    if (config->sync()) {
+        return true;
+    }
+    config->markAsClean();
+    config->reparseConfiguration();
+    return false;
+}
+
 void announceFonts()
 {
     // (as KDE's own font page does it: the running programs read their fonts again)
@@ -132,7 +143,7 @@ bool Reading::canUndo() const
 
 QString Reading::error() const
 {
-    return m_error;
+    return m_error.isEmpty() && m_fontsFailed ? u"fonts"_s : m_error;
 }
 
 void Reading::load(const QString &screen)
@@ -270,13 +281,12 @@ void Reading::apply(qreal scale, int points, bool heavier)
         endTry();
     }
     m_fontsBefore.clear();
-    if (points != 0 || heavier) {
-        changeFonts(points, heavier);
-    }
+    m_fontsFailed = (points != 0 || heavier) && !changeFonts(points, heavier);
+    m_canUndo = !m_fontsFailed;
     if (!qFuzzyCompare(output()->scale(), scale)) {
         setScale(scale);
+        m_canUndo = true;
     }
-    m_canUndo = true;
     Q_EMIT changed();
 }
 
@@ -285,15 +295,15 @@ void Reading::undo()
     if (!m_canUndo) {
         return;
     }
-    m_canUndo = false;
-    restoreFonts();
+    m_fontsFailed = !restoreFonts();
+    m_canUndo = m_fontsFailed; // (it can be tried again)
     if (output() && !qFuzzyCompare(output()->scale(), m_scaleBefore)) {
         setScale(m_scaleBefore, m_positionsBefore);
     }
     Q_EMIT changed();
 }
 
-void Reading::changeFonts(int points, bool heavier)
+bool Reading::changeFonts(int points, bool heavier)
 {
     const auto config = globals();
     // the user's own file alone, to tell a font set by hand from a theme's default
@@ -316,14 +326,18 @@ void Reading::changeFonts(int points, bool heavier)
         }
         group.writeEntry(entry.key.data(), font.toString(), KConfig::Notify);
     }
-    config->sync();
+    if (!written(config)) {
+        m_fontsBefore.clear();
+        return false;
+    }
     announceFonts();
+    return true;
 }
 
-void Reading::restoreFonts()
+bool Reading::restoreFonts()
 {
     if (m_fontsBefore.isEmpty()) {
-        return;
+        return true;
     }
     const auto config = globals();
     for (const Font &font : std::as_const(m_fontsBefore)) {
@@ -337,9 +351,12 @@ void Reading::restoreFonts()
             group.revertToDefault(font.key, KConfig::Notify);
         }
     }
-    config->sync();
+    if (!written(config)) {
+        return false;
+    }
     m_fontsBefore.clear();
     announceFonts();
+    return true;
 }
 
 #include "moc_reading.cpp"

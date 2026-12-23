@@ -4,6 +4,7 @@
 */
 #include "nghome.h"
 #include "checks.h"
+#include "kcmmetadatahelpers.h"
 #include "lookundo.h"
 #include "ngcategories.h"
 #include "themes.h"
@@ -29,6 +30,7 @@
 #include <QFile>
 #include <QHash>
 #include <QProcess>
+#include <QSet>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
@@ -70,9 +72,15 @@ NgHome::NgHome(QObject *parent, const KPluginMetaData &data)
 {
     setButtons(NoAdditionalButton);
     const QHash<QString, QString> names = categoryNames();
-    const QList<KPluginMetaData> plugins = KPluginMetaData::findPlugins(QStringLiteral("plasma/kcms/systemsettings"));
+    // (the same pages as the program itself lists: not those of a phone, nor those the administrator forbids)
+    const QList<KPluginMetaData> plugins = findKCMsMetaData(SystemSettings);
+    QSet<QString> seen;
     for (const KPluginMetaData &plugin : plugins) {
         const QString id = plugin.pluginId();
+        if (seen.contains(id)) {
+            continue;
+        }
+        seen.insert(id);
         if (plugin.isHidden() || id == QLatin1String("kcm_landingpage") || id == QLatin1String("kcm_ngsettingshome")) {
             continue;
         }

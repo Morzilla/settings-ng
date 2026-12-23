@@ -389,13 +389,13 @@ void BatterySaver::undo()
     if (!m_canUndo || m_busy) {
         return;
     }
-    m_canUndo = false;
     m_error.clear();
     if (!m_writer.putBack()) {
-        m_error = u"write"_s;
+        m_error = u"write"_s; // (it can be tried again)
         Q_EMIT changed();
         return;
     }
+    m_canUndo = false;
     m_writer.forget();
     setBusy(true);
     tellService([this] {

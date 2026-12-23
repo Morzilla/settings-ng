@@ -102,6 +102,7 @@ private:
     KScreen::ConfigPtr m_beforeTry;
     KScreen::ConfigPtr m_before;
     KScreen::ConfigPtr m_owed; // (how the screens go back to be, once the one that was unplugged is there again)
+    QString m_left; // (how the screens were left meanwhile: changed since, they are the user's, and nothing is owed)
     QString m_guard; // (the mark of the try that is running)
     QString m_first;
     QString m_second;

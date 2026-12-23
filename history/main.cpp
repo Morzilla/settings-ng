@@ -75,6 +75,7 @@ int main(int argc, char **argv)
     }
     NgHistory::History history(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation), NgHistory::defaultFolder());
     history.setTellers(NgHistory::askForShortcuts, NgHistory::tellPrograms);
+    history.setHolders(NgHistory::shortcutHolders);
     if (!history.start()) {
         return NoUseTryingAgain;
     }

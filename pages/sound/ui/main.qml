@@ -63,9 +63,10 @@ KCM.SimpleKCM {
         id: volume
         property var target
         property string icon
+        readonly property string mutedIcon: icon.startsWith("microphone") ? "microphone-sensitivity-muted" : "audio-volume-muted"
         spacing: 12
         QQC2.ToolButton {
-            icon.name: volume.target && volume.target.muted ? volume.icon + "-muted" : volume.icon
+            icon.name: volume.target && volume.target.muted ? volume.mutedIcon : volume.icon
             checkable: true
             checked: volume.target ? volume.target.muted : false
             onToggled: if (volume.target) volume.target.muted = checked
@@ -103,11 +104,23 @@ KCM.SimpleKCM {
         hoverEnabled: true
         onClicked: device.model.Default = true
         Accessible.name: device.model.Description
+        Accessible.role: Accessible.RadioButton
+        Accessible.checkable: true
+        Accessible.checked: device.model.Default
         background: Rectangle {
             radius: 12
             color: device.model.Default ? Qt.lighter(root.controlColor, root.dark ? 1.3 : 1.08) : root.controlColor
             border.width: device.model.Default ? 2 : 1
             border.color: device.model.Default ? root.accent : root.veil
+            Rectangle { // (reached with the keyboard)
+                anchors.fill: parent
+                anchors.margins: -3
+                visible: device.visualFocus
+                radius: parent.radius + 3
+                color: "transparent"
+                border.width: 2
+                border.color: Qt.alpha(Kirigami.Theme.textColor, 0.7)
+            }
         }
         contentItem: RowLayout {
             spacing: 12

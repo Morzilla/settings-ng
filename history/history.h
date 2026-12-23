@@ -37,6 +37,13 @@ struct Entry {
     QList<Change> changes;
 };
 
+// an action that has a key now
+struct Holder {
+    QString key; // as in "Meta+G"
+    QString action;
+    QString program;
+};
+
 QJsonObject toJson(const Entry &entry);
 Entry entryFromJson(const QJsonObject &object);
 
@@ -62,6 +69,8 @@ public:
     // before: the shortcuts, which a program holds and writes itself, are asked for (when it is false, nothing changed);
     // after: everything is written
     void setTellers(const Teller &before, const Teller &after);
+    // who holds now the keys that these shortcuts would take; none: they are free
+    void setHolders(const std::function<QList<Holder>(const QList<Change> &)> &holders);
     // the quiet time after the last write, and the longest wait when writes never stop (the tests make them short)
     void setQuietTime(int quiet, int longest);
 
@@ -77,7 +86,8 @@ public:
     int count() const;
 
     // {"result": "done" | "partly" | "nothing" | "changed" | "immutable" | "failed" | "unknown", ...}
-    // "changed" writes nothing: it lists what is there now, and force puts it back all the same
+    // "changed" writes nothing: it lists what is there now ("changed") and whose keys would be taken ("taken"), and
+    // force puts it back all the same
     QJsonObject undo(qint64 id, bool force);
 
     void clear();
@@ -104,6 +114,7 @@ private:
     QString m_folder;
     Teller m_before;
     Teller m_after;
+    std::function<QList<Holder>(const QList<Change> &)> m_holders;
     QTimer m_quiet;
     QTimer m_longest;
     QTimer m_daily;

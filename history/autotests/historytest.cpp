@@ -394,6 +394,32 @@ private Q_SLOTS:
         QCOMPARE(get(u"kwinrc"_s), QByteArray("[Windows]\nPlacement=Centered\n"));
     }
 
+    // the key that would come back is of another action now: asked first
+    void shortcutTakenMeanwhile()
+    {
+        put(u"kglobalshortcutsrc"_s, "[kwin]\nCut=Meta+X,Meta+X,Cut\n");
+        begin();
+        const QByteArray changed = "[kwin]\nCut=Meta+Y,Meta+X,Cut\n";
+        put(u"kglobalshortcutsrc"_s, changed);
+        QTRY_COMPARE(m_history->count(), 1);
+        int asked = 0;
+        m_history->setTellers([&](const QList<Change> &) { return ++asked > 0; }, {});
+        m_history->setHolders([&](const QList<Change> &changes) {
+            QLockFile lock(config(u"kglobalshortcutsrc.lock"_s));
+            const bool free = lock.tryLock(0);
+            return free && changes.size() == 1 && changes.constFirst().after.raw == "Meta+X,Meta+X,Cut"_L1 ? QList<Holder>{{u"Meta+X"_s, u"Paste"_s, u"KWin"_s}} : QList<Holder>();
+        });
+        const QJsonObject answer = m_history->undo(newest()["id"_L1].toInteger(), false);
+        QCOMPARE(answer["result"_L1].toString(), u"changed"_s);
+        QCOMPARE(answer["taken"_L1].toArray().size(), 1);
+        QCOMPARE(answer["taken"_L1][0]["action"_L1].toString(), u"Paste"_s);
+        QCOMPARE(asked, 0);
+        QCOMPARE(get(u"kglobalshortcutsrc"_s), changed);
+        QCOMPARE(undoNewest(true), u"done"_s);
+        QCOMPARE(asked, 1);
+        QCOMPARE(get(u"kglobalshortcutsrc"_s), QByteArray("[kwin]\nCut=Meta+X,Meta+X,Cut\n"));
+    }
+
     void shortcuts()
     {
         put(u"kglobalshortcutsrc"_s, "[kwin]\nCut=Meta+X,Meta+X,Taglia\n");
@@ -446,6 +472,31 @@ private Q_SLOTS:
         theme("light", "true", "SingleClick=true\n");
         QTRY_COMPARE(m_history->count(), 4);
         QCOMPARE(newest()["changes"_L1].toArray().size(), 1);
+    }
+
+    // the accent taken from the wallpaper changes with every picture
+    void wallpaperColours()
+    {
+        const auto colours = [this](const QByteArray &accent, const QByteArray &wallpaper, const QByteArray &scheme, const QByteArray &more = {}) {
+            put(u"kdeglobals"_s, "[Colors:View]\nDecorationFocus=" + accent + "\n\n[General]\nColorScheme=" + scheme + "\nColorSchemeHash=" + accent
+                    + "\naccentColorFromWallpaper=" + wallpaper + "\n\n[WM]\nactiveBlend=" + accent + '\n' + more);
+        };
+        colours("1,1,1", "false", "Light");
+        begin();
+        colours("2,2,2", "false", "Light"); // (by hand)
+        QTRY_COMPARE(m_history->count(), 1);
+        colours("3,3,3", "true", "Light"); // (switched on)
+        QTRY_COMPARE(m_history->count(), 2);
+        colours("4,4,4", "true", "Light");
+        QTest::qWait(400);
+        QCOMPARE(m_history->count(), 2);
+        // something of the user's in the same moment
+        colours("5,5,5", "true", "Light", "\n[KDE]\nSingleClick=true\n");
+        QTRY_COMPARE(m_history->count(), 3);
+        QCOMPARE(newest()["changes"_L1].toArray().size(), 1);
+        // another scheme, by hand
+        colours("6,6,6", "true", "Dark", "\n[KDE]\nSingleClick=true\n");
+        QTRY_COMPARE(m_history->count(), 4);
     }
 
     // changed while the service was off: noted at its start, with the date of the file
