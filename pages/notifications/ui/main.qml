@@ -16,7 +16,8 @@ NgPage {
     readonly property var set: kcm.settings
     readonly property var locked: set.locked ?? []
     readonly property var quiet: kcm.silence
-    readonly property bool silent: quiet.how !== "none"
+    readonly property bool asking: quiet.how === "asking" // (the panel has not said yet)
+    readonly property bool silent: quiet.how !== "none" && !asking
     readonly property string fixed: t("Set by who manages this computer", "Fissato da chi gestisce questo computer")
     readonly property string advancedName: t("Advanced notifications", "Notifiche avanzate")
     readonly property bool working: kcm.server === "plasma"
@@ -38,11 +39,15 @@ NgPage {
         case "forGood": return t("Silent until you turn them on again", "Silenzio finché non le riattivi");
         case "other": return t("Silent now", "Adesso c'è silenzio");
         }
-        return nobody ? t("Notifications do not show up now", "Adesso le notifiche non compaiono") : t("Notifications show up", "Le notifiche compaiono");
+        return nobody ? t("Notifications do not show up now", "Adesso le notifiche non compaiono")
+             : asking ? t("Waiting for the panel", "In attesa del pannello")
+             : working ? t("Notifications show up", "Le notifiche compaiono") : t("Notifications are shown by “%1”", "Le notifiche le mostra «%1»").arg(kcm.serverName);
     }
     readonly property string subline: {
         if (quiet.how !== "other") {
-            return nobody ? t("The panel is starting again, or their icon has been taken out of it. What you choose here is kept.", "Il pannello si sta riavviando, o la loro icona è stata tolta. Quello che scegli qui resta.") : silent ? t("They wait in the list, in the panel.", "Ti aspettano nell'elenco, nel pannello.") : t("On the screen, as soon as they arrive.", "Sullo schermo, appena arrivano.");
+            return nobody ? t("The panel is starting again, or their icon has been taken out of it. What you choose here is kept.", "Il pannello si sta riavviando, o la loro icona è stata tolta. Quello che scegli qui resta.") : silent ? t("They wait in the list, in the panel.", "Ti aspettano nell'elenco, nel pannello.")
+                 : asking ? t("It has not said yet whether notifications show up.", "Non ha ancora detto se le notifiche compaiono.")
+                 : !working ? t("Whether they show up now is not known here.", "Se adesso compaiono, qui non si sa.") : t("On the screen, as soon as they arrive.", "Sullo schermo, appena arrivano.");
         }
         if (quiet.why === "mirrored") {
             return t("Because two screens are showing the same thing.", "Perché due schermi mostrano la stessa cosa.");
@@ -207,7 +212,7 @@ NgPage {
                     size: 50
                     icon: Qt.resolvedUrl(root.silent || root.nobody ? "glyphs/silent.svg" : "glyphs/bell.svg")
                     tint: root.silent ? "#6a5ad8" : "#2f9e6a"
-                    lit: !root.nobody
+                    lit: !root.nobody && !root.asking
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -367,7 +372,8 @@ NgPage {
             corner: [
                 Kirigami.SearchField {
                     id: search
-                    visible: root.senders.length > 12
+                    // (the parts of the system that were never touched are found only here)
+                    visible: root.senders.length > 12 || root.senders.some(one => one.system && !one.first)
                     implicitWidth: 200
                     placeholderText: root.t("Search", "Cerca")
                     Accessible.name: root.t("Search an app", "Cerca un'app")

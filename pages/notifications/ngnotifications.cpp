@@ -48,6 +48,12 @@ QDBusMessage call(const QString &path, const QString &interface, const QString &
     return message;
 }
 
+bool isLate(const QDBusMessage &reply)
+{
+    const QDBusError::ErrorType error = QDBusError(reply).type();
+    return error == QDBusError::NoReply || error == QDBusError::Timeout || error == QDBusError::TimedOut;
+}
+
 // the first of "a(ai)", four numbers for each combination
 QString firstKeys(const QDBusMessage &message)
 {
@@ -107,8 +113,11 @@ NgNotifications::NgNotifications(QObject *parent, const KPluginMetaData &data)
 NgNotifications::~NgNotifications()
 {
     // (what was asked for just before leaving)
-    if (m_ending == Asking && timed()) {
-        NotifySettings::write(m_config, NotifySettings::entry(u"until"_s), QVariant());
+    if (m_ending == Asking) {
+        m_config->reparseConfiguration();
+        if (const QDateTime until = NotifySettings::general(*m_config).value(u"until"_s).toDateTime(); until == m_ended && until > QDateTime::currentDateTime()) {
+            NotifySettings::write(m_config, NotifySettings::entry(u"until"_s), QVariant());
+        }
     } else if (m_ending == Asked && !m_next.isEmpty()) {
         NotifySettings::write(m_config, NotifySettings::entry(u"until"_s), lengthOf(m_next));
     }
@@ -133,6 +142,8 @@ void NgNotifications::listen()
     auto *services = new QDBusServiceWatcher(Server, session, QDBusServiceWatcher::WatchForOwnerChange, this);
     connect(services, &QDBusServiceWatcher::serviceOwnerChanged, this, [this] {
         m_shown = 0; // (the numbers start again: it would be somebody else's)
+        m_said = NoAnswer;
+        look();
         askServer();
     });
     connect(qGuiApp, &QGuiApplication::screenAdded, this, &NgNotifications::look);
@@ -152,7 +163,7 @@ void NgNotifications::readFile()
 {
     m_config->reparseConfiguration();
     const QVariantMap settings = NotifySettings::general(*m_config);
-    const bool sooner = settings.value(u"until"_s) != m_settings.value(u"until"_s);
+    const bool sooner = timed() && settings.value(u"until"_s) != m_settings.value(u"until"_s);
     if (settings != m_settings) {
         m_settings = settings;
         Q_EMIT settingsChanged();
@@ -263,14 +274,17 @@ void NgNotifications::askServer()
 
 void NgNotifications::askInhibited(const std::function<void(Answer)> &then)
 {
-    PowerSettings::ask(this, call(ServerPath, Properties, u"Get"_s, {Server, u"Inhibited"_s}), false, [then](const QDBusMessage &reply) {
+    PowerSettings::ask(this, call(ServerPath, Properties, u"Get"_s, {Server, u"Inhibited"_s}), false, [this, then](const QDBusMessage &reply) {
         if (reply.type() == QDBusMessage::ErrorMessage) {
             const QDBusError::ErrorType error = QDBusError(reply).type();
-            then(error == QDBusError::NoReply || error == QDBusError::Timeout || error == QDBusError::TimedOut ? NoAnswer : No);
+            const bool nobody = error == QDBusError::ServiceUnknown || reply.errorName() == "org.freedesktop.DBus.Error.NameHasNoOwner"_L1;
+            // (who is not Plasma may not know the question: there is nothing to wait for)
+            then(isLate(reply) || (!nobody && m_server == "plasma"_L1) ? NoAnswer : No);
             return;
         }
         const QDBusReply<QDBusVariant> value(reply);
-        then(value.isValid() && value.value().variant().toBool() ? Yes : No);
+        const QVariant silent = value.isValid() ? value.value().variant() : QVariant();
+        then(silent.typeId() != QMetaType::Bool ? NoAnswer : silent.toBool() ? Yes : No);
     }, m_slow ? MorePatience : Patience);
 }
 
@@ -280,8 +294,8 @@ void NgNotifications::take(Answer answer)
     if (m_slow) {
         m_again.start(); // (until then, what it said last)
     } else {
-        m_inhibited = answer == Yes;
-        if (!m_inhibited) {
+        m_said = answer == Yes && m_settling.isActive() ? NoAnswer : answer;
+        if (m_said == No) {
             succeed(u"end"_s);
         }
     }
@@ -294,8 +308,11 @@ void NgNotifications::serverSaid(const QString &interface, const QVariantMap &va
     }
     if (values.contains(u"Inhibited"_s)) {
         take(values.value(u"Inhibited"_s).toBool() ? Yes : No);
-        if (!m_inhibited && m_ending == Asked) {
-            m_check.start(250); // (it says so just before it writes its file)
+        if (m_said == No) {
+            m_settling.stop(); // (from now on a yes is a new one)
+        }
+        if (m_ending == Asked && !m_telling) {
+            m_check.start(m_said == No ? 250 : 800); // (it says so just before it writes its file)
         }
         look();
     } else if (gone.contains(u"Inhibited"_s)) {
@@ -325,6 +342,9 @@ void NgNotifications::askKeys()
 void NgNotifications::settle(int time)
 {
     m_settling.start(std::max(time, m_settling.isActive() ? m_settling.remainingTime() : 0));
+    if (m_said == Yes) {
+        m_said = NoAnswer;
+    }
 }
 
 void NgNotifications::look()
@@ -349,7 +369,9 @@ void NgNotifications::look()
             const QTime clock = now.time();
             settle(3000 + (until.time().second() > 0 ? 60000 - clock.second() * 1000 : 0));
         }
-        if (m_inhibited && !m_settling.isActive()) {
+        if (m_said == NoAnswer) {
+            silence.insert(u"how"_s, u"asking"_s);
+        } else if (m_said == Yes) {
             silence.insert(u"how"_s, u"other"_s);
             silence.insert(u"why"_s, m_settings.value(u"mirrored"_s).toBool() && mirrored() ? u"mirrored"_s : m_settings.value(u"fullscreen"_s).toBool() && full ? u"here"_s : QString());
         }
@@ -453,20 +475,33 @@ void NgNotifications::endSilence()
         if (turn != m_turn) {
             return;
         }
+        readFile();
+        if (m_settings.value(u"until"_s).toDateTime() != m_ended) {
+            // (chosen elsewhere meanwhile: it is not the silence that was to end)
+            m_ending = NotEnding;
+            take(answer);
+            look();
+            return;
+        }
         if (answer == Yes) {
             m_ending = Asked;
-            PowerSettings::ask(this, call(u"/component/plasmashell"_s, u"org.kde.kglobalaccel.Component"_s, u"invokeShortcut"_s, {Toggle}, Shortcuts), false, [](const QDBusMessage &) {}, Patience);
+            m_told = QDateTime::currentDateTime();
+            m_telling = true;
+            // (who has the keys is not the panel, and may be busy: until it has passed them on, nothing is taken away from
+            // here, or they would find no silence and start one)
+            PowerSettings::ask(this, call(u"/component/plasmashell"_s, u"org.kde.kglobalaccel.Component"_s, u"invokeShortcut"_s, {Toggle}, Shortcuts), false, [this](const QDBusMessage &reply) {
+                m_telling = false;
+                m_byHand = isLate(reply); // (they may still arrive)
+                m_check.start(m_said == No ? 250 : 800);
+            }, MorePatience);
             settle(900);
-            m_check.start(800);
             return;
         }
         m_ending = NotEnding;
         take(answer);
         if (timed()) {
-            // (the panel has not seen it yet, or is not there)
-            if (write(u"until"_s, QVariant())) {
-                succeed(u"end"_s);
-            }
+            // (the panel has not seen it yet, or is not there; whether the silence is over, only the panel can say)
+            write(u"until"_s, QVariant());
         } else if (answer == NoAnswer) {
             fail(u"end"_s, u"top"_s);
         } else {
@@ -484,7 +519,11 @@ void NgNotifications::checkEnd()
         }
         readFile();
         bool written = true;
-        if (timed() && m_settings.value(u"until"_s).toDateTime() == m_ended && !m_byHand) {
+        // (a panel that does not answer has not seen the keys yet: it will end it by itself. Or the silence had ended just
+        // before, and they have started one)
+        const QDateTime until = m_settings.value(u"until"_s).toDateTime();
+        const bool still = until == m_ended && !m_byHand && answer != NoAnswer;
+        if (timed() && (still || NotifySettings::isFromKeys(until, m_told, QDateTime::currentDateTime()))) {
             m_byHand = true;
             written = write(u"until"_s, QVariant());
             if (written) {
@@ -495,7 +534,7 @@ void NgNotifications::checkEnd()
         m_ending = NotEnding;
         m_settling.stop();
         take(answer);
-        if (answer != No && written) {
+        if (answer != No && written && (!timed() || until == m_ended)) { // (another time was chosen elsewhere)
             fail(u"end"_s, u"top"_s);
         }
         look();
