@@ -106,12 +106,13 @@ Kirigami.Form {
                     delegate: QQC2.Button {
                         required property int modelData
                         text: modelData + "%"
-                        // (not checkable: a click would undo the binding, and two would look chosen)
+                        checkable: true
                         checked: Math.round(element.scale * 100) === modelData
                         Accessible.role: Accessible.RadioButton
-                        Accessible.checkable: true
-                        Accessible.checked: checked
-                        onClicked: element.scale = modelData / 100
+                        onClicked: {
+                            element.scale = modelData / 100;
+                            checked = Qt.binding(() => Math.round(element.scale * 100) === modelData); // (the click has set it by hand)
+                        }
                         Accessible.name: text
                     }
                 }
