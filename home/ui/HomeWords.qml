@@ -200,7 +200,7 @@ QtObject {
     // the glyph of each page: one of the thin ones, that read well on a coloured square; the others have their category's
     readonly property var glyphs: ({
         kcm_fonts: "preferences-desktop-font", kcm_fontinst: "preferences-desktop-font", kcm_ngbluetooth: "network-bluetooth-symbolic", kcm_bluetooth: "network-bluetooth-symbolic",
-        kcm_ngnight: "weather-clear-night-symbolic", kcm_ngpower: "battery-symbolic", kcm_ngnotifications: "notifications-symbolic", kcm_ngpointer: "input-mouse-symbolic",
+        kcm_ngnight: "weather-clear-night-symbolic", kcm_ngpower: "battery-symbolic", kcm_ngnotifications: "notifications-symbolic", kcm_ngpointer: "input-mouse-symbolic", kcm_ngkeyboard: "input-keyboard-symbolic",
         kcm_mouse: "input-mouse-symbolic", kcm_touchpad: "input-touchpad-symbolic", kcm_printer_manager: "printer-symbolic", kcm_nglock: "system-lock-screen-symbolic",
         kcm_wallpaper: "preferences-desktop-wallpaper-symbolic", kcm_baloofile: "search-symbolic", kcm_plasmasearch: "search-symbolic", kcm_keys: "input-keyboard-symbolic",
         kcm_updates: "system-software-update-symbolic", kcm_users: "system-users-symbolic", kcm_ngcontrol: "checkmark-symbolic", kcm_clock: "preferences-system-time-symbolic", "kcm_about-distro": "help-about-symbolic"
