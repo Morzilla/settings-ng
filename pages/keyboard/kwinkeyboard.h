@@ -28,6 +28,8 @@ public:
     QString state() const;
     QList<Named> layouts() const;
     int current() const;
+    // it has been told to read its settings again, and has not said yet what it has
+    bool isReading() const;
     void ask();
     void use(int index);
 
@@ -35,6 +37,8 @@ Q_SIGNALS:
     void changed();
     // it has read its settings again, and now says what it has: it starts from the first layout then
     void readAgain();
+    // it has said what it has, when asked
+    void answered();
     // another layout, by the keys, the panel or this page
     void switched(int index);
 

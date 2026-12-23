@@ -56,6 +56,8 @@ KWinKeyboard::KWinKeyboard(QObject *parent)
             }
             Q_EMIT changed();
         } else {
+            // (one that has just started has read them, and is at the first layout)
+            m_again = true;
             ask();
         }
     });
@@ -124,6 +126,7 @@ void KWinKeyboard::said(bool there)
         if (std::exchange(m_again, false)) {
             Q_EMIT readAgain();
         }
+        Q_EMIT answered();
     } else {
         // (asked of the bus itself, which always answers)
         const auto *bus = QDBusConnection::sessionBus().interface();
@@ -159,6 +162,11 @@ void KWinKeyboard::use(int index)
 QString KWinKeyboard::state() const
 {
     return m_state;
+}
+
+bool KWinKeyboard::isReading() const
+{
+    return m_again;
 }
 
 QList<KWinKeyboard::Named> KWinKeyboard::layouts() const
