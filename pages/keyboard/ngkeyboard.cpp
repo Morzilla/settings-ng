@@ -78,16 +78,23 @@ NgKeyboard::NgKeyboard(QObject *parent, const KPluginMetaData &data)
 
     connect(&m_kwin, &KWinKeyboard::changed, this, &NgKeyboard::look);
     connect(&m_kwin, &KWinKeyboard::readAgain, this, &NgKeyboard::takeUp);
+    connect(&m_kwin, &KWinKeyboard::answered, this, &NgKeyboard::go);
     connect(&m_kwin, &KWinKeyboard::switched, this, [this](int index) {
         // (someone has changed it meanwhile: that is the one that is wanted now)
-        if (!m_keep.isEmpty() && m_units.value(index).id() != m_keep) {
+        if (!m_keep.isEmpty() && idAt(index) != m_keep) {
             m_keep.clear();
         }
     });
     m_keeping.setSingleShot(true);
     m_keeping.setInterval(2500);
     connect(&m_keeping, &QTimer::timeout, this, [this] {
+        // (KWin may take longer than this to read again and to answer: it is waited for, but not for ever)
+        if (!isBack() && ++m_waited < 6) {
+            m_keeping.start();
+            return;
+        }
         m_keep.clear();
+        m_due = false;
         look();
     });
     m_soon.setSingleShot(true);
@@ -156,6 +163,13 @@ void NgKeyboard::readFiles()
     look();
 }
 
+bool NgKeyboard::sameLayouts()
+{
+    const QList<Unit> seen = m_units;
+    readFiles();
+    return m_units == seen;
+}
+
 void NgKeyboard::readRest()
 {
     QFile panels(configPath(u"plasma-org.kde.plasma.desktop-appletsrc"_s));
@@ -202,21 +216,8 @@ QList<Unit> NgKeyboard::computers() const
     QList<Unit> units;
     for (qsizetype i = 0; i < now.size(); ++i) {
         Unit unit{now[i].code, {}, now[i].label};
-        const auto *layout = NgLayouts::named(NgLayouts::layouts(), now[i].code, now[i].name);
-        if (told.value(i).layout == now[i].code) {
-            unit.variant = told[i].variant;
-        }
-        if (layout) {
-            unit.variant = layout->variant;
-        } else if (told.value(i).layout != now[i].code) {
-            // (some layouts have a name in the list and another inside)
-            for (const NgLayouts::Layout &one : NgLayouts::layouts()) {
-                if (one.code == unit.layout && NgKeymap::nameOf(one.code, one.variant) == now[i].name) {
-                    unit.variant = one.variant;
-                    break;
-                }
-            }
-        }
+        const QString likely = told.value(i).layout == now[i].code ? told[i].variant : QString();
+        unit.variant = NgLayouts::variantOf(NgLayouts::layouts(), now[i].code, now[i].name, likely);
         units.append(unit);
     }
     return units;
@@ -232,6 +233,44 @@ QString NgKeyboard::nameOf(const Unit &unit) const
     return plain ? plain->name + u" ("_s + unit.variant + u')' : unit.id();
 }
 
+bool NgKeyboard::isAt(int place, const Unit &unit) const
+{
+    const auto now = m_kwin.layouts().value(place);
+    return !unit.layout.isEmpty() && now.code == unit.layout && NgLayouts::variantOf(NgLayouts::layouts(), now.code, now.name, unit.variant) == unit.variant;
+}
+
+int NgKeyboard::placeOf(const QString &id) const
+{
+    const auto one = std::find_if(m_units.cbegin(), m_units.cend(), [&id](const Unit &unit) {
+        return unit.id() == id;
+    });
+    if (one == m_units.cend()) {
+        return -1;
+    }
+    if (heard()) {
+        const int place = int(one - m_units.cbegin());
+        return place < Most ? place : -1;
+    }
+    for (int place = 0; place < m_kwin.layouts().size(); ++place) {
+        if (isAt(place, *one)) {
+            return place;
+        }
+    }
+    return -1;
+}
+
+QString NgKeyboard::idAt(int place) const
+{
+    // (while it is asked what it has read, what it said before does not count)
+    if (m_kwin.isReading() || heard()) {
+        return m_units.value(place).id();
+    }
+    const auto one = std::find_if(m_units.cbegin(), m_units.cend(), [this, place](const Unit &unit) {
+        return isAt(place, unit);
+    });
+    return one == m_units.cend() ? QString() : one->id();
+}
+
 bool NgKeyboard::heard() const
 {
     const auto now = m_kwin.layouts();
@@ -240,7 +279,7 @@ bool NgKeyboard::heard() const
         return false;
     }
     for (qsizetype i = 0; i < most; ++i) {
-        if (now[i].code != m_units[i].layout) {
+        if (!isAt(int(i), m_units[i])) {
             return false;
         }
     }
@@ -250,6 +289,9 @@ bool NgKeyboard::heard() const
 void NgKeyboard::look()
 {
     m_units = m_settings.units.isEmpty() ? computers() : m_settings.units;
+    if (m_kwin.state() == "none"_L1) {
+        m_wanted.clear(); // (it is too late for a click of then)
+    }
 
     // one that does not exist is enough for KWin to go by none of them
     m_broken = false;
@@ -324,21 +366,52 @@ QString NgKeyboard::currentId() const
 void NgKeyboard::keep(const QString &id)
 {
     m_keep = id;
+    m_waited = 0;
     m_keeping.start();
+}
+
+bool NgKeyboard::isBack() const
+{
+    if (m_due || m_kwin.isReading()) {
+        return false;
+    }
+    // (one that was taken away, or that KWin does not take, is not waited for)
+    const int place = placeOf(m_keep);
+    return m_broken || (heard() && (place < 0 || place == m_kwin.current()));
 }
 
 void NgKeyboard::takeUp()
 {
-    if (m_keep.isEmpty() || !heard()) {
+    if (!heard()) {
         return;
     }
-    const auto kept = std::find_if(m_units.cbegin(), m_units.cend(), [this](const Unit &unit) {
-        return unit.id() == m_keep;
-    });
-    const int index = int(kept - m_units.cbegin());
+    m_due = false;
+    if (m_keep.isEmpty()) {
+        return;
+    }
+    if (m_wanted == m_keep) {
+        m_wanted.clear();
+    }
+    const int place = placeOf(m_keep);
     // (more changes may follow, and at each it starts again from the first: it is not forgotten yet)
-    if (kept != m_units.cend() && index < Most && index != m_kwin.current()) {
-        m_kwin.use(index);
+    if (place >= 0 && place != m_kwin.current()) {
+        m_kwin.use(place);
+    }
+}
+
+void NgKeyboard::go()
+{
+    if (m_wanted.isEmpty()) {
+        return;
+    }
+    const QString id = std::exchange(m_wanted, QString());
+    const int place = placeOf(id);
+    if (place >= 0) {
+        m_kwin.use(place);
+    } else if (m_due) {
+        // (KWin has not read of it yet: when it has, it goes there)
+        keep(id);
+        look();
     }
 }
 
@@ -354,21 +427,17 @@ void NgKeyboard::failed(const QString &place, const QString &what)
 bool NgKeyboard::change(const QString &place, const QString &what, const QString &name, const std::function<bool()> &how)
 {
     const Undo step{place, what, name, words(), m_keep.isEmpty() ? currentId() : m_keep};
-    const bool done = how();
-    m_words = words();
-    if (!done) {
-        // (a part of it may have gone through)
-        if (m_words != step.before) {
-            putBack(step.before);
-            m_words = words();
-        }
+    if (!how()) {
+        // (if the file is not as it was all the same, "readFiles" shows how it is, and there is nothing to undo any more)
         readFiles();
         failed(place, u"write"_s);
         return false;
     }
+    m_words = words();
     m_error.clear();
     if (m_words != step.before) {
         m_undo.append(step);
+        m_due = true;
         keep(step.inUse);
         m_unheard.start();
     }
@@ -388,11 +457,13 @@ void NgKeyboard::use(int index)
     if (index < 0 || index >= m_units.size() || index >= Most || index == m_current || !m_instead.isEmpty()) {
         return;
     }
+    m_wanted = m_units[index].id();
     if (!m_keep.isEmpty()) {
-        keep(m_units[index].id());
+        keep(m_wanted);
         look();
     }
-    m_kwin.use(index);
+    // (it may still have them in the order of before: where this one is, is asked first)
+    m_kwin.ask();
 }
 
 bool NgKeyboard::add(const QString &code, const QString &variant)
@@ -411,7 +482,7 @@ bool NgKeyboard::add(const QString &code, const QString &variant)
 
 bool NgKeyboard::remove(int index)
 {
-    if (index < 0 || index >= m_units.size() || m_units.size() < 2) {
+    if (!sameLayouts() || index < 0 || index >= m_units.size() || m_units.size() < 2) {
         return false;
     }
     QList<Unit> units = m_units;
@@ -419,21 +490,24 @@ bool NgKeyboard::remove(int index)
     return changeUnits(u"removed"_s, nameOf(gone), units);
 }
 
-bool NgKeyboard::anyLatin(const QList<Unit> &units)
-{
-    return std::any_of(units.cbegin(), units.cbegin() + qMin<qsizetype>(units.size(), Most), [](const Unit &unit) {
-        return NgKeymap::writesLatin(unit.layout, unit.variant);
-    });
-}
-
 bool NgKeyboard::isOnlyLatin(int index) const
 {
-    if (index < 0 || index >= m_units.size() || !anyLatin(m_units)) {
+    if (index < 0 || index >= m_units.size()) {
         return false;
     }
     QList<Unit> units = m_units;
     units.removeAt(index);
-    return !anyLatin(units);
+    return losesLatin(m_units, units);
+}
+
+bool NgKeyboard::isLatinLostMoving(int from, int to) const
+{
+    if (from < 0 || to < 0 || from >= m_units.size() || to >= m_units.size()) {
+        return false;
+    }
+    QList<Unit> units = m_units;
+    units.move(from, to);
+    return losesLatin(m_units, units);
 }
 
 Unit NgKeyboard::latin() const
@@ -453,7 +527,7 @@ bool NgKeyboard::addLatin()
 
 bool NgKeyboard::move(int from, int to)
 {
-    if (from == to || from < 0 || to < 0 || from >= m_units.size() || to >= m_units.size()) {
+    if (!sameLayouts() || from == to || from < 0 || to < 0 || from >= m_units.size() || to >= m_units.size()) {
         return false;
     }
     QList<Unit> units = m_units;
@@ -463,6 +537,7 @@ bool NgKeyboard::move(int from, int to)
 
 bool NgKeyboard::mend()
 {
+    readFiles();
     QList<Unit> units;
     QStringList gone;
     for (const Unit &unit : std::as_const(m_units)) {
@@ -480,6 +555,8 @@ bool NgKeyboard::mend()
 
 bool NgKeyboard::setSwitchKeys(const QString &option)
 {
+    // (the others are written with it: as they are now, that may have changed a moment ago)
+    readFiles();
     if (option == switchKeys()) {
         return true;
     }
@@ -490,6 +567,7 @@ bool NgKeyboard::setSwitchKeys(const QString &option)
 
 bool NgKeyboard::setSwitchMode(const QString &mode)
 {
+    readFiles();
     if (mode == m_settings.switchMode) {
         return true;
     }
@@ -500,6 +578,7 @@ bool NgKeyboard::setSwitchMode(const QString &mode)
 
 bool NgKeyboard::setComposeKey(const QString &option)
 {
+    readFiles();
     if (option == composeKey()) {
         return true;
     }
@@ -510,6 +589,7 @@ bool NgKeyboard::setComposeKey(const QString &option)
 
 bool NgKeyboard::setCapsLock(const QString &what)
 {
+    readFiles();
     if (what == capsLock()) {
         return true;
     }
@@ -520,6 +600,8 @@ bool NgKeyboard::setCapsLock(const QString &what)
 
 bool NgKeyboard::undo()
 {
+    // (if the file is not as this page left it any more, there is nothing to undo: "readFiles" sees to it)
+    readFiles();
     if (m_undo.isEmpty()) {
         return false;
     }
@@ -531,6 +613,7 @@ bool NgKeyboard::undo()
     }
     m_words = words();
     m_error.clear();
+    m_due = true;
     keep(step.inUse);
     m_unheard.start();
     readFiles();

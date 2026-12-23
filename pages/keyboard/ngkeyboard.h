@@ -126,6 +126,8 @@ public:
     // the computer's own, or English
     Q_INVOKABLE bool addLatin();
     Q_INVOKABLE bool move(int from, int to);
+    // moved so, none of those in use would write from a to z any more
+    Q_INVOKABLE bool isLatinLostMoving(int from, int to) const;
     // the ones that do not exist go; if there is no other, the computer's own takes their place
     Q_INVOKABLE bool mend();
     Q_INVOKABLE bool setSwitchKeys(const QString &option);
@@ -159,6 +161,8 @@ private:
     };
 
     void readFiles();
+    // reads the files again, that may have changed a moment ago; false: the languages are not the ones one was seeing
+    bool sameLayouts();
     void readRest();
     void askLogin();
     // the list to start from: the user's, or the computer's own
@@ -166,7 +170,6 @@ private:
     void look();
     QString nameOf(const NgKeyRules::Unit &unit) const;
     QString currentId() const;
-    static bool anyLatin(const QList<NgKeyRules::Unit> &units);
     NgKeyRules::Unit latin() const;
     // writes with "how", and keeps what was there for "Undo"
     bool change(const QString &place, const QString &what, const QString &name, const std::function<bool()> &how);
@@ -175,7 +178,16 @@ private:
     // after KWin has read again it starts from the first layout: back to the one that was in use
     void keep(const QString &id);
     void takeUp();
+    // KWin has read again, and is at the one that was in use
+    bool isBack() const;
+    // goes to the one that was clicked
+    void go();
     bool heard() const;
+    bool isAt(int place, const NgKeyRules::Unit &unit) const;
+    // where KWin has it now, whatever the order here; -1: it has not
+    int placeOf(const QString &id) const;
+    // which one KWin has there
+    QString idAt(int place) const;
     bool writeHeld(const QString &place, const QString &key, const QString &value);
     bool flush();
 
@@ -201,6 +213,10 @@ private:
     QList<Undo> m_undo;
     QVariantMap m_error;
     QString m_keep;
+    // KWin is to read again what was written
+    bool m_due = false;
+    int m_waited = 0;
+    QString m_wanted;
     QTimer m_keeping;
     QTimer m_soon;
     QTimer m_later;

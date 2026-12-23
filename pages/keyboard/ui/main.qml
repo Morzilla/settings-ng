@@ -256,8 +256,7 @@ NgPage {
                         return;
                     }
                     if (kcm.isOnlyLatin(index)) {
-                        ask.byKeys = byKeys;
-                        ask.id = kcm.layouts[index].id;
+                        ask.about(index, -1, byKeys);
                         return;
                     }
                     take(index, byKeys);
@@ -272,9 +271,16 @@ NgPage {
                         Qt.callLater(() => list.itemAt(next)?.takeFocus());
                     }
                 }
-                function goTo(from, by) {
-                    if (kcm.move(from, from + by)) {
-                        list.itemAt(from + by)?.takeHandle();
+                function move(from, to, byKeys) {
+                    if (kcm.isLatinLostMoving(from, to)) {
+                        ask.about(from, to, byKeys);
+                        return;
+                    }
+                    place(from, to, byKeys);
+                }
+                function place(from, to, byKeys) {
+                    if (kcm.move(from, to) && byKeys) {
+                        list.itemAt(to)?.takeHandle();
                     }
                 }
                 Repeater {
@@ -295,10 +301,10 @@ NgPage {
                             const from = rows.from, to = rows.to;
                             rows.from = -1;
                             if (from >= 0 && to >= 0 && from !== to) {
-                                kcm.move(from, to);
+                                rows.move(from, to, false);
                             }
                         }
-                        onMoved: by => rows.goTo(index, by)
+                        onMoved: by => rows.move(index, index + by, true)
                         onStepped: by => rows.step(index, by)
                         onRemoved: (byKeys, at) => rows.remove(index, byKeys, at)
                         // (the others make room for it)
@@ -321,12 +327,19 @@ NgPage {
                 id: ask
                 property string id
                 property bool byKeys
+                // the place it would go to; -1: it would be taken away
+                property int to: -1
+                function about(index, to, byKeys) {
+                    ask.byKeys = byKeys;
+                    ask.to = to;
+                    ask.id = kcm.layouts[index].id;
+                }
                 readonly property int index: kcm.layouts.findIndex(layout => layout.id === id)
                 // (the languages may change meanwhile)
                 Connections {
                     target: kcm
                     function onChanged() {
-                        if (ask.id.length > 0 && !kcm.isOnlyLatin(ask.index)) {
+                        if (ask.id.length > 0 && !(ask.to < 0 ? kcm.isOnlyLatin(ask.index) : kcm.isLatinLostMoving(ask.index, ask.to))) {
                             ask.id = "";
                         }
                     }
@@ -341,26 +354,35 @@ NgPage {
                     }
                 }
                 tint: root.look.bad
-                text: root.t("Only “%1” writes the letters from a to z: without it, when the screen is locked, you cannot type a password that has them.", "Solo «%1» scrive le lettere dalla a alla z: senza, a schermo bloccato non puoi scrivere una password che le contiene.").arg(kcm.layouts[index]?.name ?? "")
+                text: to >= 0 ? root.t("In this order none of the first %1 languages writes the letters from a to z: when the screen is locked, you cannot type a password that has them.", "In quest'ordine nessuna delle prime %1 lingue scrive le lettere dalla a alla z: a schermo bloccato non puoi scrivere una password che le contiene.").arg(kcm.most)
+                    : root.t("Only “%1” writes the letters from a to z: without it, when the screen is locked, you cannot type a password that has them.", "Solo «%1» scrive le lettere dalla a alla z: senza, a schermo bloccato non puoi scrivere una password che le contiene.").arg(kcm.layouts[index]?.name ?? "")
                 QQC2.Button {
                     id: keepIt
-                    text: root.t("Keep it", "Tienila")
+                    text: ask.to < 0 ? root.t("Keep it", "Tienila") : root.t("Leave it where it is", "Lasciala dov'è")
                     Keys.onReturnPressed: click()
                     Keys.onEnterPressed: click()
                     onClicked: {
-                        const back = visualFocus ? ask.index : -1;
+                        const back = list.itemAt(visualFocus ? ask.index : -1), moving = ask.to >= 0;
                         ask.id = "";
-                        list.itemAt(back)?.takeFocus();
+                        if (moving) {
+                            back?.takeHandle();
+                        } else {
+                            back?.takeFocus();
+                        }
                     }
                 }
                 QQC2.Button {
-                    text: root.t("Remove it anyway", "Toglila lo stesso")
+                    text: ask.to < 0 ? root.t("Remove it anyway", "Toglila lo stesso") : root.t("Move it anyway", "Spostala lo stesso")
                     Keys.onReturnPressed: click()
                     Keys.onEnterPressed: click()
                     onClicked: {
-                        const gone = ask.index, byKeys = visualFocus;
+                        const index = ask.index, to = ask.to, byKeys = visualFocus;
                         ask.id = "";
-                        rows.take(gone, byKeys);
+                        if (to < 0) {
+                            rows.take(index, byKeys);
+                        } else {
+                            rows.place(index, to, byKeys);
+                        }
                     }
                 }
             }
