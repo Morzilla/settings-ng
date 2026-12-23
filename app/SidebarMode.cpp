@@ -310,8 +310,9 @@ void SidebarMode::loadModule(const QModelIndex &activeModule, const QStringList 
     }
 
     // If we are trying to load a module already open
-    // (Settings NG: by its id too, since a page of ours and KDE's own may call themselves the same)
-    if (mi->name() == d->moduleView->activeModuleName() && mi->metaData().pluginId() == d->moduleView->activeModuleMetadata().pluginId()) {
+    // (Settings NG: by its id, since a page of ours and KDE's own may call themselves the same, and the sidebar has names of its own)
+    const QString wanted = mi->metaData().pluginId();
+    if (wanted == d->moduleView->activeModuleMetadata().pluginId() && (!wanted.isEmpty() || mi->name() == d->moduleView->activeModuleName())) {
         const QVariantList variantArgs(args.cbegin(), args.cend());
         d->moduleView->requestActivation(variantArgs);
         return;

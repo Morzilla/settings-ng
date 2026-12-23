@@ -364,6 +364,8 @@ bool NgNight::wrote(bool done)
     m_error = done ? QString() : u"write"_s;
     if (done) {
         m_unheard.start();
+    } else {
+        m_unheard.stop(); // (what an earlier change waits for is not to hide this)
     }
     readFiles();
     return done;
@@ -387,6 +389,7 @@ QString NgNight::setHour(bool evening, const QString &typed, const QString &othe
     if (!time.isValid()) {
         return u"unclear"_s;
     }
+    m_settings = read(); // (the other hour may have been changed elsewhere a moment ago)
     const auto hours = hoursWith(m_settings, evening, time, other.isEmpty() ? QTime() : timeFrom(other, twelve(), !evening));
     if (!hours) {
         return u"close"_s;
