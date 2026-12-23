@@ -56,6 +56,11 @@ Settings read(const System &system);
 
 QList<Unit> unitsFrom(const QString &layouts, const QString &variants, const QString &labels = QString());
 
+// one of those KWin goes by writes the letters from a to z
+bool anyLatin(const QList<Unit> &units);
+// there was one, and there would be none any more
+bool losesLatin(const QList<Unit> &before, const QList<Unit> &after);
+
 // --- the options, as "compose:ralt,caps:escape"
 
 QStringList split(const QString &options);

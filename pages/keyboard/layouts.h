@@ -43,6 +43,8 @@ const QList<Layout> &layouts();
 const Layout *find(const QList<Layout> &all, const QString &code, const QString &variant);
 // the one KWin calls "longName"; nullptr: none, or more than one
 const Layout *named(const QList<Layout> &all, const QString &code, const QString &longName);
+// the variant of "code" that KWin calls "longName"; "likely" if it is that one, or if the name tells nothing
+QString variantOf(const QList<Layout> &all, const QString &code, const QString &longName, const QString &likely);
 
 // best first; no text: the ones of "language" and "country" ("it", "IT"), then the commonest
 QList<const Layout *> search(const QList<Layout> &all, const QString &text, const QString &language, const QString &country, int most = 40);

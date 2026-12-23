@@ -254,8 +254,15 @@ bool writesLatin(const QString &layout, const QString &variant)
 
 QString nameOf(const QString &layout, const QString &variant)
 {
+    static QHash<QString, QString> known;
+    const QString id = layout + u'(' + variant;
+    if (const auto one = known.constFind(id); one != known.constEnd()) {
+        return *one;
+    }
     const Keymap map = make(layout, variant);
-    return map ? QString::fromUtf8(xkb_keymap_layout_get_name(map.get(), 0)) : QString();
+    const QString name = map ? QString::fromUtf8(xkb_keymap_layout_get_name(map.get(), 0)) : QString();
+    known.insert(id, name);
+    return name;
 }
 
 QStringList lost(const QString &layout, const QString &variant, const QStringList &before, const QStringList &after)
