@@ -9,10 +9,21 @@
 
 using namespace Qt::StringLiterals;
 
+namespace
+{
+constexpr int Neutral = 6500; // (kelvin: KWin leaves the colours as they are)
+}
+
 NightLight::NightLight(QObject *parent)
     : QObject(parent)
 {
     connect(&m_kwin, &KWinLight::changed, this, &NightLight::look);
+    // (at each step while the colours change: told only when they are warm no more, or are again)
+    connect(&m_kwin, &KWinLight::warmthSaid, this, [this] {
+        if (warm() != m_warm) {
+            look();
+        }
+    });
     // (what it is doing goes by the clock too)
     m_minute.setInterval(20000);
     connect(&m_minute, &QTimer::timeout, this, &NightLight::changed);
@@ -49,6 +60,7 @@ void NightLight::look()
         }
         m_seen = enabled;
     }
+    m_warm = warm();
     Q_EMIT changed();
 }
 
@@ -103,8 +115,8 @@ QString NightLight::until() const
 
 bool NightLight::warm() const
 {
-    static const QStringList all{u"always"_s, u"warming"_s, u"night"_s};
-    return all.contains(doing());
+    const int kelvin = m_kwin.working() ? m_kwin.values().value(u"currentTemperature"_s).toInt() : 0;
+    return kelvin > 0 && kelvin < Neutral;
 }
 
 bool NightLight::locked() const

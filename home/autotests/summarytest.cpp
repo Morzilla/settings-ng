@@ -6,6 +6,7 @@
 // system's: the computer's own are never asked, nor changed.
 #include "attention.h"
 #include "brightness.h"
+#include "changes.h"
 #include "checks.h"
 #include "computer.h"
 #include "kwinlight.h"
@@ -46,6 +47,9 @@ public:
     bool refuse = false;
     bool hold = false; // (the answer waits)
     QList<std::pair<QDBusMessage, int>> held;
+    bool holdSecond = false; // (what the second screen says of itself waits)
+    QList<QDBusMessage> heldSecond;
+    int configured = 0; // (who locks the screen was told to read its settings)
     QList<int> asked;
     QList<uint> flags;
     QVariantMap light;
@@ -94,6 +98,10 @@ public:
                 map = {{u"DisplaysDBusNames"_s, displays}};
             } else if (of == "org.kde.ScreenBrightness.Display"_L1) {
                 const bool own = message.path().endsWith("display0"_L1);
+                if (!own && holdSecond) {
+                    heldSecond.append(message);
+                    return true;
+                }
                 map = {{u"Label"_s, own ? u"Pannello"_s : u"Dell"_s}, {u"IsInternal"_s, own}, {u"MaxBrightness"_s, 10000}, {u"Brightness"_s, own ? value : 5000}};
             } else if (of == "org.kde.KWin.NightLight"_L1) {
                 map = light;
@@ -122,6 +130,10 @@ public:
                 return true;
             }
             value = std::max(least, wanted);
+            return connection.send(message.createReply());
+        }
+        if (message.member() == "configure"_L1) {
+            ++configured;
             return connection.send(message.createReply());
         }
         if (message.member() == "Entries"_L1) {
@@ -153,6 +165,13 @@ class SummaryTest : public QObject
         QFile file(in(path));
         QVERIFY(file.open(QIODevice::WriteOnly));
         file.write(data);
+    }
+    // (nothing can be saved: as with a full disk)
+    bool readOnly(bool on) const
+    {
+        const QString file = in(u"config/"_s) + KSharedConfig::openConfig()->name();
+        const auto open = QFile::ReadOwner | QFile::WriteOwner;
+        return QFile::setPermissions(file, on ? QFile::ReadOwner : open) && QFile::setPermissions(in(u"config"_s), on ? QFile::ReadOwner | QFile::ExeOwner : open | QFile::ExeOwner);
     }
     QDBusConnection fake() const
     {
@@ -190,6 +209,7 @@ private Q_SLOTS:
         qputenv("DBUS_SESSION_BUS_ADDRESS", address);
         qputenv("DBUS_SYSTEM_BUS_ADDRESS", address);
         qputenv("XDG_CONFIG_HOME", QFile::encodeName(in(u"config"_s)));
+        qputenv("XDG_CONFIG_DIRS", QFile::encodeName(in(u"system"_s)));
         qputenv("XDG_DATA_HOME", QFile::encodeName(in(u"data"_s)));
         QVERIFY(QDir().mkpath(in(u"config"_s)));
         QDBusConnection connection = QDBusConnection::connectToBus(QString::fromLatin1(address), u"fake"_s);
@@ -304,6 +324,36 @@ private Q_SLOTS:
         QVERIFY(!net.on());
         m_fake.tellWifi(true);
         QTRY_VERIFY(net.on() && !net.failed());
+
+        // another choice while a password is being typed: it waits for the answer, or the first could be done last
+        net.turn(false);
+        QTRY_COMPARE(m_fake.wifiAsked.size(), 1);
+        net.turn(true);
+        m_fake.tellWifi(true); // (as it was: that is no answer)
+        QTest::qWait(600);
+        QCOMPARE(m_fake.wifiAsked.size(), 1);
+        QVERIFY(net.on() && net.changing());
+        m_fake.wifi = false;
+        fake().send(m_fake.wifiAsked.takeFirst().createReply());
+        QTRY_COMPARE(m_fake.wifiAsked.size(), 1);
+        QCOMPARE(m_fake.wifiAsked.constFirst().arguments().at(2).value<QDBusVariant>().variant(), QVariant(true));
+        // and that one is refused
+        fake().send(m_fake.wifiAsked.takeFirst().createErrorReply(QDBusError::AccessDenied, u"no"_s));
+        QTRY_VERIFY(net.failed());
+        QTRY_VERIFY(!net.on());
+        QTest::qWait(600);
+        QVERIFY(net.failed() && !net.changing());
+
+        // the first is refused, and it is as wanted already: nothing more to ask
+        m_fake.tellWifi(true);
+        QTRY_VERIFY(net.on() && !net.failed());
+        net.turn(false);
+        QTRY_COMPARE(m_fake.wifiAsked.size(), 1);
+        net.turn(true);
+        fake().send(m_fake.wifiAsked.takeFirst().createErrorReply(QDBusError::AccessDenied, u"no"_s));
+        QTRY_VERIFY(!net.changing());
+        QVERIFY(net.on() && !net.failed());
+        QVERIFY(m_fake.wifiAsked.isEmpty());
         fake().unregisterService(u"org.freedesktop.NetworkManager"_s);
     }
 
@@ -372,6 +422,31 @@ private Q_SLOTS:
         QTRY_COMPARE(brightness.percent(), 90);
         QVERIFY(!brightness.failed());
 
+        // refused, but another one had been asked for meanwhile: that one is done
+        m_fake.hold = true;
+        m_fake.asked.clear();
+        brightness.set(50);
+        QTRY_COMPARE(m_fake.held.size(), 1);
+        brightness.set(75);
+        m_fake.hold = false;
+        fake().send(m_fake.held.takeFirst().first.createErrorReply(QDBusError::Failed, u"no"_s));
+        QTRY_COMPARE(m_fake.asked, (QList<int>{5000, 7500}));
+        QTest::qWait(150);
+        QCOMPARE(brightness.percent(), 75);
+        QVERIFY(!brightness.failed());
+
+        // the keys of the computer while the other screen is still being asked: what this one had answered is old
+        m_fake.holdSecond = true;
+        brightness.refresh();
+        QTRY_COMPARE(m_fake.heldSecond.size(), 1);
+        QTest::qWait(100);
+        m_fake.tell(2000);
+        QTRY_COMPARE(brightness.percent(), 20);
+        m_fake.holdSecond = false;
+        fake().send(m_fake.heldSecond.takeFirst().createReply(QVariantMap{{u"Label"_s, u"Altro"_s}, {u"MaxBrightness"_s, 10000}, {u"Brightness"_s, 5000}}));
+        QTRY_COMPARE(brightness.screens().at(1).toMap().value(u"label"_s).toString(), u"Altro"_s);
+        QCOMPARE(brightness.percent(), 20);
+
         // the screen goes and comes back while the answer is on its way: nothing is asked of it that nobody wants
         m_fake.asked.clear();
         m_fake.hold = true;
@@ -437,8 +512,28 @@ private Q_SLOTS:
         signal.setArguments({u"org.kde.KWin.NightLight"_s, QVariantMap{{u"enabled"_s, true}}, QStringList()});
         fake().send(signal);
         QTRY_VERIFY(!nobody.changing());
-        QVERIFY(nobody.on() && nobody.warm());
+        QVERIFY(nobody.on() && !nobody.warm());
         QCOMPARE(nobody.error(), QString());
+        // warm by what is on the screen, told once and not at each step: in the morning it stays so for a while
+        QSignalSpy told(&nobody, &NightLight::changed);
+        const auto warmth = [&](uint kelvin, const QVariantMap &others = {}) {
+            QVariantMap values{{u"currentTemperature"_s, kelvin}};
+            values.insert(others);
+            signal.setArguments({u"org.kde.KWin.NightLight"_s, values, QStringList()});
+            fake().send(signal);
+        };
+        warmth(6000);
+        QTRY_VERIFY(nobody.warm());
+        QCOMPARE(told.size(), 1);
+        warmth(5000);
+        QTest::qWait(100);
+        QCOMPARE(told.size(), 1);
+        const qint64 seconds = QDateTime::currentSecsSinceEpoch();
+        warmth(5500, {{u"daylight"_s, true}, {u"previousTransitionDateTime"_s, qulonglong(seconds - 60)}, {u"previousTransitionDuration"_s, 1'800'000u}});
+        QTRY_COMPARE(nobody.doing(), u"cooling"_s);
+        QVERIFY(nobody.warm());
+        warmth(6500);
+        QTRY_VERIFY(!nobody.warm());
 
         // written, but KWin does not follow
         nobody.turn(false);
@@ -535,6 +630,52 @@ private Q_SLOTS:
         QVERIFY(NgChecks::setIgnored(u"bluetooth"_s, false));
         attention.check();
         QTRY_COMPARE_WITH_TIMEOUT(attention.total(), total + 1, 6000);
+
+        // "Undo" that cannot be written is told, and can be tried again
+        attention.ignore(u"bluetooth"_s);
+        QVERIFY(readOnly(true));
+        attention.takeBack();
+        const bool still = attention.stillIgnored();
+        const QString just = attention.justIgnored();
+        QVERIFY(readOnly(false));
+        QVERIFY(still);
+        QCOMPARE(just, u"bluetooth"_s);
+        attention.takeBack();
+        QVERIFY(!attention.stillIgnored());
+        QCOMPARE(attention.justIgnored(), QString());
+        QVERIFY(!NgChecks::ignored().contains(u"bluetooth"_s));
+    }
+
+    void solvedButNotWritten()
+    {
+        const auto clear = qScopeGuard([this] {
+            readOnly(false);
+            for (const QString &key : NgChecks::ignored()) {
+                NgChecks::setIgnored(key, false);
+            }
+        });
+        const auto written = [] {
+            return KConfig(KSharedConfig::openConfig()->name(), KConfig::SimpleConfig).group(u"Checkup"_s).readEntry("Ignored", QStringList());
+        };
+        for (const QString &key : NgChecks::ignored()) {
+            QVERIFY(NgChecks::setIgnored(key, false));
+        }
+        QVERIFY(NgChecks::setIgnored(u"search"_s, true));
+        QVERIFY(NgChecks::setIgnored(u"battery"_s, true));
+        const QVariantMap bad{{u"ok"_s, false}};
+        const QVariantMap good{{u"ok"_s, true}};
+        QVERIFY(readOnly(true));
+        QCOMPARE(NgChecks::stillIgnored({{u"search"_s, good}, {u"battery"_s, bad}}), QStringList{u"battery"_s});
+        QCOMPARE(written().size(), 2);
+        // off again before it could be written: it is told
+        QCOMPARE(NgChecks::stillIgnored({{u"search"_s, bad}, {u"battery"_s, bad}}), QStringList{u"battery"_s});
+        QCOMPARE(NgChecks::ignored(), QStringList{u"battery"_s});
+        QVERIFY(readOnly(false));
+        QCOMPARE(NgChecks::stillIgnored({{u"search"_s, bad}, {u"battery"_s, bad}}), QStringList{u"battery"_s});
+        QCOMPARE(written(), QStringList{u"battery"_s});
+        // and it can be ignored anew
+        QVERIFY(NgChecks::setIgnored(u"search"_s, true));
+        QCOMPARE(NgChecks::stillIgnored({{u"search"_s, bad}, {u"battery"_s, bad}}), (QStringList{u"battery"_s, u"search"_s}));
     }
 
     void lockPutRight()
@@ -554,9 +695,20 @@ private Q_SLOTS:
         QCOMPARE(attention.good(), good);
         QVERIFY(!attention.facts().contains(u"bluetooth"_s));
         attention.tellBluetooth(false, false);
+        // written, but nobody who locks the screen has read it
+        attention.act(u"lock"_s);
+        QTRY_COMPARE_WITH_TIMEOUT(attention.outcome().value(u"result"_s).toString(), u"unsure"_s, 6000);
+        QVERIFY(keysOf(attention.items(), u"key"_s).contains(u"lock"_s));
+        QCOMPARE(attention.good(), good);
+        QVERIFY(fake().registerService(u"org.kde.screensaver"_s));
+        const auto gone = qScopeGuard([this] {
+            fake().unregisterService(u"org.kde.screensaver"_s);
+        });
+        put(u"config/kscreenlockerrc"_s, "[Daemon]\nAutolock=false\nTimeout=0\n");
         attention.act(u"lock"_s);
         QCOMPARE(attention.acting(), u"lock"_s);
         QTRY_COMPARE_WITH_TIMEOUT(attention.outcome().value(u"result"_s).toString(), u"done"_s, 6000);
+        QCOMPARE(m_fake.configured, 1);
         QCOMPARE(attention.outcome().value(u"key"_s).toString(), u"lock"_s);
         QCOMPARE(attention.acting(), QString());
         QCOMPARE(attention.good(), good + 1);
@@ -603,6 +755,25 @@ private Q_SLOTS:
         // and taken back once more
         items = RecentChanges::pick({entry(6, u"B"_s, u"now"_s, 2), entry(5, u"B"_s, u"back"_s, 4), entry(4, u"B"_s, u"now"_s, 2), entry(2, u"B"_s, u"back"_s)}, 2);
         QCOMPARE(items.at(0).toMap().value(u"with"_s).toLongLong(), 6);
+
+        // put back by force, over something chosen in between: taking that back would set that again, not this
+        const auto values = [](QJsonObject entry, const QString &before, const QString &after) {
+            QJsonObject change = entry[u"changes"_s].toArray().at(0).toObject();
+            change[u"before"_s] = QJsonArray{before};
+            change[u"after"_s] = QJsonArray{after};
+            entry[u"changes"_s] = QJsonArray{change};
+            return entry;
+        };
+        const auto picked = [&values](const QString &between) {
+            const QJsonArray list{values(json(3, u"FocusPolicy"_s, u"now"_s, 1), between, u"ClickToFocus"_s), values(json(1, u"FocusPolicy"_s, u"back"_s), u"ClickToFocus"_s, u"FocusFollowsMouse"_s)};
+            return RecentChanges::pick(NgChanges::entries(QString::fromUtf8(QJsonDocument(list).toJson())), 2);
+        };
+        items = picked(u"FocusFollowsMouse"_s);
+        QCOMPARE(actions(items), QStringList{u"redo"_s});
+        items = picked(u"FocusUnderMouse"_s);
+        QCOMPARE(ids(items), QStringList{u"1"_s});
+        QCOMPARE(actions(items), QStringList{u"look"_s});
+        QCOMPARE(items.at(0).toMap().value(u"with"_s).toLongLong(), 0);
 
         // put back by hand: there is no undo to take back
         items = RecentChanges::pick({entry(2, u"B"_s, u"back"_s)}, 2);
@@ -704,6 +875,16 @@ private Q_SLOTS:
         QCOMPARE(name({in(u"two"_s)}), u"Volpe"_s);
         QCOMPARE(name({in(u"one"_s), in(u"two"_s)}), u"Leone"_s); // (what is gone, or is not a name, is passed over)
         QCOMPARE(name({in(u"none"_s)}), QString());
+        // taken away by the user, though the system still has it: the next one
+        put(u"own/fox.desktop"_s, "[Desktop Entry]\nType=Application\nName=Volpe\nHidden=true\n");
+        put(u"three"_s, "[Default Applications]\nx-scheme-handler/https=fox.desktop;lion.desktop\n");
+        QCOMPARE(PageValues::browser({in(u"three"_s)}, {in(u"own"_s), in(u"apps"_s)}).value(u"name"_s).toString(), u"Leone"_s);
+        // no longer for these addresses, as a list that decides first says; its own defaults hold all the same
+        put(u"four"_s, "[Added Associations]\nx-scheme-handler/https=fox.desktop\n[Removed Associations]\nx-scheme-handler/https=fox.desktop\n");
+        QCOMPARE(name({in(u"four"_s), in(u"three"_s)}), u"Leone"_s);
+        QCOMPARE(name({in(u"two"_s), in(u"four"_s)}), u"Volpe"_s);
+        put(u"kde-mimeapps.list"_s, "[Added Associations]\nx-scheme-handler/https=fox.desktop\n[Removed Associations]\nx-scheme-handler/https=lion.desktop\n");
+        QCOMPARE(name({in(u"kde-mimeapps.list"_s), in(u"one"_s)}), u"Leone"_s);
         QVERIFY(PageValues::browser({}, folders).isEmpty());
     }
 };

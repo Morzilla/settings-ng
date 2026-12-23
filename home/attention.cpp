@@ -107,6 +107,11 @@ QString Attention::justIgnored() const
     return m_justIgnored;
 }
 
+bool Attention::stillIgnored() const
+{
+    return m_stillIgnored;
+}
+
 QVariantMap Attention::facts() const
 {
     return m_facts;
@@ -169,14 +174,20 @@ void Attention::check()
     });
 }
 
-void Attention::read(const QVariantMap &facts)
+void Attention::read(const QVariantMap &found)
 {
+    QVariantMap facts = found;
+    // (the fact is what is written: until who locks the screen has read it, all is as it was)
+    if (m_acting == "lock"_L1 && !m_lockHeard) {
+        facts.insert(m_acting, m_facts.value(m_acting));
+    }
     const bool news = facts != m_facts;
     const QStringList ignored = NgChecks::stillIgnored(facts); // (it may have been changed in the page "Check-up")
     const bool otherIgnored = ignored != m_ignored;
     m_ignored = ignored;
     if (!m_ignored.contains(m_justIgnored)) {
         m_justIgnored.clear();
+        m_stillIgnored = false;
     }
     const bool first = !std::exchange(m_ready, true);
     m_facts = facts;
@@ -241,7 +252,11 @@ void Attention::act(const QString &key)
     } else if (action == "updates"_L1) {
         launch(key, UpdatesProgram, {u"--mode"_s, u"update"_s});
     } else if (action == "fix"_L1) {
-        if (!(key == "lock"_L1 ? NgChecks::turnOnScreenLock() : NgChecks::turnOnNightLight())) {
+        m_lockHeard = false;
+        const auto heard = [this](bool heard) {
+            m_lockHeard = heard;
+        };
+        if (!(key == "lock"_L1 ? NgChecks::turnOnScreenLock(this, heard) : NgChecks::turnOnNightLight())) {
             end(key, u"failed"_s);
             check();
             return;
@@ -268,6 +283,7 @@ void Attention::ignore(const QString &key)
     }
     m_ignored = NgChecks::ignored();
     m_justIgnored = key;
+    m_stillIgnored = false;
     if (m_outcome.value(u"key"_s) == key) {
         m_outcome.clear();
     }
@@ -276,11 +292,15 @@ void Attention::ignore(const QString &key)
 
 void Attention::takeBack()
 {
-    if (!m_justIgnored.isEmpty() && NgChecks::setIgnored(m_justIgnored, false)) {
+    if (m_justIgnored.isEmpty()) {
+        return;
+    }
+    m_stillIgnored = !NgChecks::setIgnored(m_justIgnored, false);
+    if (!m_stillIgnored) {
         m_ignored = NgChecks::ignored();
         m_justIgnored.clear();
-        Q_EMIT changed();
     }
+    Q_EMIT changed();
 }
 
 void Attention::dismiss()
@@ -288,6 +308,7 @@ void Attention::dismiss()
     if (!m_outcome.isEmpty() || !m_justIgnored.isEmpty()) {
         m_outcome.clear();
         m_justIgnored.clear();
+        m_stillIgnored = false;
         Q_EMIT changed();
     }
 }

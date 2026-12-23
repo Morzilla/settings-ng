@@ -43,6 +43,14 @@ export function nameOf(audio, deviceClass, icon, appearance) {
     return byIcon[icon] ?? ({ 1: "phone", 2: "computer", 5: "screen" })[look] ?? ({ 1: "computer", 2: "phone" })[major] ?? "other";
 }
 
+// whether it is used to point or type (as BluetoothDevice::isInput)
+export function isInput(deviceClass, icon, appearance) {
+    if (icon.startsWith("input-")) {
+        return icon !== "input-gaming";
+    }
+    return (((deviceClass >> 8) & 0x1f) === 5 && (deviceClass & 0xc0) !== 0) || [0x3c1, 0x3c2, 0x3c5].includes(appearance);
+}
+
 export function kindOf(audio, deviceClass, icon, appearance) {
     return kinds[nameOf(audio, deviceClass, icon, appearance)];
 }

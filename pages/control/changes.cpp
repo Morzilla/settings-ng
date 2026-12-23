@@ -5,8 +5,10 @@
 #include "changes.h"
 #include "history.h"
 #include "names.h"
+#include "policy.h"
 
 #include <QDateTime>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -15,6 +17,23 @@
 #include <algorithm>
 
 using namespace Qt::StringLiterals;
+
+namespace
+{
+bool isExact(const NgHistory::Entry &undo, const QHash<qint64, NgHistory::Entry> &all)
+{
+    // (an undo of an undo goes with the first change)
+    NgHistory::Entry first = undo;
+    for (qsizetype steps = all.size(); steps > 0 && first.undoOf > 0 && all.contains(first.undoOf); --steps) {
+        first = all.value(first.undoOf);
+    }
+    return first.id == undo.id || std::all_of(first.changes.cbegin(), first.changes.cend(), [&undo](const NgHistory::Change &change) {
+        return change.companion || std::any_of(undo.changes.cbegin(), undo.changes.cend(), [&change](const NgHistory::Change &back) {
+            return back.file == change.file && back.group == change.group && back.key == change.key && NgHistory::Policy::isSame(change.file, change.group, back.before, change.after);
+        });
+    });
+}
+}
 
 namespace NgChanges
 {
@@ -31,8 +50,13 @@ QVariantList entries(const QString &json)
 {
     QVariantList entries;
     const QJsonArray list = QJsonDocument::fromJson(json.toUtf8()).array();
+    QHash<qint64, NgHistory::Entry> kept;
     for (const QJsonValue &json : list) {
         const NgHistory::Entry entry = NgHistory::entryFromJson(json.toObject());
+        kept.insert(entry.id, entry);
+    }
+    for (const QJsonValue &json : list) {
+        const NgHistory::Entry entry = kept.value(json["id"_L1].toInteger());
         // the one that says most first; the same thing twice (the theme's files and the user's own) once
         QList<QVariantMap> all;
         for (const NgHistory::Change &change : entry.changes) {
@@ -60,6 +84,7 @@ QVariantList entries(const QString &json)
             {u"undoOf"_s, entry.undoOf},
             {u"state"_s, json["state"_L1].toString()},
             {u"undoable"_s, json["undoable"_L1].toBool()},
+            {u"exact"_s, isExact(entry, kept)},
             {u"changes"_s, shown},
         });
     }

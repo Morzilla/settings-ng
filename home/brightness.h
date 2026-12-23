@@ -8,6 +8,8 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+#include <memory>
+
 // How bright the screens are, on PowerDevil's service (org.kde.ScreenBrightness): for the home's slider. It follows what
 // others change, and says what was read, not what was asked for.
 class Brightness : public QObject
@@ -74,10 +76,15 @@ private Q_SLOTS:
 private:
     void send(const QString &id);
     void readBack(const QString &id, int asked);
+    static Screen *find(QList<Screen> &screens, const QString &id);
     Screen *find(const QString &id);
+    // what was said of a screen just now; most, if not below zero, too
+    void take(const QString &id, int now, int most = -1);
     void put(QList<Screen> screens);
 
     QList<Screen> m_screens;
+    // the answers of the last refresh(), until they have all come
+    std::shared_ptr<QList<Screen>> m_coming;
     QString m_current;
     int m_turn = 0;
     bool m_failed = false;

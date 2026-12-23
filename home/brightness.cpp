@@ -9,8 +9,6 @@
 #include <QDBusReply>
 #include <QDBusServiceWatcher>
 
-#include <memory>
-
 using namespace Qt::StringLiterals;
 
 namespace
@@ -89,11 +87,13 @@ void Brightness::refresh()
             return;
         }
         const auto found = std::make_shared<QList<Screen>>(ids.size());
+        m_coming = found;
         const auto waiting = std::make_shared<qsizetype>(ids.size());
         for (qsizetype i = 0; i < ids.size(); ++i) {
             PowerSettings::ask(this, PowerSettings::getAll(Service, Path + u'/' + ids[i], Display), false, [this, mine, found, waiting, i, id = ids[i]](const QDBusMessage &reply) {
                 (*found)[i] = screenOf(id, PowerSettings::mapOf(reply));
                 if (--*waiting == 0 && mine == m_turn) {
+                    m_coming.reset();
                     put(*found);
                 }
             });
@@ -119,18 +119,36 @@ void Brightness::put(QList<Screen> screens)
     }
 }
 
-Brightness::Screen *Brightness::find(const QString &id)
+Brightness::Screen *Brightness::find(QList<Screen> &screens, const QString &id)
 {
-    const auto found = std::find_if(m_screens.begin(), m_screens.end(), [&id](const Screen &screen) {
+    const auto found = std::find_if(screens.begin(), screens.end(), [&id](const Screen &screen) {
         return screen.id == id;
     });
-    return found == m_screens.end() ? nullptr : &*found;
+    return found == screens.end() ? nullptr : &*found;
+}
+
+Brightness::Screen *Brightness::find(const QString &id)
+{
+    return find(m_screens, id);
+}
+
+void Brightness::take(const QString &id, int now, int most)
+{
+    // (while the others are still being asked, what this one had answered is old)
+    for (Screen *screen : {find(id), m_coming ? find(*m_coming, id) : nullptr}) {
+        if (screen) {
+            screen->now = now;
+            screen->most = most < 0 ? screen->most : most;
+        }
+    }
 }
 
 void Brightness::brightnessChanged(const QString &id, int value)
 {
-    if (Screen *screen = find(id); screen && screen->now != value) {
-        screen->now = value;
+    const Screen *screen = find(id);
+    const bool news = screen && screen->now != value;
+    take(id, value);
+    if (news) {
         // (changed elsewhere after a refusal: that is over)
         if (id == current()) {
             m_failed = false;
@@ -141,9 +159,8 @@ void Brightness::brightnessChanged(const QString &id, int value)
 
 void Brightness::rangeChanged(const QString &id, int most, int value)
 {
-    if (Screen *screen = find(id)) {
-        screen->most = most;
-        screen->now = value;
+    take(id, value, most);
+    if (find(id)) {
         Q_EMIT changed();
     }
 }
@@ -182,14 +199,14 @@ void Brightness::send(const QString &id)
         if (!screen) {
             return; // (unplugged meanwhile)
         }
-        if (reply.type() != QDBusMessage::ReplyMessage) {
+        if (screen->wanted != value) {
+            send(id); // (moved again meanwhile: whatever came of this one)
+        } else if (reply.type() != QDBusMessage::ReplyMessage) {
             screen->sending = false;
             screen->wanted = -1;
             m_failed = true;
             Q_EMIT changed();
             refresh();
-        } else if (screen->wanted != value) {
-            send(id); // (moved again meanwhile)
         } else {
             readBack(id, value);
         }
@@ -210,8 +227,7 @@ void Brightness::readBack(const QString &id, int asked)
         const Screen read = screenOf(id, PowerSettings::mapOf(reply));
         screen->sending = false;
         if (read.isUsable()) {
-            screen->now = read.now;
-            screen->most = read.most;
+            take(id, read.now, read.most);
         }
         // (some panels have fewer steps than what one can ask for)
         if (std::abs(screen->now - asked) * 10 > screen->most) {

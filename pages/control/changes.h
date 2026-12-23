@@ -16,7 +16,8 @@ extern const QString Service;
 QDBusMessage call(const QString &method, const QVariantList &arguments = {});
 
 // the answer to "Entries", newest first: "id", "time", "undoOf" (the entry this one took back; 0: none), "state" and
-// "undoable" (see History::entries), "changes" (see NgNames::describe: the one that says most first, none twice)
+// "undoable" (see History::entries), "exact" (of an undo: taking it back sets again what the change it goes with had set.
+// Not so if something else had been set in between), "changes" (see NgNames::describe: the one that says most first, none twice)
 QVariantList entries(const QString &json);
 
 // the answer to "Undo"

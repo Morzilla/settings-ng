@@ -106,7 +106,7 @@ void NetLink::refresh()
         }
         const Picture now = pictureOf(objects);
         // (it came late, or was changed elsewhere: what went wrong is over)
-        if (now.on != m_now.on || now.blocked != m_now.blocked || now.card != m_now.card) {
+        if (now.on == m_asked || now.blocked != m_now.blocked || now.card != m_now.card) {
             m_failed = false;
         }
         m_ready = true;
@@ -120,7 +120,8 @@ void NetLink::refresh()
 
 void NetLink::settle()
 {
-    if (m_wanted == m_now.on) {
+    // (not before NetworkManager has answered: until then this is how it was)
+    if (!m_sending && m_wanted == m_now.on) {
         m_wanted.reset();
         m_unheard.stop();
         m_failed = false;
@@ -204,21 +205,34 @@ NetLink::Picture NetLink::pictureOf(const Objects &objects)
 void NetLink::turn(bool on)
 {
     m_wanted = on;
+    m_asked = on;
     m_failed = false;
     m_unheard.stop();
     Q_EMIT changed();
+    if (!m_sending) {
+        send();
+    }
+}
+
+void NetLink::send()
+{
+    m_sending = true;
+    const bool sent = m_asked;
     auto message = QDBusMessage::createMethodCall(Service, Path, Properties, u"Set"_s);
-    message << Service << u"WirelessEnabled"_s << QVariant::fromValue(QDBusVariant(on));
+    message << Service << u"WirelessEnabled"_s << QVariant::fromValue(QDBusVariant(sent));
     // (it may ask for a password, and that takes as long as it takes: nothing has failed until it answers)
-    PowerSettings::ask(this, message, true, [this, mine = ++m_turn](const QDBusMessage &reply) {
-        if (mine == m_turn && m_wanted) {
-            if (reply.type() == QDBusMessage::ErrorMessage) {
-                m_wanted.reset();
-                m_failed = true;
-                Q_EMIT changed();
-            } else {
-                m_unheard.start();
-            }
+    // (and only one at a time: with two, the first could be done last)
+    PowerSettings::ask(this, message, true, [this, sent](const QDBusMessage &reply) {
+        m_sending = false;
+        const bool refused = reply.type() == QDBusMessage::ErrorMessage;
+        if (refused && sent == m_asked) {
+            m_wanted.reset();
+            m_failed = true;
+            Q_EMIT changed();
+        } else if (sent != m_asked && !(refused && m_now.on == m_asked)) {
+            send(); // (another choice meanwhile; not if nothing was changed and it is so already: a password for nothing)
+        } else {
+            m_unheard.start();
         }
         later();
     }, PasswordPatience);

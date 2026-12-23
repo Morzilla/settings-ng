@@ -37,6 +37,8 @@ class Attention : public QObject
     Q_PROPERTY(int ignored READ ignored NOTIFY changed)
     // the key of the one just ignored, to take it back; empty: none
     Q_PROPERTY(QString justIgnored READ justIgnored NOTIFY changed)
+    // the last takeBack() could not be written: it can be tried again
+    Q_PROPERTY(bool stillIgnored READ stillIgnored NOTIFY changed)
 
 public:
     explicit Attention(const QSet<QString> &pages, QObject *parent = nullptr);
@@ -58,6 +60,7 @@ public:
     QVariantMap outcome() const;
     int ignored() const;
     QString justIgnored() const;
+    bool stillIgnored() const;
 
     // Bluetooth is known to who shows its switch; the page "Check-up" counts it too
     Q_INVOKABLE void tellBluetooth(bool there, bool on);
@@ -78,7 +81,7 @@ Q_SIGNALS:
     void factsChanged();
 
 private:
-    void read(const QVariantMap &facts);
+    void read(const QVariantMap &found);
     void end(const QString &key, const QString &result);
     void launch(const QString &key, const QString &program, const QStringList &arguments);
     // each fact, but for what is ignored
@@ -93,8 +96,10 @@ private:
     bool m_checkAgain = false;
     QString m_acting;
     int m_looks = 0;
+    bool m_lockHeard = true; // (who locks the screen has read what act() wrote)
     QTimer m_opening;
     QVariantMap m_outcome;
     QStringList m_ignored;
     QString m_justIgnored;
+    bool m_stillIgnored = false;
 };

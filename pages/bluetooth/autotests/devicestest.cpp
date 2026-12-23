@@ -147,6 +147,24 @@ private Q_SLOTS:
         QCOMPARE(kind(false, 0x5a020c, u"phone"_s, 0), u"phone"_s);
         QCOMPARE(kind(false, 0, {}, 0xc0), u"watch"_s);
         QCOMPARE(kind(false, 0, {}, 0), u"other"_s);
+
+        // the home tells what one points and types with as the page does
+        struct Input {
+            uint deviceClass;
+            QString icon;
+            int appearance;
+            bool input;
+        };
+        const QString none = u"preferences-system-bluetooth"_s;
+        for (const Input &one : {Input{0x002580, u"input-mouse"_s, 0, true}, {0, u"input-keyboard"_s, 0, true}, {0x002594, u"input-tablet"_s, 0, true}, {0x002508, u"input-gaming"_s, 0x3c4, false},
+                                 {0x0025c0, none, 0, true}, {0, none, 0x3c5, true}, {0, none, 0x3c4, false}, {0x240404, u"audio-headset"_s, 0, false}}) {
+            BluetoothDevice device;
+            device.icon = one.icon;
+            device.deviceClass = one.deviceClass;
+            device.appearance = one.appearance;
+            QCOMPARE(device.isInput(), one.input);
+            QCOMPARE(module.property(u"isInput"_s).call({one.deviceClass, one.icon, one.appearance}).toBool(), one.input);
+        }
     }
 };
 

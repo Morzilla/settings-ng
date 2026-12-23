@@ -145,12 +145,15 @@ ColumnLayout {
         }
         QQC2.Label {
             Layout.fillWidth: true
-            visible: half.state.ignored > 0
+            visible: half.state.ignored > 0 || wrong
             horizontalAlignment: Text.AlignRight
-            text: back.visible ? half.t("Not shown any more", "Non te lo mostro più") : half.state.ignored === 1 ? half.t("1 ignored", "1 ignorata") : half.t("%1 ignored", "%1 ignorate").arg(half.state.ignored)
+            readonly property bool wrong: half.state.stillIgnored
+            text: wrong ? half.t("Could not be saved", "Non è stato salvato") : back.visible ? half.t("Not shown any more", "Non te lo mostro più") : half.state.ignored === 1 ? half.t("1 ignored", "1 ignorata") : half.t("%1 ignored", "%1 ignorate").arg(half.state.ignored)
             font: half.look.small
-            color: half.look.soft
+            color: wrong ? half.look.bad : half.look.soft
             elide: Text.ElideRight
+            Accessible.role: wrong ? Accessible.AlertMessage : Accessible.StaticText
+            Accessible.name: text
         }
         WordLink {
             id: back

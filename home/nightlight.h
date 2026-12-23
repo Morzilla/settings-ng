@@ -23,7 +23,7 @@ class NightLight : public QObject
     // see KWinLight::Doing; "until" as the user's clock writes it
     Q_PROPERTY(QString doing READ doing NOTIFY changed)
     Q_PROPERTY(QString until READ until NOTIFY changed)
-    // the colours on the screen are warm now, or are becoming so
+    // the colours on the screen are warm now, for whatever reason
     Q_PROPERTY(bool warm READ warm NOTIFY changed)
     // fixed by who manages the computer
     Q_PROPERTY(bool locked READ locked NOTIFY changed)
@@ -58,6 +58,7 @@ private:
     std::optional<bool> m_wanted;
     std::optional<bool> m_seen; // (as KWin last said)
     bool m_locked = false;
+    bool m_warm = false; // (as last told)
     QString m_error;
     QTimer m_minute;
     QTimer m_unheard;

@@ -20,15 +20,16 @@ QtObject {
     // "on" or "off" while it is being turned
     property string wanted
     property bool failed
-    // the devices connected now: name, kind (kinds.mjs), battery in per cent or below zero if it does not say
+    // the devices connected now: name, kind and input (kinds.mjs), battery in per cent or below zero if it does not say
     readonly property var devices: manager.connectedDevices.map(device => ({
         name: device.name,
         kind: Kinds.nameOf(Audio.isAudio(device.deviceClass, device.icon, device.uuids), device.deviceClass, device.icon, 0),
+        input: Kinds.isInput(device.deviceClass, device.icon, device.appearance),
         battery: device.battery ? device.battery.percentage : -1
     }))
     readonly property var headphones: devices.find(one => one.kind === "headphones") ?? null
     // what stops at once if it is turned off
-    readonly property var inputs: devices.filter(one => one.kind === "mouse" || one.kind === "keyboard").map(one => one.name)
+    readonly property var inputs: devices.filter(one => one.input).map(one => one.name)
 
     // (as Plasma's own switch does: an adapter can be off without being blocked)
     function turn(on) {
@@ -53,5 +54,14 @@ QtObject {
     onWorkingChanged: { failed = false; settle(); }
     // (an adapter that was blocked comes back a moment later)
     readonly property Timer again: Timer { interval: 1200; onTriggered: if (state.wanted === "on") state.power(true) }
+    // (or later still, and off)
+    readonly property Connections arrivals: Connections {
+        target: state.manager
+        function onAdapterAdded(adapter) {
+            if (state.wanted === "on") {
+                adapter.powered = true;
+            }
+        }
+    }
     readonly property Timer patience: Timer { interval: 6000; onTriggered: { state.failed = true; state.wanted = ""; } }
 }

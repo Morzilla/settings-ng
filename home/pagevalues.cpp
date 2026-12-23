@@ -63,6 +63,7 @@ QVariantMap shortcuts(const KConfig &config)
 
 QVariantMap browser(const QStringList &lists, const QStringList &folders)
 {
+    QStringList removed; // (by the lists seen so far: those that come after decide less)
     for (const QString &list : lists) {
         if (!QFileInfo::exists(list)) {
             continue;
@@ -70,14 +71,30 @@ QVariantMap browser(const QStringList &lists, const QStringList &folders)
         const KConfig config(list, KConfig::SimpleConfig);
         // (without a default, the first of the apps added there is the one KDE uses)
         for (const char *name : {"Default Applications", "Added Associations"}) {
-            const QStringList apps = config.group(QString::fromLatin1(name)).readXdgListEntry("x-scheme-handler/https");
+            const auto appsOf = [&config](const QString &group) {
+                return config.group(group).readXdgListEntry("x-scheme-handler/https");
+            };
+            const QString group = QString::fromLatin1(name);
+            if (group == "Added Associations"_L1) {
+                if (list.endsWith("-mimeapps.list"_L1)) {
+                    break; // (the list of one desktop has only the defaults)
+                }
+                removed += appsOf(u"Removed Associations"_s);
+            }
+            const QStringList apps = appsOf(group);
             for (const QString &app : apps) {
+                if (removed.contains(app)) {
+                    continue;
+                }
                 for (const QString &folder : folders) {
                     const QString file = folder + u'/' + app;
                     if (!app.contains(u'/') && QFileInfo::exists(file)) {
                         const KDesktopFile desktop(file);
+                        if (desktop.desktopGroup().readEntry("Hidden", false)) {
+                            break; // (taken away: as if it were in no folder)
+                        }
                         const QString title = desktop.readName();
-                        return title.isEmpty() || desktop.desktopGroup().readEntry("Hidden", false) ? QVariantMap() : QVariantMap{{u"kind"_s, u"browser"_s}, {u"name"_s, title}};
+                        return title.isEmpty() ? QVariantMap() : QVariantMap{{u"kind"_s, u"browser"_s}, {u"name"_s, title}};
                     }
                 }
             }

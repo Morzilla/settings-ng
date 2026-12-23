@@ -70,14 +70,15 @@ QVariantList RecentChanges::pick(const QVariantList &entries, int count)
         }
         return id;
     };
-    // of each change, the last undo whose effect is there: taking that back is doing it again
+    // of each change, the last undo whose effect is there: taking that back is doing it again.
+    // 0: it would set something else, chosen in between
     QHash<qlonglong, qlonglong> undone;
     for (const QVariant &entry : entries) {
         const QVariantMap map = entry.toMap();
         const qlonglong id = map.value(u"id"_s).toLongLong();
         const qlonglong root = rootOf(id);
         if (root != id && !undone.contains(root) && map.value(u"state"_s) == "now"_L1 && map.value(u"undoable"_s).toBool()) {
-            undone.insert(root, id);
+            undone.insert(root, map.value(u"exact"_s, true).toBool() ? id : 0);
         }
     }
 
@@ -105,7 +106,7 @@ QVariantList RecentChanges::pick(const QVariantList &entries, int count)
         item.insert(u"with"_s, with); // (the entry to take back)
         item.insert(u"time"_s, map.value(u"time"_s));
         item.insert(u"state"_s, state);
-        item.insert(u"action"_s, with == 0 ? (state == "changed"_L1 && undoable ? u"look"_s : QString()) : state == "now"_L1 ? u"undo"_s : u"redo"_s);
+        item.insert(u"action"_s, with == 0 ? ((state == "changed"_L1 && undoable) || (state == "back"_L1 && undone.contains(id)) ? u"look"_s : QString()) : state == "now"_L1 ? u"undo"_s : u"redo"_s);
         item.insert(u"others"_s, int(changes.size()) - 1);
         items.append(item);
         if (items.size() == count) {

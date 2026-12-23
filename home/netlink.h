@@ -83,6 +83,7 @@ private Q_SLOTS:
 
 private:
     void settle();
+    void send();
 
     QTimer m_later;
     QTimer m_unheard;
@@ -92,6 +93,7 @@ private:
     bool m_running = false;
     bool m_failed = false;
     std::optional<bool> m_wanted;
-    int m_turn = 0;
+    bool m_asked = false; // (the last one: it holds after m_wanted is over too)
+    bool m_sending = false; // (NetworkManager has not answered yet: what is wanted meanwhile waits)
     Picture m_now;
 };
