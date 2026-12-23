@@ -136,6 +136,8 @@ bool write(const KSharedConfig::Ptr &config, const Entry &entry, const QVariant 
     const KConfig own(File, KConfig::SimpleConfig);
     const QVariant before = groupOf(own, entry.group).hasKey(entry.key) ? valueOf(own, entry) : QVariant();
     put(value);
+    const QString ours = group.readEntry(entry.key, QString());
+    bool theirs = false;
     // (read again from the disk: what is told as done is there)
     if (config->sync()) {
         const KConfig written(File);
@@ -143,10 +145,13 @@ bool write(const KSharedConfig::Ptr &config, const Entry &entry, const QVariant 
         if (value.isValid() ? valueOf(written, entry) == value : !groupOf(mine, entry.group).hasKey(entry.key)) {
             return true;
         }
+        theirs = groupOf(written, entry.group).readEntry(entry.key, QString()) != ours;
     }
-    // (and not later either: the program goes on with this same object)
-    put(before);
-    config->sync();
+    // (and not later either: the program goes on with this same object; what somebody else has written meanwhile stays)
+    if (!theirs) {
+        put(before);
+        config->sync();
+    }
     config->markAsClean();
     config->reparseConfiguration();
     return false;
@@ -163,7 +168,11 @@ Hours hours(const QDateTime &now, const QDateTime &until)
     };
     Hours hours;
     const bool more = until > now && !isForGood(now, until);
-    hours.hour = whole((more ? until : now).addSecs(3600));
+    const QDateTime from = more ? until : now;
+    hours.hour = whole(from.addSecs(3600));
+    if (hours.hour <= whole(from)) {
+        hours.hour = whole(from.addSecs(7200)); // (the hour that comes twice, in autumn: the file cannot say which)
+    }
     hours.evening = QDateTime(now.date(), Evening);
     if (now.secsTo(hours.evening) < 1800) {
         hours.evening = {};
@@ -176,6 +185,12 @@ Hours hours(const QDateTime &now, const QDateTime &until)
 bool isForGood(const QDateTime &now, const QDateTime &until)
 {
     return now.daysTo(until) >= 100; // (as in Plasma's own icon)
+}
+
+bool isFromKeys(const QDateTime &until, const QDateTime &from, const QDateTime &to)
+{
+    // (a year from then; the file may keep the seconds only)
+    return until.isValid() && until >= from.addYears(1).addSecs(-1) && until <= to.addYears(1);
 }
 
 QVariantMap panel(const KConfig &desktop)

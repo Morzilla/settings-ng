@@ -26,7 +26,7 @@ class NgNotifications : public KQuickConfigModule
     Q_OBJECT
     // see NotifySettings::general
     Q_PROPERTY(QVariantMap settings READ settings NOTIFY settingsChanged)
-    // "how": "none", "until", "forGood", "other" (silent, but not because of a time);
+    // "how": "none", "until", "forGood", "other" (silent, but not because of a time), "asking" (who shows them has not said yet);
     // with "until": "at" (a date) and "days" (from today); with "other": "why" ("mirrored", "here": this window is in full
     // screen, "": not known); "chosen" ("evening", "morning", "ever": the one that holds), "evening" and "morning": when the
     // choices would end, "evening" missing if it is evening; "today": that morning is today's
@@ -137,9 +137,9 @@ private:
     QString m_errorAt;
     // the apps that have sent some
     QSet<QString> m_seen;
-    // who shows them says that they are silent, whoever asked for it
-    bool m_inhibited = false;
-    // ...which it says a little after the time has ended or has been taken away: until then it is not believed
+    // whether who shows them says that they are silent, whoever asked for it; NoAnswer: not known
+    Answer m_said = NoAnswer;
+    // ...which it says a little after the time has ended or has been taken away: until then a yes is not believed
     QTimer m_settling;
     // (it was too busy to answer: asked again, with more patience)
     QTimer m_again;
@@ -155,6 +155,8 @@ private:
     int m_turn = 0;
     QTimer m_check;
     QDateTime m_ended; // the time there was
-    bool m_byHand = false; // (it had to be taken out of the file from here)
+    QDateTime m_told; // when the panel was told
+    bool m_telling = false; // (the panel's keys have not been passed on yet)
+    bool m_byHand = false; // (it was taken out of the file from here, or it must not be any more)
     QString m_next;
 };

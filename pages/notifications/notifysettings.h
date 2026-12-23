@@ -56,6 +56,8 @@ struct Hours {
 Hours hours(const QDateTime &now, const QDateTime &until = {});
 // so far away that it means "until I say so"
 bool isForGood(const QDateTime &now, const QDateTime &until);
+// whether this silence was started by the panel's own keys between these two moments
+bool isFromKeys(const QDateTime &until, const QDateTime &from, const QDateTime &to);
 
 // where the panel with the notifications' icon is, as Plasma has written it: "edge" ("top", "bottom", "left", "right"),
 // "end" (the icon is in the second half of it). Empty if there is none

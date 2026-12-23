@@ -14,6 +14,7 @@ Notice {
     visible: kcm.error.length > 0 && kcm.errorAt === at
     tint: page.look.bad
     text: kcm.error === "write" ? page.t("It could not be saved: the settings file cannot be written.", "Non si è potuto salvare: il file delle impostazioni non si può scrivere.")
+        : kcm.error === "end" && kcm.silence.how === "asking" ? page.t("The panel does not answer: it is not known whether the silence is over.", "Il pannello non risponde: non si sa se il silenzio è finito.")
         : kcm.error === "end" ? page.t("The silence is still on: end it from the notifications' icon in the panel, or close the program that asked for it.", "Il silenzio c'è ancora: toglilo dall'icona delle notifiche nel pannello, o chiudi il programma che l'ha chiesto.")
                               : page.t("It did not go: who shows the notifications has not taken it.", "Non è partita: chi mostra le notifiche non l'ha presa.")
     QQC2.ToolButton {
