@@ -8,7 +8,11 @@
 #include <KConfig>
 #include <KConfigGroup>
 
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
+#include <QHash>
+#include <QLockFile>
 #include <QSaveFile>
 #include <QStandardPaths>
 
@@ -51,6 +55,25 @@ bool writeBytes(const QString &path, const QByteArray &bytes)
     QSaveFile file(ConfigFile::resolved(path));
     return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size() && file.commit();
 }
+
+// Nobody writes the file meanwhile (KConfig takes the same lock)
+class Lock
+{
+public:
+    explicit Lock(const QString &path)
+        : m_file(ConfigFile::resolved(path) + ".lock"_L1)
+        , m_held(QDir().mkpath(QFileInfo(path).path()) && m_file.tryLock(2000))
+    {
+    }
+    explicit operator bool() const
+    {
+        return m_held;
+    }
+
+private:
+    QLockFile m_file;
+    bool m_held;
+};
 
 // the lines of a group that speak of a type, by any of its names
 QStringList namesIn(const ConfigFile &file, const QString &group, const QString &type)
@@ -128,14 +151,23 @@ QString overruledBy(const QString &type)
 
 namespace
 {
+bool changes(const Step::Key &key)
+{
+    return key.before != key.after;
+}
+
 bool change(const QString &path, Steps &done, const std::function<void(ConfigFile &, Step &)> &edit)
 {
+    const Lock lock(path);
     ConfigFile file(path);
-    if (!file.load()) {
+    if (!lock || !file.load()) {
         return false;
     }
-    Step step{.path = path, .existed = QFile::exists(path), .before = bytesOf(path), .after = {}, .keys = {}};
+    Step step{.path = path, .file = {}, .existed = QFile::exists(path), .before = bytesOf(path), .after = {}, .keys = {}};
     edit(file, step);
+    step.keys.removeIf([&file](const Step::Key &key) {
+        return file.isImmutable(key.group, key.key);
+    });
     for (auto &key : step.keys) {
         key.before = file.value(key.group, key.key);
         file.setValue(key.group, key.key, key.after);
@@ -143,10 +175,15 @@ bool change(const QString &path, Steps &done, const std::function<void(ConfigFil
     if (step.keys.isEmpty()) {
         return true;
     }
-    if (!file.save()) {
-        return false;
+    if (std::ranges::any_of(step.keys, changes)) {
+        if (!file.save()) {
+            return false;
+        }
+        step.after = file.text();
+    } else {
+        step.after = step.before;
     }
-    step.after = bytesOf(path);
+    step.file = ConfigFile::resolved(path);
     done.append(step);
     return true;
 }
@@ -154,11 +191,9 @@ bool change(const QString &path, Steps &done, const std::function<void(ConfigFil
 
 bool write(const QString &path, const QList<Entry> &entries, Steps &done)
 {
-    return change(path, done, [&entries](ConfigFile &file, Step &step) {
+    return change(path, done, [&entries](ConfigFile &, Step &step) {
         for (const Entry &entry : entries) {
-            if (file.value(entry.group, entry.key) != entry.value) {
-                step.keys.append({.group = entry.group, .key = entry.key, .before = {}, .after = entry.value});
-            }
+            step.keys.append({.group = entry.group, .key = entry.key, .before = {}, .after = entry.value});
         }
     });
 }
@@ -193,49 +228,113 @@ bool prefer(const QList<Wish> &wishes, Steps &done)
     return true;
 }
 
+namespace
+{
+bool leadsElsewhere(const Step &step)
+{
+    return ConfigFile::resolved(step.path) != step.file;
+}
+
+void take(Step &step, const std::function<bool(const Step::Key &)> &gone)
+{
+    if (step.keys.removeIf(gone) > 0) {
+        step.whole = false;
+    }
+}
+}
+
+Steps own(Steps steps, const Steps &newer)
+{
+    for (Step &step : steps) {
+        take(step, [&](const Step::Key &key) {
+            return std::ranges::any_of(newer, [&](const Step &other) {
+                return other.file == step.file && std::ranges::any_of(other.keys, [&key](const Step::Key &its) {
+                    return its.group == key.group && its.key == key.key;
+                });
+            });
+        });
+    }
+    return steps;
+}
+
+void forget(const QList<Steps *> &changes)
+{
+    // (the newest change of a key says how it should be now)
+    QHash<QStringList, bool> written;
+    for (auto steps = changes.crbegin(); steps != changes.crend(); ++steps) {
+        for (Step &step : **steps) {
+            ConfigFile file(step.path);
+            if (!file.load()) {
+                continue;
+            }
+            const bool elsewhere = leadsElsewhere(step);
+            take(step, [&](const Step::Key &key) {
+                const QStringList id{step.file, key.group, key.key};
+                if (!written.contains(id)) {
+                    written.insert(id, elsewhere || file.value(key.group, key.key) != key.after);
+                }
+                return written.value(id);
+            });
+        }
+    }
+}
+
 bool stands(const Steps &steps)
 {
-    // (the first file is the one the change is about)
-    if (steps.isEmpty()) {
+    if (steps.isEmpty() || leadsElsewhere(steps.constFirst())) {
         return false;
     }
     ConfigFile file(steps.constFirst().path);
     return file.load() && std::ranges::any_of(steps.constFirst().keys, [&file](const Step::Key &key) {
-        return key.group != Added && key.before != key.after && file.value(key.group, key.key) == key.after;
+        return key.group != Added && changes(key) && file.value(key.group, key.key) == key.after;
     });
 }
 
 namespace
 {
-bool undoOne(const Step &step)
+bool undoOne(const Step &step, QList<Step::Key> &back)
 {
-    if (QFile::exists(step.path) && bytesOf(step.path) == step.after) {
+    if (leadsElsewhere(step) || std::ranges::none_of(step.keys, changes)) {
+        return true;
+    }
+    const Lock lock(step.path);
+    if (!lock) {
+        return false;
+    }
+    if (step.whole && QFile::exists(step.path) && bytesOf(step.path) == step.after) {
+        back = step.keys;
         return step.existed ? writeBytes(step.path, step.before) : QFile::remove(ConfigFile::resolved(step.path));
     }
     ConfigFile file(step.path);
     if (!file.load()) {
         return false;
     }
-    bool changed = false;
     for (const Step::Key &key : step.keys) {
-        if (file.value(key.group, key.key) == key.after && key.before != key.after) {
+        if (file.value(key.group, key.key) == key.after && changes(key)) {
             file.setValue(key.group, key.key, key.before);
-            changed = true;
+            back.append(key);
         }
     }
-    return !changed || file.save();
+    return back.isEmpty() || file.save();
 }
 }
 
-bool undo(const Steps &steps)
+Undone undo(Steps &steps, QStringList &types)
 {
-    // (the first file is the one that counts: the others follow if it could be put back)
-    if (steps.isEmpty() || !undoOne(steps.constFirst())) {
-        return false;
+    QList<Step::Key> back;
+    if (steps.isEmpty() || !undoOne(steps.constFirst(), back)) {
+        return Undone::Nothing;
     }
-    for (qsizetype i = 1; i < steps.size(); ++i) {
-        undoOne(steps.at(i));
+    for (const Step::Key &key : std::as_const(back)) {
+        if (key.group == Default) {
+            types.append(key.key);
+        }
     }
-    return true;
+    steps.removeFirst();
+    steps.removeIf([](const Step &step) {
+        QList<Step::Key> others;
+        return undoOne(step, others);
+    });
+    return steps.isEmpty() ? Undone::All : Undone::Partly;
 }
 }

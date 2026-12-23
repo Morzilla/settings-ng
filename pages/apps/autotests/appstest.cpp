@@ -8,12 +8,14 @@
 #include "uses.h"
 
 #include <QDir>
+#include <QLockFile>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
 
 using namespace Qt::StringLiterals;
 using Associations::Steps;
+using Associations::Undone;
 
 class AppsTest : public QObject
 {
@@ -44,6 +46,12 @@ class AppsTest : public QObject
     QByteArray list()
     {
         return get(u"config/mimeapps.list"_s);
+    }
+    // all of it (the steps stay as they were, to be asked again)
+    bool back(Steps steps)
+    {
+        QStringList types;
+        return Associations::undo(steps, types) == Associations::Undone::All;
     }
     KService::Ptr launcher(const QString &file, const QByteArray &rest)
     {
@@ -76,7 +84,7 @@ private Q_SLOTS:
         QCOMPARE(list(), "[Default Applications]\napplication/pdf=a.desktop;\n\n[Added Associations]\napplication/pdf=a.desktop;\n");
         QCOMPARE(get(u"config/filetypesrc"_s), "[EmbedSettings]\nembed-application/pdf=false\n");
         QVERIFY(Associations::stands(steps));
-        QVERIFY(Associations::undo(steps));
+        QVERIFY(back(steps));
         QVERIFY(!QFile::exists(at(u"config/mimeapps.list"_s)));
         QVERIFY(!QFile::exists(at(u"config/filetypesrc"_s)));
         QVERIFY(!Associations::stands(steps));
@@ -96,7 +104,7 @@ private Q_SLOTS:
                  "[Something Else]\nimage/png=keep.desktop\n");
         QCOMPARE(Associations::chosen(u"image/png"_s), u"y.desktop"_s);
         // (to the letter, the line written twice and the missing end of line too)
-        QVERIFY(Associations::undo(steps));
+        QVERIFY(back(steps));
         QCOMPARE(list(), before);
     }
 
@@ -124,7 +132,10 @@ private Q_SLOTS:
         text.replace("image/png=b.desktop;", "image/png=c.desktop;");
         list(text + "[Mine]\nx=y\n");
         QVERIFY(Associations::stands(steps));
-        QVERIFY(Associations::undo(steps));
+        QStringList types;
+        Steps left = steps;
+        QCOMPARE(Associations::undo(left, types), Undone::All);
+        QCOMPARE(types, QStringList{u"image/jpeg"_s});
         QCOMPARE(Associations::chosen(u"image/png"_s), u"c.desktop"_s);
         QCOMPARE(Associations::chosen(u"image/jpeg"_s), u"a.desktop"_s);
         QVERIFY(list().contains("[Mine]\nx=y\n"));
@@ -138,9 +149,9 @@ private Q_SLOTS:
         Steps one, two;
         QVERIFY(Associations::prefer({{u"image/png"_s, u"b.desktop"_s}}, one));
         QVERIFY(Associations::prefer({{u"image/png"_s, u"c.desktop"_s}}, two));
-        QVERIFY(Associations::undo(two));
+        QVERIFY(back(two));
         QCOMPARE(Associations::chosen(u"image/png"_s), u"b.desktop"_s);
-        QVERIFY(Associations::undo(one));
+        QVERIFY(back(one));
         QCOMPARE(list(), before);
     }
 
@@ -152,7 +163,7 @@ private Q_SLOTS:
         QVERIFY(Associations::prefer({{u"image/png"_s, u"b.desktop"_s}}, steps));
         QVERIFY(QFileInfo(at(u"config/mimeapps.list"_s)).isSymLink());
         QVERIFY(get(u"config/mine/list"_s).contains("image/png=b.desktop;"));
-        QVERIFY(Associations::undo(steps));
+        QVERIFY(back(steps));
         QVERIFY(QFileInfo(at(u"config/mimeapps.list"_s)).isSymLink());
 
         QFile::setPermissions(at(u"config/mine/list"_s), QFile::ReadOwner);
@@ -161,6 +172,148 @@ private Q_SLOTS:
         QVERIFY(!Associations::prefer({{u"image/png"_s, u"b.desktop"_s}}, none));
         QVERIFY(none.isEmpty());
         QCOMPARE(list(), before);
+    }
+
+    // the same app chosen anew, elsewhere on the page: it is the newer choice's to take back
+    void newerChoiceOfTheSame()
+    {
+        const QString html = u"text/html"_s, web = u"x-scheme-handler/https"_s;
+        list("[Default Applications]\ntext/html=a.desktop;\nx-scheme-handler/https=a.desktop;\n[Added Associations]\ntext/html=c.desktop;a.desktop;\n");
+        Steps browser, away, again;
+        QVERIFY(Associations::prefer({{web, u"b.desktop"_s}, {html, u"b.desktop"_s}}, browser));
+        const QByteArray after = list();
+        QVERIFY(Associations::prefer({{html, u"c.desktop"_s}}, away));
+        QVERIFY(Associations::prefer({{html, u"b.desktop"_s}}, again));
+        QCOMPARE(list(), after); // (to the letter: the bytes prove nothing)
+        Associations::forget({&browser, &away, &again});
+        const Steps own = Associations::own(browser, away + again);
+        QVERIFY(Associations::stands(own));
+        QVERIFY(back(own));
+        QCOMPARE(Associations::chosen(web), u"a.desktop"_s);
+        QCOMPARE(Associations::chosen(html), u"b.desktop"_s);
+        // and one after the other they all go back
+        QVERIFY(back(again));
+        QCOMPARE(Associations::chosen(html), u"c.desktop"_s);
+        QVERIFY(back(away));
+        QCOMPARE(Associations::chosen(html), u"b.desktop"_s);
+    }
+
+    // what the older choice wrote and the newer one found right already stays with the newer one
+    void newerChoiceFoundItRight()
+    {
+        const QString png = u"image/png"_s, jpeg = u"image/jpeg"_s;
+        list("[Default Applications]\nimage/png=a.desktop;\nimage/jpeg=a.desktop;\n");
+        const QByteArray before = list();
+        Steps pictures, kind;
+        QVERIFY(Associations::prefer({{png, u"b.desktop"_s}, {jpeg, u"b.desktop"_s}}, pictures));
+        QVERIFY(Associations::prefer({{png, u"c.desktop"_s}}, kind));
+        QVERIFY(back(Associations::own(pictures, kind)));
+        QCOMPARE(Associations::chosen(png), u"c.desktop"_s);
+        QCOMPARE(Associations::chosen(jpeg), u"a.desktop"_s);
+        QCOMPARE(get(u"config/filetypesrc"_s), "[EmbedSettings]\nembed-image/png=false\n");
+
+        // the newest first, and all is as it was; what it did not write itself is no failure of its own
+        list(before);
+        QVERIFY(QFile::remove(at(u"config/filetypesrc"_s)));
+        pictures.clear();
+        kind.clear();
+        QVERIFY(Associations::prefer({{png, u"b.desktop"_s}, {jpeg, u"b.desktop"_s}}, pictures));
+        QFile::setPermissions(at(u"config/filetypesrc"_s), QFile::ReadOwner);
+        QVERIFY(Associations::prefer({{png, u"c.desktop"_s}}, kind));
+        QVERIFY(back(kind));
+        QFile::setPermissions(at(u"config/filetypesrc"_s), QFile::ReadOwner | QFile::WriteOwner);
+        QVERIFY(back(pictures));
+        QCOMPARE(list(), before);
+        QCOMPARE(get(u"config/filetypesrc"_s), "(none)");
+
+        // the same app for more kinds: the one it had already is its too
+        Steps one, all;
+        QVERIFY(Associations::prefer({{png, u"b.desktop"_s}}, one));
+        QVERIFY(Associations::prefer({{png, u"b.desktop"_s}, {jpeg, u"b.desktop"_s}}, all));
+        QVERIFY(!Associations::stands(Associations::own(one, all)));
+        QVERIFY(back(all));
+        QCOMPARE(Associations::chosen(png), u"b.desktop"_s);
+        QCOMPARE(Associations::chosen(jpeg), u"a.desktop"_s);
+        QVERIFY(Associations::stands(one));
+    }
+
+    void someoneElseChoseTheSame()
+    {
+        list("[Default Applications]\nimage/png=a.desktop;\nimage/jpeg=a.desktop;\n");
+        Steps steps;
+        QVERIFY(Associations::prefer({{u"image/png"_s, u"b.desktop"_s}, {u"image/jpeg"_s, u"b.desktop"_s}}, steps));
+        const QByteArray after = list();
+        Associations::forget({&steps});
+        QVERIFY(steps.constFirst().whole);
+        list(QByteArray(after).replace("image/png=b.desktop;", "image/png=c.desktop;"));
+        Associations::forget({&steps});
+        list(after);
+        QVERIFY(back(steps));
+        QCOMPARE(Associations::chosen(u"image/png"_s), u"b.desktop"_s);
+        QCOMPARE(Associations::chosen(u"image/jpeg"_s), u"a.desktop"_s);
+    }
+
+    void linkLeadsElsewhere()
+    {
+        const QByteArray before = "[Default Applications]\nimage/png=a.desktop;\n";
+        put(u"config/one"_s, before);
+        QVERIFY(QFile::link(at(u"config/one"_s), at(u"config/mimeapps.list"_s)));
+        Steps steps;
+        QVERIFY(Associations::prefer({{u"image/png"_s, u"b.desktop"_s}}, steps));
+        const QByteArray after = list();
+        put(u"config/two"_s, after);
+        QVERIFY(QFile::remove(at(u"config/mimeapps.list"_s)));
+        QVERIFY(QFile::link(at(u"config/two"_s), at(u"config/mimeapps.list"_s)));
+        QVERIFY(!Associations::stands(steps));
+        back(steps);
+        QCOMPARE(get(u"config/two"_s), after);
+    }
+
+    // what could not be put back is said, and can be tried again
+    void undoneInPart()
+    {
+        const QString globals = at(u"config/kdeglobals"_s);
+        put(u"config/kdeglobals"_s, "[General]\nBrowserApplication=a.desktop\n");
+        list("[Default Applications]\nimage/png=a.desktop\n");
+        Steps steps;
+        QVERIFY(Associations::prefer({{u"image/png"_s, u"b.desktop"_s}}, steps));
+        QVERIFY(Associations::write(globals, {{u"General"_s, u"BrowserApplication"_s, Associations::textValue(u"b.desktop"_s)}}, steps));
+        QFile::setPermissions(globals, QFile::ReadOwner);
+        QStringList types;
+        QCOMPARE(Associations::undo(steps, types), Undone::Partly);
+        QCOMPARE(types, QStringList{u"image/png"_s});
+        QCOMPARE(Associations::chosen(u"image/png"_s), u"a.desktop"_s);
+        QCOMPARE(steps.size(), 1);
+        QVERIFY(Associations::stands(steps));
+        QCOMPARE(Associations::undo(steps, types), Undone::Nothing);
+        QFile::setPermissions(globals, QFile::ReadOwner | QFile::WriteOwner);
+        QCOMPARE(Associations::undo(steps, types), Undone::All);
+        QCOMPARE(get(u"config/kdeglobals"_s), "[General]\nBrowserApplication=a.desktop\n");
+    }
+
+    void someoneIsWriting()
+    {
+        QLockFile lock(at(u"config/mimeapps.list.lock"_s));
+        QVERIFY(lock.lock());
+        Steps steps;
+        QVERIFY(!Associations::prefer({{u"image/png"_s, u"b.desktop"_s}}, steps));
+        QCOMPARE(list(), "(none)");
+        lock.unlock();
+        QVERIFY(Associations::prefer({{u"image/png"_s, u"b.desktop"_s}}, steps));
+        QVERIFY(lock.lock());
+        QStringList types;
+        QCOMPARE(Associations::undo(steps, types), Undone::Nothing);
+        QVERIFY(Associations::stands(steps));
+    }
+
+    void markedByTheUser()
+    {
+        const QByteArray before = "[General]\nBrowserApplication[$i]=a.desktop\n";
+        put(u"config/kdeglobals"_s, before);
+        Steps steps;
+        QVERIFY(Associations::write(at(u"config/kdeglobals"_s), {{u"General"_s, u"BrowserApplication"_s, Associations::textValue(u"b.desktop"_s)}}, steps));
+        QVERIFY(steps.isEmpty());
+        QCOMPARE(get(u"config/kdeglobals"_s), before);
     }
 
     void fixedByWhoManages()
@@ -185,7 +338,7 @@ private Q_SLOTS:
         put(u"config/kdeglobals"_s, "[General]\nfont[$d]\n");
         QVERIFY(Associations::write(at(u"config/kdeglobals"_s), {{u"General"_s, u"TerminalService"_s, Associations::textValue(u"t.desktop"_s)}}, steps));
         QCOMPARE(get(u"config/kdeglobals"_s), "[General]\nfont[$d]\nTerminalService=t.desktop\n");
-        QVERIFY(Associations::undo(steps));
+        QVERIFY(back(steps));
         QCOMPARE(get(u"config/kdeglobals"_s), "[General]\nfont[$d]\n");
     }
 
@@ -204,6 +357,28 @@ private Q_SLOTS:
         QCOMPARE(Uses::origin(flatpak), u"flatpak"_s);
         QVERIFY(!apps[1].hidden);
         QVERIFY(apps[2].hidden);
+    }
+
+    // two of the same name, one in /opt and one of the system
+    void twoInstalled()
+    {
+        for (const auto &name : {u"apps/one/viewer"_s, u"apps/two/viewer"_s}) {
+            put(name, "#!/bin/sh\n");
+            QFile::setPermissions(at(name), QFile::ReadOwner | QFile::ExeOwner);
+        }
+        QVERIFY(QDir().mkpath(at(u"apps/three"_s)));
+        QVERIFY(QFile::link(at(u"apps/one/viewer"_s), at(u"apps/three/viewer"_s)));
+        const auto exec = [this](const QString &folder) {
+            return QByteArray("Name=Viewer\nExec=" + at("apps/"_L1 + folder + "/viewer"_L1).toUtf8() + " %U\n");
+        };
+        const auto seen = launcher(u"viewer.desktop"_s, exec(u"one"_s));
+        const auto other = launcher(u"viewer-two.desktop"_s, exec(u"two"_s) + "NoDisplay=true\nMimeType=application/pdf;\n");
+        const auto linked = launcher(u"viewer-three.desktop"_s, exec(u"three"_s) + "NoDisplay=true\nMimeType=image/png;\n");
+        const auto apps = Uses::apps({seen, other, linked});
+        QCOMPARE(apps.size(), 2);
+        QVERIFY(apps[0].has(linked));
+        QVERIFY(!apps[0].has(other));
+        QVERIFY(!apps[0].faceFor(u"application/pdf"_s));
     }
 
     void kindsOfKinds()

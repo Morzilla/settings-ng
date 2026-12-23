@@ -36,8 +36,8 @@ class NgApps : public KQuickConfigModule
     // "asked", "type", "name", "icon", "program" (it is not opened, it starts), and "app", "gone", "locked", "undo",
     // "canUndo", "apps" as above
     Q_PROPERTY(QVariantMap kind READ kind NOTIFY changed)
-    // what went wrong: "place" (the id of a use, or "kind"), "what" ("write"; "overruled": written, but another list decides)
-    // and "file", the list
+    // what went wrong: "place" (the id of a use, or "kind"), "what" ("write"; "overruled": written, but another list decides;
+    // "partly": done, but not in a file that other programs read) and "file", the list or that file
     Q_PROPERTY(QVariantMap error READ error NOTIFY changed)
     // the name of the program to get apps from; empty: none is installed
     Q_PROPERTY(QString store READ store NOTIFY changed)
@@ -75,6 +75,7 @@ private:
         bool missing = false;
     };
     struct Undo {
+        QString place;
         Associations::Steps steps;
         QString appBefore;
         QString app;
@@ -105,8 +106,13 @@ private:
     QVariantMap appMap(const Uses::App &app) const;
     // the app that a launcher belongs to; one that is not listed is one of its own
     Uses::App appOf(const KService::Ptr &service) const;
-    // the last change of a place that is still as it was made; -1: none
+    // the last change of a place of which something is still as it was made; -1: none
     qsizetype standing(const QString &place) const;
+    // what a change can still take back
+    Associations::Steps left(qsizetype at) const;
+    // what somebody else has changed since is not ours to take back
+    void forget();
+    void partly(const QString &place, const QString &path);
     void putUndo(QVariantMap &map, const QString &place) const;
     QString undoPlace(const QString &place) const;
     QString nameOf(const QString &appId) const;
@@ -117,7 +123,7 @@ private:
     QVariantMap m_error;
     KService::Ptr m_store;
     Asked m_asked;
-    QHash<QString, QList<Undo>> m_undo;
+    QList<Undo> m_undo; // the oldest first
     // written, but the services do not know yet: the launcher of each type
     QHash<QString, QString> m_pending;
     QList<Expected> m_expected;

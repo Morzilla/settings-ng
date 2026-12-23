@@ -30,15 +30,23 @@ RowLayout {
         text: row.before.length > 0 ? row.page.t("Before: %1", "Prima: %1").arg(row.before) : ""
     }
     QQC2.Button {
+        // (after a click of the mouse the focus is not "visual", though the keys are used from there on)
+        property bool keyed
+        function press() {
+            keyed = true;
+            click();
+        }
         enabled: row.can
         icon.name: "edit-undo-symbolic"
         text: row.page.t("Undo", "Annulla")
         Accessible.ignored: !row.can
         Accessible.description: row.before.length > 0 ? (row.kinds.length > 0 ? row.page.t("Before: %1", "Prima: %1") : row.page.t("Back to %1", "Torna a %1")).arg(row.before) : ""
-        Keys.onReturnPressed: click()
-        Keys.onEnterPressed: click()
+        Keys.onReturnPressed: press()
+        Keys.onEnterPressed: press()
+        Keys.onSpacePressed: event => { keyed = true; event.accepted = false; }
         onClicked: {
-            const byKeys = visualFocus;
+            const byKeys = visualFocus || keyed;
+            keyed = false;
             row.undone();
             if (byKeys && !row.can) {
                 row.emptied();
