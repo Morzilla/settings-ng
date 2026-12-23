@@ -53,6 +53,13 @@ ColumnLayout {
     readonly property real letter: Math.min(high, unit * 1.06)
     readonly property real margin: (board.width - unit * 15) / 2
 
+    // all that a key writes, each sign with what is held down for it
+    function signsOf(key) {
+        const shift = page.t("Shift", "Maiusc");
+        return [[key.plain, ""], [key.shift, shift + ": "], [key.altGr, "AltGr: "], [key.altGrShift, "AltGr + " + shift + ": "]]
+            .filter(one => one[0].text.length > 0).map(one => one[1] + one[0].text);
+    }
+
     visible: rows.length > 0
     spacing: 8
 
@@ -62,7 +69,7 @@ ColumnLayout {
         implicitHeight: picture.high * 4
         Accessible.role: Accessible.Graphic
         Accessible.name: picture.page.t("The keys of %1", "I tasti di %1").arg(picture.name)
-        Accessible.description: picture.rows.map(row => row.map(key => key.plain.text).join(" ")).join(", ")
+        Accessible.description: picture.rows.map(row => row.map(key => picture.signsOf(key).join(" ")).filter(signs => signs.length > 0).join(", ")).join("; ")
         Repeater {
             model: picture.all.length
             delegate: Rectangle {
@@ -128,14 +135,7 @@ ColumnLayout {
                 HoverHandler { id: over; enabled: !!cap.key }
                 QQC2.ToolTip.visible: over.hovered && QQC2.ToolTip.text.length > 0
                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                QQC2.ToolTip.text: {
-                    if (!key) {
-                        return "";
-                    }
-                    const shift = picture.page.t("Shift", "Maiusc");
-                    return [[key.plain, ""], [key.shift, shift + ": "], [key.altGr, "AltGr: "], [key.altGrShift, "AltGr + " + shift + ": "]]
-                        .filter(one => one[0].text.length > 0).map(one => one[1] + one[0].text).join("   ");
-                }
+                QQC2.ToolTip.text: key ? picture.signsOf(key).join("   ") : ""
             }
         }
     }

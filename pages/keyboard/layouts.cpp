@@ -4,6 +4,8 @@
 */
 #include "layouts.h"
 
+#include "keymap.h"
+
 #include <QHash>
 #include <QLocale>
 #include <QRegularExpression>
@@ -377,6 +379,31 @@ const Layout *named(const QList<Layout> &all, const QString &code, const QString
         }
     }
     return found;
+}
+
+QString variantOf(const QList<Layout> &all, const QString &code, const QString &longName, const QString &likely)
+{
+    openCatalogues();
+    // (KWin says the name inside the keymap: some layouts have another in the list)
+    const auto called = [&code, &longName](const QString &variant) {
+        const QString inside = NgKeymap::nameOf(code, variant);
+        return !inside.isEmpty() && (inside == longName || translatedByXkb(inside) == longName);
+    };
+    if (longName.isEmpty() || called(likely)) {
+        return likely;
+    }
+    QStringList variants;
+    for (const Layout &one : all) {
+        if (one.code == code && called(one.variant)) {
+            variants.append(one.variant);
+        }
+    }
+    if (variants.size() != 1) {
+        if (const Layout *layout = named(all, code, longName)) {
+            return layout->variant;
+        }
+    }
+    return variants.value(0, likely);
 }
 
 QList<const Layout *> search(const QList<Layout> &all, const QString &text, const QString &language, const QString &country, int most)

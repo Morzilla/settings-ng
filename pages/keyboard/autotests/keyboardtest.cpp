@@ -318,6 +318,25 @@ private Q_SLOTS:
         QVERIFY(!NgLayouts::named(all, u"us"_s, u"Italian"_s));
     }
 
+    // two variants of one layout are told apart by the name KWin gives them
+    void variants()
+    {
+        const auto all = NgLayouts::readLayouts(u"en"_s);
+        const QString plain = NgKeymap::nameOf(u"us"_s, QString());
+        const QString intl = NgKeymap::nameOf(u"us"_s, u"intl"_s);
+        QVERIFY(plain != intl);
+        QCOMPARE(NgLayouts::variantOf(all, u"us"_s, intl, QString()), u"intl"_s);
+        QCOMPARE(NgLayouts::variantOf(all, u"us"_s, intl, u"intl"_s), u"intl"_s);
+        QCOMPARE(NgLayouts::variantOf(all, u"us"_s, plain, u"intl"_s), QString());
+        // (a name in a language that is not ours tells nothing)
+        QCOMPARE(NgLayouts::variantOf(all, u"us"_s, u"Nobody knows"_s, u"intl"_s), u"intl"_s);
+        QCOMPARE(NgLayouts::variantOf(all, u"us"_s, QString(), u"intl"_s), u"intl"_s);
+        // whatever the layout, by the name inside its keymap it is itself
+        for (const auto &layout : all) {
+            QCOMPARE(NgLayouts::variantOf(all, layout.code, NgKeymap::nameOf(layout.code, layout.variant), layout.variant), layout.variant);
+        }
+    }
+
     void search_data()
     {
         QTest::addColumn<QString>("text");
@@ -450,6 +469,24 @@ private Q_SLOTS:
                 QVERIFY2(!NgKeymap::writesLatin(layout.code, layout.variant), qPrintable(layout.id()));
             }
         }
+    }
+
+    void lastLatin()
+    {
+        const Unit it{u"it"_s, {}, {}};
+        const Unit us{u"us"_s, {}, {}};
+        const Unit ru{u"ru"_s, {}, {}};
+        const Unit gr{u"gr"_s, {}, {}};
+        const Unit ara{u"ara"_s, {}, {}};
+        const Unit ua{u"ua"_s, {}, {}};
+        QVERIFY(anyLatin({ru, it}));
+        QVERIFY(!anyLatin({ru, gr, ara, ua, it})); // (KWin goes no further than the fourth)
+        QVERIFY(losesLatin({it, ru}, {ru}));
+        QVERIFY(losesLatin({ru, gr, ara, it, ua}, {ru, gr, ara, ua, it}));
+        QVERIFY(!losesLatin({ru, gr, it, ara, ua}, {ru, gr, ara, it, ua}));
+        QVERIFY(!losesLatin({us, gr, ara, it, ua}, {us, gr, ara, ua, it}));
+        QVERIFY(!losesLatin({ru, gr, ara, ua, it}, {gr, ru, ara, ua, it})); // (there was none already)
+        QVERIFY(!losesLatin({}, {}));
     }
 
     void optionNames()

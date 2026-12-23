@@ -4,6 +4,8 @@
 */
 #include "keyrules.h"
 
+#include "keymap.h"
+
 #include <KConfig>
 #include <KConfigGroup>
 
@@ -46,18 +48,8 @@ Words wordsOf(QLatin1StringView file, QLatin1StringView groupName)
     return said;
 }
 
-bool write(QLatin1StringView file, QLatin1StringView groupName, const QList<Entry> &entries)
+void put(KConfig &config, KConfigGroup &group, const QList<Entry> &entries)
 {
-    KConfig config(file, KConfig::NoGlobals);
-    KConfigGroup group = config.group(groupName);
-    const Words said = wordsOf(file, groupName);
-    const bool fixed = std::any_of(entries.cbegin(), entries.cend(), [&](const Entry &entry) {
-        // (what is there already is not a change, whoever has fixed it)
-        return group.isEntryImmutable(entry.key) && (entry.value ? group.readEntry(entry.key, QString()) != *entry.value : said.contains(entry.key));
-    });
-    if (fixed) {
-        return false;
-    }
     for (const Entry &entry : entries) {
         if (group.isEntryImmutable(entry.key)) {
             continue;
@@ -71,13 +63,48 @@ bool write(QLatin1StringView file, QLatin1StringView groupName, const QList<Entr
     if (!config.sync()) {
         config.markAsClean(); // (or it would try again when it goes)
     }
+}
+
+// false: not all of it is there. What had gone through is taken back, but not what others have written meanwhile
+bool write(QLatin1StringView file, QLatin1StringView groupName, const QList<Entry> &entries)
+{
+    KConfig config(file, KConfig::NoGlobals);
+    KConfigGroup group = config.group(groupName);
+    const Words said = wordsOf(file, groupName);
+    const bool fixed = std::any_of(entries.cbegin(), entries.cend(), [&](const Entry &entry) {
+        // (what is there already is not a change, whoever has fixed it)
+        return group.isEntryImmutable(entry.key) && (entry.value ? group.readEntry(entry.key, QString()) != *entry.value : said.contains(entry.key));
+    });
+    if (fixed) {
+        return false;
+    }
+    put(config, group, entries);
     // (what is told as done is there)
     const KConfig after(file, KConfig::NoGlobals);
     const KConfigGroup written = after.group(groupName);
     const Words now = wordsOf(file, groupName);
-    return std::all_of(entries.cbegin(), entries.cend(), [&](const Entry &entry) {
+    const bool done = std::all_of(entries.cbegin(), entries.cend(), [&](const Entry &entry) {
         return entry.value ? written.readEntry(entry.key, QString()) == *entry.value : !now.contains(entry.key);
     });
+    if (done) {
+        return true;
+    }
+    const auto valueIn = [](const Words &words, const QString &key) {
+        return words.contains(key) ? std::optional(words.value(key)) : std::nullopt;
+    };
+    QList<Entry> back;
+    for (const Entry &entry : entries) {
+        const auto before = valueIn(said, entry.key);
+        if (before != entry.value && valueIn(now, entry.key) == entry.value) {
+            back.append({entry.key, before});
+        }
+    }
+    if (!back.isEmpty()) {
+        KConfig again(file, KConfig::NoGlobals);
+        KConfigGroup same = again.group(groupName);
+        put(again, same, back);
+    }
+    return false;
 }
 
 // a list with nothing in it is no word at all, unless a system's file has one, that would come back in its place: that of
@@ -119,6 +146,18 @@ QList<Unit> unitsFrom(const QString &layouts, const QString &variants, const QSt
         units.append({code, kinds.value(i).trimmed(), names.value(i).trimmed()});
     }
     return units;
+}
+
+bool anyLatin(const QList<Unit> &units)
+{
+    return std::any_of(units.cbegin(), units.cbegin() + qMin<qsizetype>(units.size(), Most), [](const Unit &unit) {
+        return NgKeymap::writesLatin(unit.layout, unit.variant);
+    });
+}
+
+bool losesLatin(const QList<Unit> &before, const QList<Unit> &after)
+{
+    return anyLatin(before) && !anyLatin(after);
 }
 
 QStringList split(const QString &options)
