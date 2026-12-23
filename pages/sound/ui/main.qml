@@ -10,16 +10,10 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
-import org.kde.kcmutils as KCM
 import org.kde.plasma.private.volume
 
-KCM.SimpleKCM {
+NgPage {
     id: root
-
-    readonly property bool italian: Qt.locale().name.startsWith("it")
-    function t(en, it) {
-        return italian ? it : en;
-    }
 
     readonly property bool dark: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
     // (the accent for text, edges and marks: a dark scheme's highlight is the ground of a selection, far too dark for them)
@@ -30,10 +24,6 @@ KCM.SimpleKCM {
     readonly property color controlColor: dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.42)
     readonly property color hint: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.textColor, Kirigami.Theme.backgroundColor, dark ? 0.12 : 0.18)
     readonly property int normal: 65536 // (PulseAudio's 100 %)
-
-    topPadding: Kirigami.Units.gridUnit
-    leftPadding: Kirigami.Units.gridUnit * 1.5
-    rightPadding: Kirigami.Units.gridUnit * 1.5
 
     component Card: Rectangle {
         id: card
@@ -297,5 +287,7 @@ KCM.SimpleKCM {
                 }
             }
         }
+
+        SystemSounds { page: root }
     }
 }

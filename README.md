@@ -81,6 +81,18 @@ pages themselves are KDE's own settings modules; Settings NG decides where each 
   or crashes meanwhile (`ng-settings-access-guard`). The correction of the colours is chosen by looking at four samples.
   Text size, pointer, light and contrast are links to the pages that set them; the rest stays on KDE's page, listed as
   "Advanced accessibility". See `pages/access/`.
+- **Start & session**: what starts by itself, one switch for each, first what the user has added and then, folded, the parts
+  of the system in plain words, with what is lost without the ones the desktop needs. Programs are added from the installed
+  ones or as a command, which is looked at and never run; each can wait some seconds, and what is taken off comes back with
+  "Undo" as the very same file. Below, what opens again at login (as it was, a fixed set, nothing) with what Plasma on
+  Wayland truly brings back, the programs never to open again, and the question before leaving. A file is changed line by
+  line, a part of the system is only turned off by a file of the user's own (marked `X-NG-Off`, and gone when it is turned
+  on again), and nothing is started or closed from there.
+  Scripts at other moments and the firmware stay on KDE's pages, listed as "Advanced autostart" and "Advanced session".
+  See `pages/session/` (`entries.cpp` has the rules, as systemd applies them).
+- **Devices & volumes**: where the sound goes, what hears you, how loud each app is, and the system sounds: whether there
+  are any, which ones, and a button to hear them. Ports and profiles stay on KDE's page, listed as "Advanced audio"; new
+  sounds are installed from "System sound themes". See `pages/sound/`.
 - **Sidebar**: each category is a row with a coloured icon; only the open one shows its pages.
 - **Shorter names** for some pages (Screens, Devices & volumes, Language & region…).
 

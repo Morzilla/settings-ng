@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Description": "What starts by itself, what opens again when you log in, what is asked before you leave",
+        "Description[it]": "Cosa parte da solo, cosa si riapre quando accedi, cosa ti chiede prima di uscire",
+        "Icon": "preferences-desktop-startup",
+        "Name": "Start & session",
+        "Name[it]": "Avvio e sessione"
+    },
+    "X-KDE-Keywords": "autostart,startup,start-up,start,boot,login,log in,log out,logout,session,programs that start by themselves,start by itself,login items,startup apps,restore session,open again,reopen,save session,empty session,script,command,confirm,shut down,restart,slow start",
+    "X-KDE-Keywords[it]": "avvio,avvio automatico,avviarsi da solo,partono da soli,parte da solo,si apre da solo,programmi all'avvio,app all'avvio,accensione,accesso,sessione,uscire,uscita,disconnettersi,ripristino della sessione,riaprire,riapre,salvare la sessione,sessione vuota,script,comando,conferma,spegnere,riavviare,avvio lento",
+    "X-KDE-System-Settings-Parent-Category": "applications",
+    "X-KDE-Weight": 3
+}
