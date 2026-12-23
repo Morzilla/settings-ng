@@ -141,8 +141,15 @@ bool write(const KSharedConfig::Ptr &config, const QString &what, double value)
             return true;
         }
     }
-    // (not half of it, and not later either: the program goes on with this same object)
-    for (const Before &entry : std::as_const(before)) {
+    // (Not half of it, and not later either: the program goes on with this same object. Only what is ours: another value
+    // was written meanwhile by somebody else, and stays.)
+    config->markAsClean();
+    config->reparseConfiguration();
+    for (qsizetype i = 0; i < before.size(); ++i) {
+        const Before &entry = before.at(i);
+        if (daemon.readEntry(entry.key, QString()) != entries.at(i).value) {
+            continue;
+        }
         if (entry.own) {
             daemon.writeEntry(entry.key, entry.value, KConfig::Notify);
         } else {
@@ -183,6 +190,11 @@ QVariantMap outcome(const Values &values, const Power &power)
         how = values.resume ? u"sleep"_s : u"open"_s;
         after = sleep;
         grace = 0; // (what locks before sleep asks at once)
+    }
+    // (already locked, it is told to lock again: the time to come back ends there)
+    const double again = values.resume && sleep < never ? sleep : power.known && power.action == LockScreen && power.sleep > 0 ? power.sleep : never;
+    if (how == "lock"_L1 && again < never && (grace == Never || after + grace > again)) {
+        grace = std::max(0, qRound(again - after));
     }
     return {{u"how"_s, how},
             {u"after"_s, after < never ? qRound(after) : 0},
