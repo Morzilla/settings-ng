@@ -46,7 +46,7 @@ inline const QHash<QString, Place> &pages()
              "kcm_desktoptheme", "kcm_kwindecoration", "kcm_splashscreen", "kcm_animations", "kcm_gtk"});
         add("ng-windows",
             {"kcm_workspace", "kcm_kwinoptions", "kcm_kwin_virtualdesktops", "kcm_activities", "kcm_kwinscreenedges", "kcm_kwintabbox",
-             "kcm_kwin_effects", "kcm_kwinrules", "kcm_kwin_scripts", "kcm_notifications", "kcm_kwinxwayland"});
+             "kcm_kwin_effects", "kcm_kwinrules", "kcm_kwin_scripts", "kcm_ngnotifications", "kcm_notifications", "kcm_kwinxwayland"});
         add("ng-devices",
             {"kcm_keyboard", "kcm_ngpointer", "kcm_mouse", "kcm_touchpad", "kcm_printer_manager", "kcm_device_automounter", "kcm_solid_actions", "kcm_kamera",
              "kcm_tablet", "kcm_gamecontroller", "kcm_bolt", "kcm_plasmakeyboard", "kcm_virtualkeyboard", "kcm_disks"});
@@ -126,6 +126,7 @@ inline QString nameOf(const QString &pluginId)
         {QStringLiteral("kcm_splashscreen"), {"Start picture", "Schermata di avvio"}},
         {QStringLiteral("kcm_powerdevilprofilesconfig"), {"Advanced power", "Energia avanzata"}},
         {QStringLiteral("kcm_screenlocker"), {"Lock: look and keys", "Blocco: aspetto e tasti"}},
+        {QStringLiteral("kcm_notifications"), {"Advanced notifications", "Notifiche avanzate"}},
         {QStringLiteral("kcm_componentchooser"), {"Default apps", "App predefinite"}},
         {QStringLiteral("kcm_kwallet"), {"Passwords", "Password"}},
         {QStringLiteral("kcm_feedback"), {"Reports to KDE", "Segnalazioni a KDE"}},

@@ -250,6 +250,15 @@ private Q_SLOTS:
         QCOMPARE(words(file, group, key, Value(), value(raw)).contains(u"many"_s), shown.isEmpty());
     }
 
+    void whoseNotifications()
+    {
+        const auto title = [this](const QString &app) {
+            return words(u"plasmanotifyrc"_s, u"Applications\x1d"_s + app, u"ShowPopups"_s, Value(), value(u"false"_s))[u"title"_s].toString();
+        };
+        QCOMPARE(title(u"@other"_s), u"Notifiche di tutte le altre app, mostrate sullo schermo"_s);
+        QCOMPARE(title(u"gone"_s), u"Notifiche di gone, mostrate sullo schermo"_s);
+    }
+
     void deviceAndColour()
     {
         const QVariantMap mouse = words(u"kcminputrc"_s, u"Libinput\x1d" "1133\x1d" "16500\x1d" "Logitech G305"_s, u"PointerAcceleration"_s, Value(), value(u"0.4"_s));

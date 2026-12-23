@@ -13,6 +13,8 @@ import org.kde.kirigami as Kirigami
 RowLayout {
     id: row
     property string text
+    // the name for who hears it, if the text alone does not say whose it is
+    property string spoken: text
     property string hint
     property color hintColor: look.hint
     property string icon
@@ -64,7 +66,7 @@ RowLayout {
     QQC2.Switch {
         id: control
         checked: row.on
-        Accessible.name: row.text
+        Accessible.name: row.spoken
         Accessible.description: row.hint
         onToggled: {
             row.toggled(checked);
