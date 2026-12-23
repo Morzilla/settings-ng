@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Description": "Light or dark, the colour, the theme and the wallpaper",
+        "Description[it]": "Chiaro o scuro, il colore, il tema e lo sfondo",
+        "Icon": "preferences-desktop-theme-global",
+        "Name": "Look",
+        "Name[it]": "Aspetto"
+    },
+    "X-KDE-Keywords": "look,appearance,theme,light,dark,night,colour,color,accent,wallpaper,background,style",
+    "X-KDE-Keywords[it]": "aspetto,tema,chiaro,scuro,notte,colore,colori,accento,sfondo,stile,personalizzare",
+    "X-KDE-System-Settings-Parent-Category": "appearance",
+    "X-KDE-Weight": 1
+}

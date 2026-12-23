@@ -42,7 +42,7 @@ inline const QHash<QString, Place> &pages()
         add("ng-display", {"kcm_ngscreens", "kcm_nightlight", "kcm_nighttime", "kcm_colord", "kcm_touchscreen", "kcm_kwintouchscreen"});
         add("ng-sound", {"kcm_ngsound", "kcm_soundtheme", "kcm_audiocd", "kcm_cddb", "kcm_pulseaudio"});
         add("ng-appearance",
-            {"kcm_lookandfeel", "kcm_colors", "kcm_wallpaper", "kcm_fonts", "kcm_fontinst", "kcm_icons", "kcm_cursortheme", "kcm_style",
+            {"kcm_nglook", "kcm_lookandfeel", "kcm_colors", "kcm_wallpaper", "kcm_fonts", "kcm_fontinst", "kcm_icons", "kcm_cursortheme", "kcm_style",
              "kcm_desktoptheme", "kcm_kwindecoration", "kcm_splashscreen", "kcm_animations", "kcm_gtk"});
         add("ng-windows",
             {"kcm_workspace", "kcm_kwinoptions", "kcm_kwin_virtualdesktops", "kcm_activities", "kcm_kwinscreenedges", "kcm_kwintabbox",
@@ -112,7 +112,15 @@ inline QString nameOf(const QString &pluginId)
         {QStringLiteral("kcm_pulseaudio"), {"Advanced audio", "Audio avanzato"}},
         {QStringLiteral("kcm_soundtheme"), {"System sounds", "Suoni del sistema"}},
         {QStringLiteral("kcm_nighttime"), {"Day and night", "Giorno e notte"}},
-        {QStringLiteral("kcm_lookandfeel"), {"Theme", "Tema"}},
+        {QStringLiteral("kcm_lookandfeel"), {"Get or remove themes", "Scarica o rimuovi temi"}},
+        // (as the page "Look" calls them)
+        {QStringLiteral("kcm_colors"), {"Colours", "Colori"}},
+        {QStringLiteral("kcm_cursortheme"), {"Pointer", "Puntatore"}},
+        {QStringLiteral("kcm_fonts"), {"Typeface", "Carattere"}},
+        {QStringLiteral("kcm_style"), {"Buttons and fields", "Pulsanti e campi"}},
+        {QStringLiteral("kcm_kwindecoration"), {"Window frames", "Cornici delle finestre"}},
+        {QStringLiteral("kcm_desktoptheme"), {"Panel style", "Stile del pannello"}},
+        {QStringLiteral("kcm_splashscreen"), {"Start picture", "Schermata di avvio"}},
         {QStringLiteral("kcm_powerdevilprofilesconfig"), {"Power & battery", "Energia e batteria"}},
         {QStringLiteral("kcm_componentchooser"), {"Default apps", "App predefinite"}},
         {QStringLiteral("kcm_kwallet"), {"Passwords", "Password"}},

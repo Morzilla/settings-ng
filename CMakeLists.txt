@@ -86,6 +86,7 @@ add_subdirectory(pages/network)
 add_subdirectory(pages/bluetooth)
 add_subdirectory(history)
 add_subdirectory(pages/control)
+add_subdirectory(pages/look)
 # Settings NG: the program and its categories only; the handbook, the KRunner plugin, the logging categories and the
 # translations stay the system's System Settings' (its strings are found in its catalogue, "systemsettings")
 
