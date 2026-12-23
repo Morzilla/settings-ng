@@ -3,7 +3,7 @@
 find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED COMPONENTS DBus Gui)
 include(${CMAKE_SOURCE_DIR}/pages/common/NgCommon.cmake)
 
-kcmutils_add_qml_kcm(kcm_ngnotifications SOURCES ngnotifications.cpp ngnotifications.h notifysettings.cpp notifysettings.h senders.cpp senders.h
+kcmutils_add_qml_kcm(kcm_ngnotifications SOURCES ngnotifications.cpp ngnotifications.h silence.cpp silence.h notifysettings.cpp notifysettings.h senders.cpp senders.h
     # (questions on the bus that nobody waits for: as on the page "Power & battery")
     ${CMAKE_SOURCE_DIR}/pages/power/powersettings.cpp ${CMAKE_SOURCE_DIR}/pages/power/powersettings.h)
 ng_use_common_qml(kcm_ngnotifications)

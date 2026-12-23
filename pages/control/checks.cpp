@@ -9,6 +9,7 @@
 #include <KPluginMetaData>
 #include <KSharedConfig>
 
+#include <QCoreApplication>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
@@ -247,7 +248,7 @@ bool NgChecks::turnOnNightLight()
     return config->sync();
 }
 
-bool NgChecks::turnOnScreenLock()
+bool NgChecks::turnOnScreenLock(QObject *context, const std::function<void(bool)> &heard)
 {
     const auto config = KSharedConfig::openConfig(u"kscreenlockerrc"_s);
     config->reparseConfiguration();
@@ -265,6 +266,97 @@ bool NgChecks::turnOnScreenLock()
     // (as KDE's page does: who locks the screen reads it again)
     QDBusMessage message = QDBusMessage::createMethodCall(u"org.kde.screensaver"_s, u"/ScreenSaver"_s, u"org.kde.screensaver"_s, u"configure"_s);
     message.setAutoStartService(false);
-    QDBusConnection::sessionBus().send(message);
+    if (!context) {
+        QDBusConnection::sessionBus().send(message);
+        return true;
+    }
+    // (it answers when it has)
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message, Patience), context);
+    QObject::connect(watcher, &QDBusPendingCallWatcher::finished, context, [watcher, heard] {
+        watcher->deleteLater();
+        heard(!watcher->isError());
+    });
     return true;
+}
+
+namespace
+{
+const QString ProgramGroup = u"Checkup"_s;
+constexpr auto IgnoredKey = "Ignored";
+// The facts that are to be told again, but are still in the file, which could not be written. On the program: the home and the page
+// are two modules, and each has its own copy of what is here.
+constexpr auto Untold = "_ng_checkup_untold";
+
+QStringList inFile()
+{
+    return KSharedConfig::openConfig()->group(ProgramGroup).readEntry(IgnoredKey, QStringList());
+}
+
+bool writeIgnored(const QStringList &facts)
+{
+    const auto config = KSharedConfig::openConfig();
+    KConfigGroup group = config->group(ProgramGroup);
+    if (group.isEntryImmutable(IgnoredKey)) {
+        return false;
+    }
+    const QStringList before = inFile();
+    const auto put = [&group](const QStringList &list) {
+        if (list.isEmpty()) {
+            group.deleteEntry(IgnoredKey);
+        } else {
+            group.writeEntry(IgnoredKey, list);
+        }
+    };
+    put(facts);
+    // (read again from the disk: what is told as done is there)
+    if (!config->sync() || KConfig(config->name(), KConfig::SimpleConfig).group(ProgramGroup).readEntry(IgnoredKey, QStringList()) != facts) {
+        put(before);
+        return false;
+    }
+    qApp->setProperty(Untold, QVariant());
+    return true;
+}
+}
+
+QStringList NgChecks::ignored()
+{
+    QStringList facts = inFile();
+    facts.removeIf([untold = qApp->property(Untold).toStringList()](const QString &key) {
+        return untold.contains(key);
+    });
+    return facts;
+}
+
+QStringList NgChecks::stillIgnored(const QVariantMap &facts)
+{
+    QStringList left = ignored();
+    left.removeIf([&facts](const QString &key) {
+        if (key == "bluetooth"_L1 || key == "nightLight"_L1) {
+            return false;
+        }
+        // (there is a fact about the updates only while there are some; any other that is missing could not be read)
+        return facts.contains(key) ? facts.value(key).toMap().value(u"ok"_s).toBool() : key == "updates"_L1;
+    });
+    // (what is fixed by who manages the computer stays so)
+    if (QStringList all = inFile(); left != all && !writeIgnored(left) && !KSharedConfig::openConfig()->group(ProgramGroup).isEntryImmutable(IgnoredKey)) {
+        all.removeIf([&left](const QString &key) {
+            return left.contains(key);
+        });
+        qApp->setProperty(Untold, all);
+    }
+    return left;
+}
+
+bool NgChecks::setIgnored(const QString &fact, bool on)
+{
+    QStringList facts = ignored();
+    if (facts.contains(fact) == on) {
+        return true;
+    }
+    if (on) {
+        facts.append(fact);
+    } else {
+        facts.removeAll(fact);
+    }
+    return writeIgnored(facts);
 }

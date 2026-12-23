@@ -6,12 +6,21 @@
 
 #include <KQuickConfigModule>
 
+#include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
 
+#include "attention.h"
 #include "batterysaver.h"
+#include "brightness.h"
+#include "computer.h"
+#include "netlink.h"
+#include "nightlight.h"
 #include "reading.h"
+#include "recentchanges.h"
 #include "secondscreen.h"
+#include "silence.h"
+#include "toppages.h"
 
 // Settings NG's home: the state of the computer at a glance, a search over every page, the pages used most and a few
 // things worth a look. Shown when the program opens, in place of KDE's Quick Settings.
@@ -24,8 +33,16 @@ class NgHome : public KQuickConfigModule
     Q_PROPERTY(QStringList frequent READ frequent NOTIFY frequentChanged)
     Q_PROPERTY(QString userName READ userName CONSTANT)
     Q_PROPERTY(QString systemLine READ systemLine CONSTANT)
-    // whether KWin's night light is on (from its D-Bus interface)
-    Q_PROPERTY(bool nightLight READ nightLight NOTIFY nightLightChanged)
+    // each in a file of its own: which computer this is and its battery, its network, the brightness of the screens, the night light, "do not
+    // disturb", what there is to put right, the last settings changed, the pages at hand
+    Q_PROPERTY(Computer *computer READ computer CONSTANT)
+    Q_PROPERTY(NetLink *network READ network CONSTANT)
+    Q_PROPERTY(Brightness *brightness READ brightness CONSTANT)
+    Q_PROPERTY(NightLight *night READ night CONSTANT)
+    Q_PROPERTY(Silence *silence READ silence CONSTANT)
+    Q_PROPERTY(Attention *attention READ attention CONSTANT)
+    Q_PROPERTY(RecentChanges *changes READ changes CONSTANT)
+    Q_PROPERTY(TopPages *topPages READ topPages CONSTANT)
     // what the checks found (checks.h): each fact with its "ok"; empty until the answers have come
     Q_PROPERTY(QVariantMap facts READ facts NOTIFY factsChanged)
     // the quick choice of the theme: "light", "dark" or "auto", and the two themes' previews
@@ -51,7 +68,14 @@ public:
     QStringList frequent() const;
     QString userName() const;
     QString systemLine() const;
-    bool nightLight() const;
+    Computer *computer();
+    NetLink *network();
+    Brightness *brightness();
+    NightLight *night();
+    Silence *silence();
+    Attention *attention();
+    RecentChanges *changes();
+    TopPages *topPages();
     QVariantMap facts() const;
 
     QString look() const;
@@ -75,16 +99,13 @@ public:
 Q_SIGNALS:
     void frequentChanged();
     void factsChanged();
-    void nightLightChanged();
     void lookChanged();
 
 private:
     void readFrequent();
-    void readNightLight();
 
     QVariantList m_pages;
     QStringList m_frequent;
-    bool m_nightLight = false;
     void noteLook(bool well);
     // a change begun on the page "Look" (or here) that has not ended: it ends first, or its way back would be lost
     void endLook(int waited);
@@ -95,9 +116,17 @@ private:
     bool m_lookChangedHere = false;
     QStringList m_lookReplaced;
     QString m_lookFailure;
-    QVariantMap m_facts;
-    bool m_checking = false;
-    bool m_checkAgain = false;
+    QTimer m_lookSoon;
+    QString m_lookSeen; // (what the page was told last: it may change elsewhere)
+    // (made when the page first asks for them)
+    Attention *m_attention = nullptr;
+    Computer *m_computer = nullptr;
+    NetLink *m_network = nullptr;
+    Brightness *m_brightness = nullptr;
+    NightLight *m_night = nullptr;
+    Silence *m_silence = nullptr;
+    RecentChanges *m_changes = nullptr;
+    TopPages *m_topPages = nullptr;
     Reading *m_reading = nullptr;
     SecondScreen *m_secondScreen = nullptr;
     BatterySaver *m_batterySaver = nullptr;

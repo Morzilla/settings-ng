@@ -4,6 +4,8 @@
 */
 #pragma once
 
+#include "checks.h"
+
 #include <KQuickConfigModule>
 
 #include <QDateTime>
@@ -19,6 +21,8 @@ class NgControl : public KQuickConfigModule
     Q_OBJECT
     // what the checks found: a map for each that could be read
     Q_PROPERTY(QVariantMap facts READ facts NOTIFY factsChanged)
+    // those that one does not want to hear about (checks.h)
+    Q_PROPERTY(QStringList ignored READ ignored NOTIFY ignoredChanged)
     // (not valid until the first answers have come)
     Q_PROPERTY(QDateTime checkedAt READ checkedAt NOTIFY checkedAtChanged)
     // the pages there are, by id: "name" and "icon"
@@ -40,6 +44,7 @@ public:
     NgControl(QObject *parent, const KPluginMetaData &data);
 
     QVariantMap facts() const;
+    QStringList ignored() const;
     QDateTime checkedAt() const;
     QVariantMap pages() const;
     bool canShowSpace() const;
@@ -53,6 +58,8 @@ public:
     Q_INVOKABLE void check();
     // "nightLight" or "lock"; false: it could not
     Q_INVOKABLE bool fix(const QString &what);
+    // false: it could not be written
+    Q_INVOKABLE bool setIgnored(const QString &fact, bool on);
     Q_INVOKABLE void openPage(const QString &pluginId);
     // the program that shows what takes the space
     Q_INVOKABLE void showSpace();
@@ -67,6 +74,7 @@ public:
 
 Q_SIGNALS:
     void factsChanged();
+    void ignoredChanged();
     void checkedAtChanged();
     void historyChanged();
     void entriesChanged();
@@ -84,6 +92,7 @@ private:
     void giveUpHistory();
 
     QVariantMap m_facts;
+    QStringList m_ignored = NgChecks::ignored();
     QDateTime m_checkedAt;
     bool m_checking = false;
     bool m_checkAgain = false;

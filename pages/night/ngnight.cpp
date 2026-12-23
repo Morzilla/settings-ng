@@ -27,12 +27,9 @@ K_PLUGIN_CLASS_WITH_JSON(NgNight, "kcm_ngnight.json")
 
 namespace
 {
-constexpr auto Light = "org.kde.KWin.NightLight"_L1; // KWin's service, and its interface
-constexpr auto LightPath = "/org/kde/KWin/NightLight"_L1;
 constexpr auto Hours = "org.kde.NightTime"_L1;
 constexpr auto HoursPath = "/org/kde/NightTime/Manager"_L1;
 constexpr auto HoursInterface = "org.kde.NightTime.Manager"_L1;
-constexpr int Patience = 3000;
 
 // (asked of the bus itself, which always answers)
 bool isThere(QLatin1StringView service)
@@ -64,7 +61,6 @@ double partOfDay(const QDateTime &time)
 
 NgNight::NgNight(QObject *parent, const KPluginMetaData &data)
     : KQuickConfigModule(parent, data)
-    , m_state(u"asking"_s)
 {
     setButtons(NoAdditionalButton);
 
@@ -76,59 +72,30 @@ NgNight::NgNight(QObject *parent, const KPluginMetaData &data)
     m_minute.setInterval(20000);
     connect(&m_minute, &QTimer::timeout, this, &NgNight::look);
     m_minute.start();
-    m_patience.setSingleShot(true);
-    m_patience.setInterval(10000);
-    connect(&m_patience, &QTimer::timeout, this, [this] {
-        m_state = u"none"_s;
-        look();
-    });
-    m_retryLight.setSingleShot(true);
-    m_retryLight.setInterval(4000);
-    connect(&m_retryLight, &QTimer::timeout, this, &NgNight::askLight);
+    connect(&m_kwin, &KWinLight::warmthSaid, &m_trial, &Trial::onScreen);
+    connect(&m_kwin, &KWinLight::thereChanged, &m_trial, &Trial::setThere);
+    connect(&m_kwin, &KWinLight::changed, this, &NgNight::look);
     m_retryHours.setSingleShot(true);
     m_retryHours.setInterval(5000);
     connect(&m_retryHours, &QTimer::timeout, this, &NgNight::askHours);
     m_unheard.setSingleShot(true);
     m_unheard.setInterval(3000);
     connect(&m_unheard, &QTimer::timeout, this, [this] {
-        if (working() && !agrees()) {
+        if (m_kwin.working() && !agrees()) {
             m_error = u"unheard"_s;
             Q_EMIT changed();
         }
     });
 
     auto bus = QDBusConnection::sessionBus();
-    // (from any name: KWin sends them as itself, whichever of its names one knows it by)
-    bus.connect(Light, LightPath, u"org.freedesktop.DBus.Properties"_s, u"PropertiesChanged"_s, this, SLOT(lightChanged(QString, QVariantMap, QStringList)));
     bus.connect(Hours, HoursPath, HoursInterface, u"Refreshed"_s, this, SLOT(hoursChanged(QVariantMap)));
-    auto *watcher = new QDBusServiceWatcher(this);
-    watcher->setConnection(bus);
-    watcher->setWatchMode(QDBusServiceWatcher::WatchForOwnerChange);
-    watcher->addWatchedService(Light);
-    watcher->addWatchedService(Hours);
-    connect(watcher, &QDBusServiceWatcher::serviceOwnerChanged, this, [this](const QString &service, const QString &, const QString &owner) {
-        if (service == Hours) {
-            m_hoursThere = false;
-            m_hoursAsked = false;
-            ++m_askingHours;
-            // (one that has just gone is started again if it is needed, by asking it: after a moment, it may be coming back)
-            QTimer::singleShot(owner.isEmpty() ? 1500 : 0, this, &NgNight::askHours);
-            return;
-        }
-        ++m_asking;
-        m_lightAsked = false;
-        if (owner.isEmpty()) {
-            m_retryLight.stop();
-            m_light.clear();
-            m_trial.setThere(false);
-            if (m_state != "none"_L1) {
-                m_state = u"away"_s;
-                m_patience.start();
-            }
-            look();
-        } else {
-            askLight();
-        }
+    auto *watcher = new QDBusServiceWatcher(Hours, bus, QDBusServiceWatcher::WatchForOwnerChange, this);
+    connect(watcher, &QDBusServiceWatcher::serviceOwnerChanged, this, [this](const QString &, const QString &, const QString &owner) {
+        m_hoursThere = false;
+        m_hoursAsked = false;
+        ++m_askingHours;
+        // (one that has just gone is started again if it is needed, by asking it: after a moment, it may be coming back)
+        QTimer::singleShot(owner.isEmpty() ? 1500 : 0, this, &NgNight::askHours);
     });
     // (KWin and the service go by what these programs tell them, and the files are what they tell)
     auto *files = new KDirWatch(this);
@@ -158,77 +125,15 @@ NgNight::~NgNight()
 
 void NgNight::refresh()
 {
-    askLight();
+    m_kwin.ask();
     readFiles();
-}
-
-void NgNight::askLight()
-{
-    QDBusMessage message = QDBusMessage::createMethodCall(Light, LightPath, u"org.freedesktop.DBus.Properties"_s, u"GetAll"_s);
-    message.setArguments({QString(Light)});
-    message.setAutoStartService(false);
-    const int mine = ++m_asking;
-    m_lightAsked = true;
-    m_retryLight.stop();
-    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message, Patience), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, mine] {
-        watcher->deleteLater();
-        if (mine != m_asking) {
-            return;
-        }
-        m_lightAsked = false;
-        const QDBusReply<QVariantMap> reply(watcher->reply());
-        if (reply.isValid() && !reply.value().isEmpty()) {
-            m_light = reply.value();
-            m_state = m_light.value(u"available"_s, true).toBool() ? u"here"_s : u"unable"_s;
-            m_patience.stop();
-            m_trial.onScreen(m_light.value(u"currentTemperature"_s).toInt());
-            m_trial.setThere(m_state == "here"_L1);
-        } else {
-            const bool there = isThere(Light);
-            if (m_state == "asking"_L1 && !there) {
-                m_state = u"none"_s;
-            } else if (m_state == "here"_L1 || m_state == "unable"_L1) {
-                m_state = u"away"_s;
-                m_trial.setThere(false);
-                m_patience.start();
-            } else if (m_state == "asking"_L1 && !m_patience.isActive()) {
-                m_patience.start();
-            }
-            // (slow is not gone: it is asked until it answers, even after the page has said that it is not there. One that
-            // is really gone makes itself known when it comes back)
-            if (there) {
-                m_retryLight.start();
-            }
-        }
-        look();
-    });
-}
-
-void NgNight::lightChanged(const QString &interface, const QVariantMap &values, const QStringList &)
-{
-    if (interface != Light) {
-        return;
-    }
-    if (m_state != "here"_L1) {
-        // (it speaks: whatever was thought of it, it is there. Not at each of its steps, or no answer would ever count)
-        if (!m_lightAsked) {
-            askLight();
-        }
-        return;
-    }
-    m_light.insert(values);
-    m_trial.onScreen(m_light.value(u"currentTemperature"_s).toInt());
-    // (while it changes colour there is one of these at every step: that alone changes nothing here)
-    if (values.size() > 1 || !values.contains(u"currentTemperature"_s)) {
-        look();
-    }
 }
 
 bool NgNight::agrees() const
 {
-    return m_light.value(u"enabled"_s).toBool() == m_settings.active
-        && (!m_settings.active || (m_light.value(u"mode"_s).toUInt() == 0) == m_settings.always);
+    const QVariantMap light = m_kwin.values();
+    return light.value(u"enabled"_s).toBool() == m_settings.active
+        && (!m_settings.active || (light.value(u"mode"_s).toUInt() == 0) == m_settings.always);
 }
 
 bool NgNight::hoursNeeded() const
@@ -296,14 +201,9 @@ void NgNight::readFiles()
     look();
 }
 
-bool NgNight::working() const
-{
-    return m_state == "here"_L1 && !m_light.isEmpty();
-}
-
 void NgNight::look()
 {
-    if (m_error == "unheard"_L1 && working() && agrees()) {
+    if (m_error == "unheard"_L1 && m_kwin.working() && agrees()) {
         m_error.clear();
     }
 
@@ -329,29 +229,9 @@ void NgNight::look()
     }
 
     // what it is doing, as KWin says it
-    if (working()) {
-        const auto at = [this](const QString &name) {
-            const qulonglong seconds = m_light.value(name).toULongLong();
-            return seconds > 0 ? QDateTime::fromSecsSinceEpoch(qint64(seconds)) : QDateTime();
-        };
-        const QDateTime next = at(u"scheduledTransitionDateTime"_s);
-        const QDateTime last = at(u"previousTransitionDateTime"_s);
-        const QDateTime end = last.isValid() ? last.addMSecs(m_light.value(u"previousTransitionDuration"_s).toUInt()) : QDateTime();
-        const bool day = m_light.value(u"daylight"_s).toBool();
-        if (!m_light.value(u"enabled"_s).toBool()) {
-            picture.doing = u"off"_s;
-        } else if (m_light.value(u"inhibited"_s).toBool()) {
-            picture.doing = u"paused"_s;
-        } else if (m_light.value(u"mode"_s).toUInt() == 0) {
-            picture.doing = u"always"_s;
-        } else if (end.isValid() && last <= now && now < end) {
-            picture.doing = day ? u"cooling"_s : u"warming"_s;
-            picture.until = clock(end);
-        } else {
-            picture.doing = day ? u"day"_s : u"night"_s;
-            picture.until = next.isValid() ? clock(next) : QString();
-        }
-    }
+    const KWinLight::Doing doing = m_kwin.doing(now);
+    picture.doing = doing.what;
+    picture.until = doing.until.isValid() ? clock(doing.until) : QString();
 
     m_picture = picture;
     Q_EMIT changed();
@@ -456,7 +336,7 @@ void NgNight::openPage(const QString &pluginId)
 
 QString NgNight::state() const
 {
-    return m_state;
+    return m_kwin.state();
 }
 
 QString NgNight::doing() const
@@ -471,7 +351,7 @@ QString NgNight::until() const
 
 bool NgNight::on() const
 {
-    return working() ? m_light.value(u"enabled"_s).toBool() : m_settings.active;
+    return m_kwin.working() ? m_kwin.values().value(u"enabled"_s).toBool() : m_settings.active;
 }
 
 QString NgNight::when() const

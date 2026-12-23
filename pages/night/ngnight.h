@@ -4,6 +4,7 @@
 */
 #pragma once
 
+#include "kwinlight.h"
 #include "nightrules.h"
 #include "trial.h"
 
@@ -95,11 +96,9 @@ Q_SIGNALS:
     void changed();
 
 private Q_SLOTS:
-    void lightChanged(const QString &interface, const QVariantMap &values, const QStringList &gone);
     void hoursChanged(const QVariantMap &data);
 
 private:
-    void askLight();
     void askHours();
     void readFiles();
     bool wrote(bool done);
@@ -107,7 +106,6 @@ private:
     bool agrees() const;
     void look();
     bool hoursNeeded() const;
-    bool working() const;
 
     // what is shown, made anew at every news
     struct Picture {
@@ -117,17 +115,12 @@ private:
         QString place;
     };
 
+    KWinLight m_kwin;
     Trial m_trial;
     QTimer m_soon;
     QTimer m_minute;
-    QTimer m_patience;
     QTimer m_unheard;
-    QTimer m_retryLight;
     QTimer m_retryHours;
-    QString m_state;
-    QVariantMap m_light;
-    int m_asking = 0;
-    bool m_lightAsked = false;
     NgNightRules::Settings m_settings;
     std::optional<NgNightRules::Place> m_found;
     bool m_lookToo = false;

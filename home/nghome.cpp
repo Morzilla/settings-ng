@@ -3,13 +3,13 @@
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 #include "nghome.h"
-#include "checks.h"
 #include "kcmmetadatahelpers.h"
 #include "lookundo.h"
 #include "ngcategories.h"
 #include "themes.h"
 
 #include <KDesktopFile>
+#include <KDirWatch>
 #include <KConfigGroup>
 #include <KSharedConfig>
 #include <KFileUtils>
@@ -25,7 +25,6 @@
 #include <QDateTime>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
-#include <QDBusInterface>
 #include <QDBusReply>
 #include <QFile>
 #include <QHash>
@@ -102,14 +101,34 @@ NgHome::NgHome(QObject *parent, const KPluginMetaData &data)
         page.insert(QStringLiteral("tint"), tintOf(place.category));
         m_pages.append(page);
     }
+    QSet<QString> ids;
+    for (const QVariant &page : std::as_const(m_pages)) {
+        ids.insert(page.toMap().value(QStringLiteral("id")).toString());
+    }
+    m_attention = new Attention(ids, this);
+    connect(m_attention, &Attention::factsChanged, this, &NgHome::factsChanged);
     readFrequent();
-    readNightLight();
-    QDBusConnection::sessionBus().connect(QStringLiteral("org.kde.KWin"),
-                                          QStringLiteral("/org/kde/KWin/NightLight"),
-                                          QStringLiteral("org.freedesktop.DBus.Properties"),
-                                          QStringLiteral("PropertiesChanged"),
-                                          this,
-                                          SLOT(refresh()));
+
+    // (the look may be changed elsewhere: from the panel, or on its page)
+    m_lookSeen = NgThemes::mode();
+    m_lookSoon.setSingleShot(true);
+    m_lookSoon.setInterval(200);
+    connect(&m_lookSoon, &QTimer::timeout, this, [this] {
+        if (const QString now = look(); m_lookWanted.isEmpty() && now != m_lookSeen) {
+            // (what is told of the last choice made here is no longer about how it is now)
+            m_lookChangedHere = false;
+            m_lookReplaced.clear();
+            m_lookFailure.clear();
+            Q_EMIT lookChanged();
+        }
+    });
+    connect(this, &NgHome::lookChanged, this, [this] {
+        m_lookSeen = look();
+    });
+    auto *watch = new KDirWatch(this);
+    watch->addFile(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/kdeglobals"));
+    connect(watch, &KDirWatch::dirty, &m_lookSoon, qOverload<>(&QTimer::start));
+    connect(watch, &KDirWatch::created, &m_lookSoon, qOverload<>(&QTimer::start));
 }
 
 QVariantList NgHome::pages() const
@@ -147,11 +166,6 @@ QString NgHome::systemLine() const
     return name + QStringLiteral(" · Plasma ") + QStringLiteral(PROJECT_VERSION);
 }
 
-bool NgHome::nightLight() const
-{
-    return m_nightLight;
-}
-
 void NgHome::open(const QString &pluginId)
 {
     // the program is unique: started again with a page, the window that is open shows it
@@ -161,33 +175,39 @@ void NgHome::open(const QString &pluginId)
 void NgHome::refresh()
 {
     readFrequent();
-    readNightLight();
     check();
+    // (those that nobody has asked for yet read by themselves when they are made)
+    if (m_computer) {
+        m_computer->refresh();
+    }
+    if (m_network) {
+        m_network->refresh();
+    }
+    if (m_brightness) {
+        m_brightness->refresh();
+    }
+    if (m_night) {
+        m_night->refresh();
+    }
+    if (m_silence) {
+        m_silence->refresh();
+    }
+    if (m_changes) {
+        m_changes->refresh();
+    }
+    if (m_topPages) {
+        m_topPages->refresh();
+    }
 }
 
 QVariantMap NgHome::facts() const
 {
-    return m_facts;
+    return m_attention->facts();
 }
 
 void NgHome::check()
 {
-    if (m_checking) {
-        m_checkAgain = true;
-        return;
-    }
-    m_checking = true;
-    NgChecks::read(this, [this](const QVariantMap &facts) {
-        m_checking = false;
-        if (facts != m_facts) {
-            m_facts = facts;
-            Q_EMIT factsChanged();
-        }
-        if (m_checkAgain) {
-            m_checkAgain = false;
-            check();
-        }
-    });
+    m_attention->check();
 }
 
 bool NgHome::historyOn() const
@@ -241,17 +261,10 @@ void NgHome::readFrequent()
     }
     if (found != m_frequent) {
         m_frequent = found;
+        if (m_topPages) {
+            m_topPages->setFrequent(found);
+        }
         Q_EMIT frequentChanged();
-    }
-}
-
-void NgHome::readNightLight()
-{
-    QDBusInterface nightLight(QStringLiteral("org.kde.KWin"), QStringLiteral("/org/kde/KWin/NightLight"), QStringLiteral("org.kde.KWin.NightLight"));
-    const bool running = nightLight.isValid() && nightLight.property("running").toBool();
-    if (running != m_nightLight) {
-        m_nightLight = running;
-        Q_EMIT nightLightChanged();
     }
 }
 
@@ -270,6 +283,81 @@ QString NgHome::lightPreview() const
 QString NgHome::darkPreview() const
 {
     return QUrl::fromLocalFile(NgThemes::theme(NgThemes::pair(NgThemes::installed()).dark).preview).toString();
+}
+
+Attention *NgHome::attention()
+{
+    return m_attention;
+}
+
+Computer *NgHome::computer()
+{
+    if (!m_computer) {
+        m_computer = new Computer(this);
+    }
+    return m_computer;
+}
+
+NetLink *NgHome::network()
+{
+    if (!m_network) {
+        m_network = new NetLink(this);
+    }
+    return m_network;
+}
+
+Brightness *NgHome::brightness()
+{
+    if (!m_brightness) {
+        m_brightness = new Brightness(this);
+    }
+    return m_brightness;
+}
+
+NightLight *NgHome::night()
+{
+    if (!m_night) {
+        m_night = new NightLight(this);
+        // (it is one of the checks: turned on or off here or elsewhere, what there is to put right is another)
+        connect(m_night, &NightLight::changed, this, [this, was = std::optional<bool>()]() mutable {
+            if (const bool on = m_night->on(); m_night->state() == QLatin1String("here") && !m_night->changing() && was != on) {
+                if (std::exchange(was, on)) {
+                    check();
+                }
+            }
+        });
+    }
+    return m_night;
+}
+
+Silence *NgHome::silence()
+{
+    if (!m_silence) {
+        m_silence = new Silence(this);
+        m_silence->refresh();
+    }
+    return m_silence;
+}
+
+RecentChanges *NgHome::changes()
+{
+    if (!m_changes) {
+        m_changes = new RecentChanges(this);
+        // (it may have been one of the things checked)
+        connect(m_changes, &RecentChanges::answered, this, [this] {
+            QTimer::singleShot(600, this, &NgHome::check);
+        });
+    }
+    return m_changes;
+}
+
+TopPages *NgHome::topPages()
+{
+    if (!m_topPages) {
+        m_topPages = new TopPages(m_pages, this);
+        m_topPages->setFrequent(m_frequent);
+    }
+    return m_topPages;
 }
 
 Reading *NgHome::reading()
