@@ -3,9 +3,9 @@
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 #include "ngcontrol.h"
+#include "changes.h"
 #include "checks.h"
 #include "history.h"
-#include "names.h"
 #include "kcmmetadatahelpers.h"
 #include "ngcategories.h"
 
@@ -22,28 +22,17 @@
 #include <QDBusServiceWatcher>
 #include <QDir>
 #include <QFileInfo>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QProcess>
-#include <QSet>
 #include <QStandardPaths>
 
-#include <algorithm>
-
 using namespace Qt::StringLiterals;
+using NgChanges::Service;
 
 K_PLUGIN_CLASS_WITH_JSON(NgControl, "kcm_ngcontrol.json")
 
 namespace
 {
-const QString Service = u"org.ng.settings.history"_s;
 const QString Unit = u"ng-settings-history.service"_s;
-
-QDBusMessage historyCall(const QString &method)
-{
-    return QDBusMessage::createMethodCall(Service, u"/History"_s, Service, method);
-}
 
 // systemd's manager of the user's session
 QDBusMessage systemd(const QString &method, const QVariantList &arguments = {})
@@ -307,7 +296,7 @@ void NgControl::turnHistoryOff(bool forget)
 void NgControl::forgetHistory()
 {
     if (m_history == "on"_L1) {
-        QDBusConnection::sessionBus().asyncCall(historyCall(u"Clear"_s)); // (it says "Changed", and the list follows)
+        QDBusConnection::sessionBus().asyncCall(NgChanges::call(u"Clear"_s)); // (it says "Changed", and the list follows)
     } else {
         NgHistory::removeHistory(NgHistory::defaultFolder());
         Q_EMIT historyChanged();
@@ -322,9 +311,7 @@ void NgControl::showMore()
 
 void NgControl::loadEntries()
 {
-    QDBusMessage message = historyCall(u"Entries"_s);
-    message << m_limit;
-    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message), this);
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(NgChanges::call(u"Entries"_s, {m_limit})), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
         watcher->deleteLater();
         const QDBusPendingReply<QString> reply = *watcher;
@@ -336,47 +323,13 @@ void NgControl::loadEntries()
             Q_EMIT entriesChanged();
             return;
         }
-        QVariantList entries;
-        const QJsonArray list = QJsonDocument::fromJson(reply.value().toUtf8()).array();
-        for (const QJsonValue &json : list) {
-            const NgHistory::Entry entry = NgHistory::entryFromJson(json.toObject());
-            // the one that says most first; the same thing twice (the theme's files and the user's own) once
-            QList<QVariantMap> all;
-            for (const NgHistory::Change &change : entry.changes) {
-                if (!change.companion) {
-                    all.append(NgNames::describe(change));
-                }
-            }
-            std::stable_sort(all.begin(), all.end(), [](const QVariantMap &a, const QVariantMap &b) {
-                return a.value(u"rank"_s).toInt() < b.value(u"rank"_s).toInt();
-            });
-            QVariantList shown;
-            QSet<QString> seen;
-            for (const QVariantMap &words : std::as_const(all)) {
-                const QString title = words.value(u"title"_s).toString();
-                const QString whole = title + u'\n' + words.value(u"to"_s).toString() + u'\n' + words.value(u"from"_s).toString();
-                if (seen.contains(words.value(u"many"_s).toBool() ? title : whole)) {
-                    continue;
-                }
-                seen << title << whole;
-                shown.append(words);
-            }
-            entries.append(QVariantMap{
-                {u"id"_s, entry.id},
-                {u"time"_s, QDateTime::fromMSecsSinceEpoch(entry.time)},
-                {u"undoOf"_s, entry.undoOf},
-                {u"state"_s, json["state"_L1].toString()},
-                {u"undoable"_s, json["undoable"_L1].toBool()},
-                {u"changes"_s, shown},
-            });
-        }
-        m_entries = entries;
+        m_entries = NgChanges::entries(reply.value());
         m_entriesState = u"ready"_s;
-        m_entryCount = qMax(m_entryCount, int(entries.size()));
+        m_entryCount = qMax(m_entryCount, int(m_entries.size()));
         Q_EMIT entriesChanged();
     });
 
-    auto *counter = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(historyCall(u"Count"_s)), this);
+    auto *counter = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(NgChanges::call(u"Count"_s)), this);
     connect(counter, &QDBusPendingCallWatcher::finished, this, [this, counter] {
         counter->deleteLater();
         const QDBusPendingReply<int> reply = *counter;
@@ -389,29 +342,11 @@ void NgControl::loadEntries()
 
 void NgControl::undo(qlonglong id, bool force)
 {
-    QDBusMessage message = historyCall(u"Undo"_s);
-    message << id << force;
-    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message), this);
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(NgChanges::call(u"Undo"_s, {id, force})), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, id] {
         watcher->deleteLater();
-        const QDBusPendingReply<QString> reply = *watcher;
-        const QJsonObject answer = reply.isError() ? QJsonObject() : QJsonDocument::fromJson(reply.value().toUtf8()).object();
-        QVariantList what;
-        const QJsonArray taken = answer["taken"_L1].toArray();
-        for (const QJsonValue &json : taken) {
-            what.append(QVariantMap{{u"key"_s, json["key"_L1].toString()}, {u"holder"_s, json["action"_L1].toString()}, {u"program"_s, json["program"_L1].toString()}});
-        }
-        const QJsonArray changed = answer["changed"_L1].toArray();
-        for (const QJsonValue &json : changed) {
-            // (in words, as a change from what is there now to what would come back)
-            QJsonObject back = json.toObject();
-            back.insert(u"after"_s, json["before"_L1]);
-            back.insert(u"before"_s, json["now"_L1]);
-            const NgHistory::Entry entry = NgHistory::entryFromJson({{u"id"_s, 1}, {u"changes"_s, QJsonArray{back}}});
-            what.append(NgNames::describe(entry.changes.constFirst()));
-        }
-        const QString result = answer["result"_L1].toString();
-        Q_EMIT undone(id, result.isEmpty() ? u"unanswered"_s : result, what);
+        const NgChanges::Answer answer = NgChanges::answer(watcher->reply());
+        Q_EMIT undone(id, answer.result, answer.what);
         QTimer::singleShot(600, this, &NgControl::check); // (it may have been one of the things checked)
     });
 }

@@ -5,17 +5,13 @@
 #pragma once
 
 #include <KQuickConfigModule>
-#include <KSharedConfig>
 
-#include <QDateTime>
-#include <QPointer>
 #include <QSet>
-#include <QTimer>
-#include <QWindow>
 #include <QVariantList>
 #include <QVariantMap>
 
 #include "senders.h"
+#include "silence.h"
 
 class QQuickItem;
 
@@ -26,10 +22,7 @@ class NgNotifications : public KQuickConfigModule
     Q_OBJECT
     // see NotifySettings::general
     Q_PROPERTY(QVariantMap settings READ settings NOTIFY settingsChanged)
-    // "how": "none", "until", "forGood", "other" (silent, but not because of a time), "asking" (who shows them has not said yet);
-    // with "until": "at" (a date) and "days" (from today); with "other": "why" ("mirrored", "here": this window is in full
-    // screen, "": not known); "chosen" ("evening", "morning", "ever": the one that holds), "evening" and "morning": when the
-    // choices would end, "evening" missing if it is evening; "today": that morning is today's
+    // see Silence
     Q_PROPERTY(QVariantMap silence READ silence NOTIFY silenceChanged)
     // who shows them: "plasma", "other" (with "serverName"), "none"
     Q_PROPERTY(QString server READ server NOTIFY serverChanged)
@@ -50,7 +43,6 @@ class NgNotifications : public KQuickConfigModule
 
 public:
     NgNotifications(QObject *parent, const KPluginMetaData &data);
-    ~NgNotifications() override;
 
     QVariantMap settings() const;
     QVariantMap silence() const;
@@ -91,72 +83,20 @@ Q_SIGNALS:
     void errorChanged();
 
 private Q_SLOTS:
-    void readFile();
     void askKeys();
-    void serverSaid(const QString &interface, const QVariantMap &values, const QStringList &gone);
     void closed(uint id);
 
 private:
-    // of who shows them: NoAnswer is not a no
-    enum Answer {
-        Yes,
-        No,
-        NoAnswer,
-    };
-    enum Ending {
-        NotEnding,
-        Asking, // (is there silence?)
-        Asked, // (the panel was told to end it)
-    };
-    void listen();
-    void askServer();
-    void askInhibited(const std::function<void(Answer)> &then);
     void readSenders(bool anew);
     void readPanel();
-    void look();
-    void settle(int time);
-    void take(Answer answer);
-    bool fullScreen();
-    bool timed() const;
-    void fail(const QString &error, const QString &at);
-    void succeed(const QString &what);
-    bool write(const QString &what, const QVariant &value);
-    QDateTime lengthOf(const QString &howLong) const;
-    void checkEnd();
 
-    KSharedConfig::Ptr m_config;
-    QVariantMap m_settings;
-    QVariantMap m_silence;
+    // (the file of the settings, and what went wrong, are its own)
+    Silence m_silence;
     QVariantList m_senders;
     QVariantMap m_behaviours;
     QVariantMap m_panel;
-    QString m_server = QStringLiteral("plasma"); // (until it is known: no warning that goes away at once)
-    QString m_serverName;
     QString m_keys;
-    QString m_error;
-    QString m_errorAt;
     // the apps that have sent some
     QSet<QString> m_seen;
-    // whether who shows them says that they are silent, whoever asked for it; NoAnswer: not known
-    Answer m_said = NoAnswer;
-    // ...which it says a little after the time has ended or has been taken away: until then a yes is not believed
-    QTimer m_settling;
-    // (it was too busy to answer: asked again, with more patience)
-    QTimer m_again;
-    bool m_slow = false;
-    QPointer<QQuickItem> m_page;
-    QPointer<QWindow> m_window; // (followed: whole screen or not)
-    QTimer m_soon;
-    QTimer m_end;
     uint m_shown = 0;
-
-    // the silence that is being ended: one at a time, and what is chosen meanwhile waits for it or takes its place
-    Ending m_ending = NotEnding;
-    int m_turn = 0;
-    QTimer m_check;
-    QDateTime m_ended; // the time there was
-    QDateTime m_told; // when the panel was told
-    bool m_telling = false; // (the panel's keys have not been passed on yet)
-    bool m_byHand = false; // (it was taken out of the file from here, or it must not be any more)
-    QString m_next;
 };

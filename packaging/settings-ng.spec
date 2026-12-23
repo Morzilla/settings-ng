@@ -89,9 +89,10 @@ KDE's System Settings, reorganised for the NG desktop: a program of its own,
   Display & Light, Sound, Appearance, Windows & Desktop, Devices, Apps & Files,
   Privacy & Security, System; Info Center's pages under System, About this
   system.
-- A home page: a search over every page; Wi-Fi, Bluetooth, battery and sound
-  at a glance; the theme in one click; the pages used most; a few things worth
-  a look.
+- A home page: a search in one's own words; the computer at a glance, with its
+  look, volume, brightness, Wi-Fi, Bluetooth, night light and do not disturb;
+  what is worth putting right; the last changes, with their undo; the pages
+  used most, or the chosen ones.
 - A page for the look: light or dark, the colour, the themes and the wallpaper,
   with an undo that puts the settings back as they were (not the panels, if one
   has asked for the theme's: the page says so before).

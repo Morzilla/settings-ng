@@ -11,8 +11,10 @@ pages themselves are KDE's own settings modules; Settings NG decides where each 
 - **Nine categories**: Network & Connections, Display & Light, Sound, Appearance, Windows & Desktop, Devices,
   Apps & Files, Privacy & Security, System. The place of every page is in `app/ngcategories.h`; a page that is not
   listed there goes by its KDE category.
-- **Home**: a search over every page; Wi-Fi, Bluetooth, battery and sound as tiles that also open their pages; the
-  pages you use most; a few things worth a look (night light off, Bluetooth off, a worn battery). See `home/`.
+- **Home**: a search in your own words; the computer as it is now, drawn with its look, its light and its night light,
+  with volume, brightness, Wi-Fi, Bluetooth, night light and do not disturb at hand (what the computer does not have is
+  not shown); what is worth putting right, with the button that does it; the last settings changed, with their undo; the
+  six pages you open most, or the ones you choose to keep there; and paths that go step by step. See `home/`.
 - **Check-up**: what can be read about the computer (disk, battery, screen lock, firewall, night light…), each with a
   button that puts it right or opens its page, and a history of the settings that changed with an undo of each. The
   history is off until it is switched on there: a small systemd user service (`ng-settings-history`, see `history/`)

@@ -1,7 +1,7 @@
 # Settings NG: "Check-up", how the computer is doing, and the history of the settings that changed (see history/)
 find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED COMPONENTS DBus)
 
-kcmutils_add_qml_kcm(kcm_ngcontrol SOURCES ngcontrol.cpp ngcontrol.h checks.cpp checks.h names.cpp names.h)
+kcmutils_add_qml_kcm(kcm_ngcontrol SOURCES ngcontrol.cpp ngcontrol.h checks.cpp checks.h changes.cpp changes.h names.cpp names.h)
 target_include_directories(kcm_ngcontrol PRIVATE ${CMAKE_SOURCE_DIR}/app ${CMAKE_BINARY_DIR}/app)
 target_link_libraries(kcm_ngcontrol PRIVATE
     ng_history
