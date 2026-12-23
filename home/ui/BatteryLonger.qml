@@ -4,7 +4,7 @@
 */
 // The guided path "Make the battery last longer": what is using it, the power profile, the screen, what will change.
 // Nothing is set before the last step. The times hold only on battery; the profile and the light are set when it is
-// unplugged, and nobody puts them back when it is plugged in again, unless they are set for that too: it is said here.
+// unplugged, and nobody puts them back when it is plugged in again, unless they are set for that too: the last step does.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -22,12 +22,38 @@ GuidedPath {
     readonly property bool usable: saver.ready && saver.hasBattery
 
     // how things were when the path began, and what is chosen
-    property var before: ({ profile: "", brightness: -1, dim: 120, off: 300, locked: false, pluggedProfile: "", pluggedBrightness: -1 })
+    property var before: ({ profile: "", brightness: -1, dim: 120, off: 300, locked: false, pluggedProfile: "", pluggedBrightness: -1, pluggedLocked: false })
     property string profile: ""
     property int brightness: -1
     property int dim: 120
     property int off: 300
     property bool undone: false
+
+    // When it is plugged in again: the profile and the light it goes back to. "" and -1: nothing chosen here.
+    property var backChoice: undefined
+    property string backProfile: ""
+    property int backLight: -1
+    // (those in use, up to the last step: applying changes them)
+    property string profileNow: ""
+    property int lightNow: -1
+    function look() {
+        if (step < 3) {
+            profileNow = saver.currentProfile;
+            lightNow = saver.brightness;
+        }
+    }
+    Connections {
+        target: path.saver
+        function onChanged() { path.look(); }
+    }
+    readonly property bool energyMoves: profile.length > 0 && (profileNow.length > 0 || before.pluggedProfile.length > 0)
+    readonly property bool lightMoves: brightness >= 0 && (lightNow >= 0 || before.pluggedBrightness >= 0)
+    readonly property bool wasBack: (energyMoves || lightMoves) && (!energyMoves || before.pluggedProfile.length > 0) && (!lightMoves || before.pluggedBrightness >= 0)
+    readonly property bool back: backChoice ?? (wasBack || (!before.pluggedLocked && ((energyMoves && profile !== before.profile) || (lightMoves && brightness !== before.brightness))))
+    readonly property string pluggedProfile: !back ? (backChoice === false && wasBack ? "" : before.pluggedProfile)
+        : backProfile || before.pluggedProfile || Logic.returnProfile(profileNow, profile, saver.profiles)
+    readonly property int pluggedLight: !back ? (backChoice === false && wasBack ? -1 : before.pluggedBrightness)
+        : backLight >= 0 ? backLight : before.pluggedBrightness >= 0 ? before.pluggedBrightness : Logic.returnLight(lightNow, brightness)
 
     function begin() {
         before = saver.settings;
@@ -35,6 +61,9 @@ GuidedPath {
         brightness = before.brightness;
         dim = before.dim;
         off = before.off;
+        backChoice = undefined;
+        backProfile = "";
+        backLight = -1;
     }
     readonly property var wanted: {
         const map = {};
@@ -50,9 +79,16 @@ GuidedPath {
         if (off !== before.off) {
             map.off = off;
         }
+        if (energyMoves && pluggedProfile !== before.pluggedProfile) {
+            map.pluggedProfile = pluggedProfile;
+        }
+        if (lightMoves && pluggedLight !== before.pluggedBrightness) {
+            map.pluggedBrightness = pluggedLight;
+        }
         return map;
     }
     readonly property bool changes: Object.keys(wanted).length > 0
+    readonly property bool batteryChanges: ["profile", "brightness", "dim", "off"].some(name => wanted[name] !== undefined)
 
     Component.onCompleted: {
         begin();
@@ -92,9 +128,9 @@ GuidedPath {
         return back.length > 0 ? t("When you plug it in again it goes to: %1.", "Quando riattacchi la spina passa a: %1.").arg(back)
                                : t("When you plug it in again it stays like this, until you change it.", "Quando riattacchi la spina resta così, finché non lo cambi.");
     }
-    // (what is about to be set, or has just been, and will stay)
-    readonly property bool energyStays: (wanted.profile ?? "").length > 0 && before.pluggedProfile.length === 0
-    readonly property bool lightStays: (wanted.brightness ?? -1) >= 0 && before.pluggedBrightness < 0
+    // (what will stay as it is on battery)
+    readonly property bool energyStays: energyMoves && pluggedProfile.length === 0
+    readonly property bool lightStays: lightMoves && pluggedLight < 0
 
     // a time, among a few: the one in use is always there
     component Times: Flow {
@@ -255,7 +291,7 @@ GuidedPath {
             PathHint {
                 page: path
                 text: path.saver.profiles.length > 0 ? path.t("It is set every time you unplug it.", "Si imposta ogni volta che stacchi la spina.")
-                        + (path.profile.length > 0 ? " " + path.pluggedAgain(path.before.pluggedProfile.length > 0 ? path.profileName(path.before.pluggedProfile) : "") : "")
+                        + (path.profile.length > 0 ? " " + path.pluggedAgain(path.pluggedProfile.length > 0 ? path.profileName(path.pluggedProfile) : "") : "")
                     : !path.saver.service ? path.t("KDE's power service does not answer: the profiles cannot be seen now.", "Il servizio energia di KDE non risponde: adesso i profili non si possono vedere.")
                                           : path.t("This computer has no power profiles to choose from. Go on: the screen matters more.", "Questo computer non ha profili di energia da scegliere. Vai avanti: lo schermo conta di più.")
             }
@@ -344,7 +380,7 @@ GuidedPath {
                     visible: path.brightness >= path.saver.brightness
                     text: path.t("The light is already at this level now, or lower: unplugging it now would not turn it down.", "Adesso la luce è già a questo livello, o più bassa: staccando la spina ora non si abbasserebbe.")
                 }
-                PathHint { page: path; visible: path.brightness >= 0; text: path.pluggedAgain(path.before.pluggedBrightness >= 0 ? path.before.pluggedBrightness + "%" : "") }
+                PathHint { page: path; visible: path.brightness >= 0; text: path.pluggedAgain(path.pluggedLight >= 0 ? path.pluggedLight + "%" : "") }
                 PathHint { page: path; text: path.t("Now it is at %1%. You can always change it with the keys.", "Adesso è al %1%. Puoi sempre cambiarla con i tasti.").arg(path.saver.brightness) }
             }
             PathCard {
@@ -371,11 +407,11 @@ GuidedPath {
                 level: 2
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: path.saver.busy ? path.t("One moment…", "Un momento…") : path.done ? path.t("Saved", "Salvato") : path.undone && !path.changes ? path.t("Back as it was", "Tornato com'era") : path.changes ? path.t("On battery, this will change", "A batteria cambierà questo") : path.t("Nothing to change", "Non c'è nulla da cambiare")
+                text: path.saver.busy ? path.t("One moment…", "Un momento…") : path.done ? path.t("Saved", "Salvato") : path.undone && !path.changes ? path.t("Back as it was", "Tornato com'era") : path.batteryChanges ? path.t("On battery, this will change", "A batteria cambierà questo") : path.changes ? path.t("This will change when you plug it in", "Cambierà quando riattacchi la spina") : path.t("Nothing to change", "Non c'è nulla da cambiare")
             }
             PathCard {
                 page: path
-                visible: path.changes
+                visible: path.batteryChanges
                 Repeater {
                     model: {
                         const rows = [];
@@ -405,18 +441,74 @@ GuidedPath {
                     }
                 }
             }
-            PathHint {
+            // and when it is plugged in again
+            PathCard {
                 page: path
-                visible: path.changes && (path.energyStays || path.lightStays)
-                text: path.energyStays && path.lightStays ? path.t("When you plug it in again, energy and light stay like this until you change them.", "Quando riattacchi la spina, energia e luce restano così finché non le cambi.")
-                    : path.energyStays ? path.t("When you plug it in again, energy stays like this until you change it.", "Quando riattacchi la spina, l'energia resta così finché non la cambi.")
-                                       : path.t("When you plug it in again, the light stays like this until you change it.", "Quando riattacchi la spina, la luce resta così finché non la cambi.")
+                visible: path.energyMoves || path.lightMoves
+                enabled: !path.done && !path.saver.busy && !path.before.pluggedLocked
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 12
+                    QQC2.Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: path.t("When I plug it in again, go back to how it was", "Quando riattacco la spina, torna come prima"); font.weight: Font.DemiBold }
+                    QQC2.Switch {
+                        checked: path.back
+                        Accessible.name: path.t("When I plug it in again, go back to how it was", "Quando riattacco la spina, torna come prima")
+                        onToggled: path.backChoice = checked
+                    }
+                }
+                QQC2.Label { visible: path.back && path.energyMoves; Layout.fillWidth: true; wrapMode: Text.Wrap; text: path.t("Energy", "Energia") }
+                Flow {
+                    visible: path.back && path.energyMoves
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Repeater {
+                        // (the one that is set is there even if the computer does not have it now)
+                        model: path.saver.profiles.includes(path.pluggedProfile) || path.pluggedProfile.length === 0 ? path.saver.profiles : path.saver.profiles.concat([path.pluggedProfile])
+                        delegate: PathChoice {
+                            id: mode
+                            required property string modelData
+                            page: path
+                            padding: 9
+                            leftPadding: 14
+                            rightPadding: 14
+                            chosen: path.pluggedProfile === modelData
+                            onClicked: path.backProfile = modelData
+                            text: path.profileName(modelData)
+                            Accessible.name: path.t("Energy when plugged in", "Energia con la spina attaccata") + ": " + text
+                            contentItem: QQC2.Label { text: mode.text; color: mode.chosen && !path.dark ? path.accent : Kirigami.Theme.textColor; font.weight: Font.Medium }
+                        }
+                    }
+                }
+                RowLayout {
+                    visible: path.back && path.lightMoves
+                    Layout.fillWidth: true
+                    spacing: 12
+                    QQC2.Label { text: path.t("Light", "Luce") }
+                    QQC2.Slider {
+                        Layout.fillWidth: true
+                        from: 10
+                        to: 100
+                        stepSize: 5
+                        value: path.pluggedLight
+                        onMoved: path.backLight = Math.round(value)
+                        Accessible.name: path.t("Brightness when plugged in", "Luminosità con la spina attaccata")
+                    }
+                    QQC2.Label { Layout.preferredWidth: Kirigami.Units.gridUnit * 2.5; horizontalAlignment: Text.AlignRight; text: path.pluggedLight + "%"; font.weight: Font.DemiBold }
+                }
+                PathHint {
+                    page: path
+                    text: path.before.pluggedLocked ? path.t("Whoever manages this computer has locked this.", "Chi gestisce questo computer ha bloccato questa scelta.")
+                        : path.back ? path.t("It goes to these values every time you plug it in, and when you log in with the plug in.", "Passa a questi valori ogni volta che riattacchi la spina, e quando accedi con la spina attaccata.")
+                        : path.energyStays && path.lightStays ? path.t("When you plug it in again, energy and light stay like this until you change them.", "Quando riattacchi la spina, energia e luce restano così finché non le cambi.")
+                        : path.energyStays ? path.t("When you plug it in again, energy stays like this until you change it.", "Quando riattacchi la spina, l'energia resta così finché non la cambi.")
+                                           : path.t("When you plug it in again, the light stays like this until you change it.", "Quando riattacchi la spina, la luce resta così finché non la cambi.")
+                }
             }
             // what can be seen of it already
             PathHint {
                 page: path
                 visible: path.done && !path.saver.busy && path.saver.service
-                text: path.facts.onBattery === false ? path.t("It is plugged in: you will see it when you unplug it.", "È attaccato alla corrente: lo vedrai quando stacchi la spina.")
+                text: path.facts.onBattery === false ? (path.batteryChanges ? path.t("It is plugged in: you will see it when you unplug it.", "È attaccato alla corrente: lo vedrai quando stacchi la spina.") : "")
                     : path.facts.onBattery === true ? path.t("It runs on battery, so it holds from now.", "Va a batteria, quindi vale da subito.")
                         + (path.saver.currentProfile.length > 0 ? path.t(" Energy now: %1.", " Energia adesso: %1.").arg(path.profileName(path.saver.currentProfile)) : "")
                         + (path.saver.brightness >= 0 ? path.t(" Light now: %1%.", " Luce adesso: %1%.").arg(path.saver.brightness) : "")

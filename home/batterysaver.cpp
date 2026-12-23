@@ -107,6 +107,7 @@ QVariantMap BatterySaver::settings() const
     const KConfigGroup screen = PowerSettings::group(config, u"Battery"_s, u"Display"_s);
     const KConfigGroup performance = PowerSettings::group(config, u"Battery"_s, u"Performance"_s);
     const KConfigGroup plugged = PowerSettings::group(config, u"AC"_s, u"Display"_s);
+    const KConfigGroup pluggedPerformance = PowerSettings::group(config, u"AC"_s, u"Performance"_s);
     const bool locked = screen.isImmutable() || performance.isImmutable() || performance.isEntryImmutable("PowerProfile") || screen.isEntryImmutable("DisplayBrightness")
         || screen.isEntryImmutable("UseProfileSpecificDisplayBrightness") || screen.isEntryImmutable("DimDisplayWhenIdle") || screen.isEntryImmutable("DimDisplayIdleTimeoutSec")
         || screen.isEntryImmutable("TurnOffDisplayWhenIdle") || screen.isEntryImmutable("TurnOffDisplayIdleTimeoutSec");
@@ -116,8 +117,9 @@ QVariantMap BatterySaver::settings() const
         {u"dim"_s, screen.readEntry("DimDisplayWhenIdle", true) ? screen.readEntry("DimDisplayIdleTimeoutSec", 120) : 0},
         {u"off"_s, screen.readEntry("TurnOffDisplayWhenIdle", true) ? screen.readEntry("TurnOffDisplayIdleTimeoutSec", 300) : 0},
         {u"locked"_s, locked},
-        {u"pluggedProfile"_s, PowerSettings::group(config, u"AC"_s, u"Performance"_s).readEntry("PowerProfile", QString())},
+        {u"pluggedProfile"_s, pluggedPerformance.readEntry("PowerProfile", QString())},
         {u"pluggedBrightness"_s, plugged.readEntry("UseProfileSpecificDisplayBrightness", false) ? plugged.readEntry("DisplayBrightness", 70) : -1},
+        {u"pluggedLocked"_s, pluggedPerformance.isEntryImmutable("PowerProfile") || plugged.isEntryImmutable("DisplayBrightness") || plugged.isEntryImmutable("UseProfileSpecificDisplayBrightness")},
     };
 }
 
@@ -333,21 +335,25 @@ void BatterySaver::apply(const QVariantMap &wanted)
         return;
     }
     QList<PowerSettings::Entry> entries;
-    const auto put = [&entries](const QString &group, const QString &key, const QString &value) {
-        entries.append({u"Battery"_s, group, key, value});
+    const auto put = [&entries](const QString &group, const QString &key, const QString &value, const QString &source = u"Battery"_s) {
+        entries.append({source, group, key, value});
     };
     const auto yes = [](bool on) {
         return on ? u"true"_s : u"false"_s;
     };
-    if (wanted.contains(u"profile"_s)) {
-        put(u"Performance"_s, u"PowerProfile"_s, wanted[u"profile"_s].toString());
-    }
-    if (wanted.contains(u"brightness"_s)) {
-        const int percent = wanted[u"brightness"_s].toInt();
-        put(u"Display"_s, u"UseProfileSpecificDisplayBrightness"_s, yes(percent >= 0));
-        if (percent >= 0) {
-            // (never so dark that the way back cannot be seen)
-            put(u"Display"_s, u"DisplayBrightness"_s, QString::number(std::clamp(percent, 5, 100)));
+    // (the same two for when it runs on battery and for when it is plugged in)
+    const std::pair<QString, std::pair<QString, QString>> sources[] = {{u"Battery"_s, {u"profile"_s, u"brightness"_s}}, {u"AC"_s, {u"pluggedProfile"_s, u"pluggedBrightness"_s}}};
+    for (const auto &[source, names] : sources) {
+        if (wanted.contains(names.first)) {
+            put(u"Performance"_s, u"PowerProfile"_s, wanted[names.first].toString(), source);
+        }
+        if (wanted.contains(names.second)) {
+            const int percent = wanted[names.second].toInt();
+            put(u"Display"_s, u"UseProfileSpecificDisplayBrightness"_s, yes(percent >= 0), source);
+            if (percent >= 0) {
+                // (never so dark that the way back cannot be seen)
+                put(u"Display"_s, u"DisplayBrightness"_s, QString::number(std::clamp(percent, 5, 100)), source);
+            }
         }
     }
     const std::pair<QString, std::pair<QString, QString>> times[] = {{u"dim"_s, {u"DimDisplayWhenIdle"_s, u"DimDisplayIdleTimeoutSec"_s}},
@@ -394,18 +400,21 @@ void BatterySaver::undo()
     setBusy(true);
     tellService([this] {
         // Without a value of its own PowerDevil leaves the profile and the brightness where they are: they go back by
-        // hand, but only if they still are what was asked here (the user may have moved them since).
-        ask(QDBusMessage::createMethodCall(PowerSettings::Service, PowerSettings::ModePath, PowerSettings::ModeInterface, u"currentProfile"_s), false, [this](const QDBusMessage &message) {
+        // hand, but only if they still are what was asked here (the user may have moved them since). What was asked
+        // depends on where the power comes from.
+        const bool plugged = !m_facts.value(u"onBattery"_s, true).toBool();
+        const QString asked = m_applied.value(plugged ? u"pluggedProfile"_s : u"profile"_s).toString();
+        const int askedLight = m_applied.value(plugged ? u"pluggedBrightness"_s : u"brightness"_s, -1).toInt();
+        ask(QDBusMessage::createMethodCall(PowerSettings::Service, PowerSettings::ModePath, PowerSettings::ModeInterface, u"currentProfile"_s), false, [this, asked](const QDBusMessage &message) {
             const QDBusReply<QString> reply(message);
-            const QString asked = m_applied.value(u"profile"_s).toString();
             if (reply.isValid() && !asked.isEmpty() && reply.value() == asked && !m_profileBefore.isEmpty() && m_profileBefore != asked) {
                 putBackNow(m_profileBefore, -1);
             }
         });
-        if (!m_display.isEmpty() && m_applied.value(u"brightness"_s, -1).toInt() >= 0 && m_brightnessBefore >= 0) {
-            ask(getAll(screenName, screenPath + u'/' + m_display, screenName + u".Display"_s), false, [this](const QDBusMessage &message) {
+        if (!m_display.isEmpty() && askedLight >= 0 && m_brightnessBefore >= 0) {
+            ask(getAll(screenName, screenPath + u'/' + m_display, screenName + u".Display"_s), false, [this, askedLight](const QDBusMessage &message) {
                 const int now = mapOf(message).value(u"Brightness"_s, -1).toInt();
-                const int asked = int(std::round(std::max(5, m_applied[u"brightness"_s].toInt()) / 100.0 * m_brightnessMost));
+                const int asked = int(std::round(std::max(5, askedLight) / 100.0 * m_brightnessMost));
                 if (now >= 0 && std::abs(now - asked) <= 1 && now != m_brightnessBefore) {
                     putBackNow({}, m_brightnessBefore);
                 }
