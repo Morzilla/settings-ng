@@ -35,6 +35,7 @@ ColumnLayout {
                                 f.atRestart ? t("They are installed at the next restart", "Si installano al prossimo riavvio") : t("Downloaded already, to be installed", "Già scaricati, da installare"), t("See them", "Vedi")];
         case "firewall": return ["security-high-symbolic", "#b04848", t("The firewall is off", "Il firewall è spento"), t("Turning it on takes the administrator's password", "Per accenderlo serve la password di amministratore"), ""];
         case "backup": return ["document-save-symbolic", "#2f9e6a", t("No backup is set up", "Nessun backup impostato"), t("If the disk breaks, your files go with it", "Se il disco si rompe, i tuoi file vanno persi"), ""];
+        case "clock": return ["preferences-system-time-symbolic", "#8583a8", t("The time is not set by itself", "L'ora non si regola da sola"), t("With a wrong time some sites do not open", "Con l'ora sbagliata alcuni siti non si aprono"), ""];
         case "battery": return ["battery-symbolic", "#2f9e6a", t("The battery is wearing", "La batteria si sta consumando"), t("It holds %1% of its first charge", "Tiene il %1% della carica di quando era nuova").arg(f.capacity), ""];
         case "nightLight": return ["weather-clear-night-symbolic", "#6a5ad8", t("Night light is off", "La luce notturna è spenta"), t("Warm colours in the evening tire the eyes less", "Di sera i colori caldi stancano meno gli occhi"), t("Turn on", "Attiva")];
         case "search": return ["search-symbolic", "#3f8fd9", t("The file search is off", "La ricerca dei file è spenta"), t("Files are found slowly, and only by name", "I file si trovano lentamente, e solo per nome"), ""];
@@ -50,6 +51,7 @@ ColumnLayout {
         case "updates": return t("updates", "aggiornamenti");
         case "firewall": return t("firewall", "firewall");
         case "backup": return t("backup", "backup");
+        case "clock": return t("time set by hand", "ora a mano");
         case "battery": return t("worn battery", "batteria consumata");
         case "nightLight": return t("night light", "luce notturna");
         case "search": return t("file search", "ricerca dei file");

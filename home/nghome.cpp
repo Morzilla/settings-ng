@@ -261,6 +261,8 @@ void NgHome::readFrequent()
             id = QStringLiteral("kcm_ngapps");
         } else if (id == QLatin1String("kcm_access")) {
             id = QStringLiteral("kcm_ngaccess");
+        } else if (id == QLatin1String("kcm_clock")) {
+            id = QStringLiteral("kcm_ngclock");
         }
         bool known = false;
         for (const QVariant &page : std::as_const(m_pages)) {
