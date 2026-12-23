@@ -1,0 +1,5 @@
+include(ECMAddTests)
+find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED COMPONENTS Test)
+ecm_add_test(devicestest.cpp ../devices.cpp TEST_NAME devicestest LINK_LIBRARIES Qt::Test Qt::Qml)
+target_include_directories(devicestest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
+target_compile_definitions(devicestest PRIVATE -DKINDS="${CMAKE_CURRENT_SOURCE_DIR}/../ui/kinds.mjs")

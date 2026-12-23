@@ -55,7 +55,7 @@ KCM.SimpleKCM {
     }
     readonly property var groups: [
         { name: t("Connect", "Collegare"), goals: [
-            goal("Bluetooth headphones or speakers", "Cuffie o altoparlanti Bluetooth", "pair them, find them again", "associarle, ritrovarle", "#4a55c9", "network-bluetooth-symbolic", "kcm_bluetooth",
+            goal("Bluetooth headphones or speakers", "Cuffie o altoparlanti Bluetooth", "pair them, find them again", "associarle, ritrovarle", "#4a55c9", "network-bluetooth-symbolic", "kcm_ngbluetooth",
                  "bluetooth headset earbuds pair associa cuffie auricolari non si sentono audio", "Headphones.qml"),
             goal("Add a printer", "Aggiungere una stampante", "also on the network", "anche in rete", "#5a6b8c", "printer-symbolic", "kcm_printer_manager",
                  "printer print stampa stampare scanner"),
@@ -427,7 +427,7 @@ KCM.SimpleKCM {
                                 }
                                 if (look.bluetoothOff) {
                                     items.push({ icon: "network-bluetooth-symbolic", tint: "#4a55c9", title: root.t("Bluetooth is off", "Bluetooth spento"),
-                                                 text: root.t("Headphones and mice will not connect.", "Cuffie e mouse non si collegheranno."), page: "kcm_bluetooth" });
+                                                 text: root.t("Headphones and mice will not connect.", "Cuffie e mouse non si collegheranno."), page: "kcm_ngbluetooth" });
                                 }
                                 if (kcm.facts.battery && !kcm.facts.battery.ok) {
                                     items.push({ icon: "battery-symbolic", tint: "#2f9e6a", title: root.t("The battery is wearing", "La batteria si sta consumando"),

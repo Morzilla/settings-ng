@@ -438,7 +438,7 @@ GuidedPath {
                 Layout.fillWidth: true
                 visible: path.searching || path.nearby === 0
                 PathHint { page: path; text: path.t("Only headphones and speakers are shown here. All the rest is on the page Bluetooth.", "Qui si vedono solo cuffie e altoparlanti. Tutto il resto è nella pagina Bluetooth.") }
-                Kirigami.LinkButton { text: path.t("Open Bluetooth", "Apri Bluetooth"); onClicked: kcm.open("kcm_bluetooth") }
+                Kirigami.LinkButton { text: path.t("Open Bluetooth", "Apri Bluetooth"); onClicked: kcm.open("kcm_ngbluetooth") }
             }
         }
 
@@ -602,7 +602,7 @@ GuidedPath {
                     Layout.fillWidth: true
                     spacing: 16
                     Kirigami.LinkButton { text: path.t("Open Sound", "Apri Suono"); onClicked: kcm.open("kcm_ngsound") }
-                    Kirigami.LinkButton { text: path.t("Open Bluetooth", "Apri Bluetooth"); onClicked: kcm.open("kcm_bluetooth") }
+                    Kirigami.LinkButton { text: path.t("Open Bluetooth", "Apri Bluetooth"); onClicked: kcm.open("kcm_ngbluetooth") }
                 }
             }
             PathHint {
