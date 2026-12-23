@@ -263,7 +263,7 @@ NgPage {
                                           : root.t("It turns light at about %1, as soon as you pause for a moment.", "Diventa chiaro verso le %1, appena ti fermi un momento.")).arg(time);
                 }
                 text: root.t("Change the times", "Cambia gli orari")
-                onClicked: kcm.openPage("kcm_nighttime")
+                onClicked: kcm.openHours()
             }
             Hint {
                 visible: kcm.mode === "auto" && kcm.ownParts.length > 0

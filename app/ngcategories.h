@@ -39,7 +39,7 @@ inline const QHash<QString, Place> &pages()
         add("ng-network",
             {"kcm_ngnetwork", "kcm_networkmanagement", "kcm_ngbluetooth", "kcm_bluetooth", "kcm_kdeconnect", "kcm_krdpserver", "kcm_samba", "kcm_proxy", "kcm_kaccounts",
              "kcm_push_notifications", "kcm_netpref", "kcm_cookies", "kcm_smb"});
-        add("ng-display", {"kcm_ngscreens", "kcm_nightlight", "kcm_nighttime", "kcm_colord", "kcm_touchscreen", "kcm_kwintouchscreen"});
+        add("ng-display", {"kcm_ngscreens", "kcm_ngnight", "kcm_nightlight", "kcm_nighttime", "kcm_colord", "kcm_touchscreen", "kcm_kwintouchscreen"});
         add("ng-sound", {"kcm_ngsound", "kcm_soundtheme", "kcm_audiocd", "kcm_cddb", "kcm_pulseaudio"});
         add("ng-appearance",
             {"kcm_nglook", "kcm_lookandfeel", "kcm_colors", "kcm_wallpaper", "kcm_fonts", "kcm_fontinst", "kcm_icons", "kcm_cursortheme", "kcm_style",
@@ -113,7 +113,8 @@ inline QString nameOf(const QString &pluginId)
         {QStringLiteral("kcm_touchpad"), {"Advanced touchpad", "Touchpad avanzato"}},
         {QStringLiteral("kcm_pulseaudio"), {"Advanced audio", "Audio avanzato"}},
         {QStringLiteral("kcm_soundtheme"), {"System sounds", "Suoni del sistema"}},
-        {QStringLiteral("kcm_nighttime"), {"Day and night", "Giorno e notte"}},
+        {QStringLiteral("kcm_nightlight"), {"Advanced night light", "Luce notturna avanzata"}},
+        {QStringLiteral("kcm_nighttime"), {"Day and night hours", "Orari di giorno e notte"}},
         {QStringLiteral("kcm_lookandfeel"), {"Get or remove themes", "Scarica o rimuovi temi"}},
         // (as the page "Look" calls them)
         {QStringLiteral("kcm_colors"), {"Colours", "Colori"}},

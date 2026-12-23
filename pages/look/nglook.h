@@ -102,6 +102,8 @@ public:
     // no more undo; after a change that was not made at all, only the message goes
     Q_INVOKABLE void keep();
     Q_INVOKABLE void openPage(const QString &pluginId);
+    // where the hours of day and night are set
+    Q_INVOKABLE void openHours();
     Q_INVOKABLE void refresh();
 
 Q_SIGNALS:

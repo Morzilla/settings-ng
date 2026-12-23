@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Description": "Warmer colours in the evening: how warm and when",
+        "Description[it]": "Colori più caldi la sera: quanto e quando",
+        "Icon": "weather-clear-night-symbolic",
+        "Name": "Night light",
+        "Name[it]": "Luce notturna"
+    },
+    "X-KDE-Keywords": "night light,night,evening,warm,blue light,blue,eyes,eye strain,sunset,sunrise,redshift,colour temperature,orange,yellow,sleep",
+    "X-KDE-Keywords[it]": "luce notturna,notte,sera,caldo,calda,luce blu,blu,occhi,stanchi,tramonto,alba,temperatura del colore,arancione,giallo,sonno",
+    "X-KDE-System-Settings-Parent-Category": "display",
+    "X-KDE-Weight": 1
+}

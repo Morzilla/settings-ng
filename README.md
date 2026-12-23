@@ -41,6 +41,11 @@ pages themselves are KDE's own settings modules; Settings NG decides where each 
   one; what keeps the computer awake. It writes KDE's own settings, a few keys at a time, and opening it changes
   nothing. Dimming, the low battery, the power button and scripts stay on KDE's page, listed as "Advanced power". See
   `pages/power/` (`powersettings.cpp` is also what the home's path for the battery reads and writes with).
+- **Night light**: whether it is on and until when, how warm (a slider with the real colours, which the screen shows for a
+  moment while one chooses), and when: at sunset, at hours of your own, or always, with tonight's hours and a drawing of
+  the day. It writes the settings of KDE's pages, tells KWin and the hours' service as they do, and leaves alone what it
+  does not offer. The colour by day, the place on the map and how long the change takes stay on KDE's pages, listed as
+  "Advanced night light" and "Day and night hours". It needs Plasma on Wayland. See `pages/night/`.
 - **Sidebar**: each category is a row with a coloured icon; only the open one shows its pages.
 - **Shorter names** for some pages (Screens, Devices & volumes, Default apps…).
 

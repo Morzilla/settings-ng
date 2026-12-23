@@ -69,7 +69,7 @@ KCM.SimpleKCM {
                  "text small big font size scale zoom testo piccolo grande ingrandire scala caratteri leggere", "ReadBetter.qml"),
             goal("Focus without notifications", "Concentrarsi senza notifiche", "do not disturb", "non disturbare", "#d9772f", "notifications-disabled-symbolic", "kcm_notifications",
                  "notifications do not disturb focus silence notifiche non disturbare concentrarsi silenzio popup"),
-            goal("Rest the eyes in the evening", "Riposare gli occhi la sera", "warm light by itself", "luce calda da sola", "#6a5ad8", "redshift-status-on", "kcm_nightlight",
+            goal("Rest the eyes in the evening", "Riposare gli occhi la sera", "warm light by itself", "luce calda da sola", "#6a5ad8", "weather-clear-night-symbolic", "kcm_ngnight",
                  "night light evening warm blue eyes bright sera notte luce calda occhi blu luminoso troppo luminoso"),
             goal("Make the battery last longer", "Far durare di più la batteria", "what uses it, what to change", "cosa consuma, cosa cambiare", "#2f9e6a", "battery-symbolic", "kcm_ngpower",
                  "battery power energy sleep suspend batteria energia dura poco consumo sospensione spegnimento", "BatteryLonger.qml")
@@ -422,8 +422,8 @@ KCM.SimpleKCM {
                                     return items;
                                 }
                                 if (kcm.facts.nightLight && !kcm.facts.nightLight.ok) {
-                                    items.push({ icon: "redshift-status-on", tint: "#6a5ad8", title: root.t("Night light is off", "Luce notturna spenta"),
-                                                 text: root.t("Warm colours in the evening tire the eyes less.", "Di sera i colori caldi stancano meno gli occhi."), page: "kcm_nightlight" });
+                                    items.push({ icon: "weather-clear-night-symbolic", tint: "#6a5ad8", title: root.t("Night light is off", "Luce notturna spenta"),
+                                                 text: root.t("Warm colours in the evening tire the eyes less.", "Di sera i colori caldi stancano meno gli occhi."), page: "kcm_ngnight" });
                                 }
                                 if (look.bluetoothOff) {
                                     items.push({ icon: "network-bluetooth-symbolic", tint: "#4a55c9", title: root.t("Bluetooth is off", "Bluetooth spento"),
