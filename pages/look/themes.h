@@ -46,6 +46,9 @@ QString schemeFile(const QString &scheme);
 QVariantMap coloursOf(const QString &scheme);
 bool isDark(const QVariantMap &colours);
 
+// of a wallpaper that is a folder with one picture for each size: one large enough for a page, no more
+QString pictureIn(const QString &folder, bool dark);
+
 // how things are now, whoever set them: the names of the parts, as in Theme::parts
 QMap<QString, QString> current();
 QString currentTheme();

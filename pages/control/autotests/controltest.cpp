@@ -207,6 +207,8 @@ private Q_SLOTS:
         const QVariantMap open = read()[u"lock"_s].toMap();
         QCOMPARE(open[u"ok"_s], QVariant(false));
         QCOMPARE(open[u"on"_s], QVariant(true));
+        put(u"config/kscreenlockerrc"_s, "[Daemon]\nLockGrace=-1\n");
+        QCOMPARE(read()[u"lock"_s].toMap()[u"ok"_s], QVariant(false));
     }
 
     void plainWords_data()

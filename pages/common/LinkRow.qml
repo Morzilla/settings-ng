@@ -13,15 +13,20 @@ RowLayout {
     property alias hint: words.text
     property alias text: link.text
     property alias hintColor: words.color
+    // the link keeps its place when the keyboard is on it, which makes it bold and wider
+    property bool steady
     signal clicked()
     Layout.fillWidth: true
     spacing: 12
     Hint { id: words }
     Kirigami.LinkButton {
         id: link
+        Layout.minimumWidth: row.steady ? Math.ceil(bold.advanceWidth) + 1 : -1
+        horizontalAlignment: row.steady ? Text.AlignRight : undefined
         activeFocusOnTab: true
         Accessible.name: text
         Accessible.description: words.text
         onClicked: row.clicked()
+        TextMetrics { id: bold; text: link.text; font.family: link.font.family; font.pointSize: link.font.pointSize; font.bold: true }
     }
 }

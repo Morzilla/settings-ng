@@ -100,7 +100,8 @@ QVariantMap screenLock()
     const KConfigGroup daemon = config.group(u"Daemon"_s);
     const double minutes = daemon.readEntry("Timeout", 5.0);
     const bool on = daemon.readEntry("Autolock", true) && minutes > 0;
-    const bool password = daemon.readEntry("RequirePassword", true);
+    // (below zero, or with "Lock" off, the time to come back without one never ends)
+    const bool password = daemon.readEntry("RequirePassword", true) && daemon.readEntry("Lock", true) && daemon.readEntry("LockGrace", 5) >= 0;
     return {{u"ok"_s, on && password},
             {u"on"_s, on},
             {u"minutes"_s, minutes},

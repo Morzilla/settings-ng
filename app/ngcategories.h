@@ -53,7 +53,7 @@ inline const QHash<QString, Place> &pages()
         add("ng-apps",
             {"kcm_componentchooser", "kcm_filetypes", "kcm_keys", "kcm_autostart", "kcm_baloofile", "kcm_plasmasearch", "kcm_recentFiles",
              "kcm_webshortcuts", "kcm_desktoppaths", "kcm_spellchecking", "kcm_kded"});
-        add("ng-privacy", {"kcm_screenlocker", "kcm_app-permissions", "kcm_kwallet", "kcm_feedback", "kcm_firmware_security"});
+        add("ng-privacy", {"kcm_nglock", "kcm_screenlocker", "kcm_app-permissions", "kcm_kwallet", "kcm_feedback", "kcm_firmware_security"});
         // (pages that Settings NG has redrawn in a page of its own, which takes their place: not listed)
         add("ng-hidden", {"kcm_kscreen"});
         add("ng-system",
@@ -125,6 +125,7 @@ inline QString nameOf(const QString &pluginId)
         {QStringLiteral("kcm_desktoptheme"), {"Panel style", "Stile del pannello"}},
         {QStringLiteral("kcm_splashscreen"), {"Start picture", "Schermata di avvio"}},
         {QStringLiteral("kcm_powerdevilprofilesconfig"), {"Advanced power", "Energia avanzata"}},
+        {QStringLiteral("kcm_screenlocker"), {"Lock: look and keys", "Blocco: aspetto e tasti"}},
         {QStringLiteral("kcm_componentchooser"), {"Default apps", "App predefinite"}},
         {QStringLiteral("kcm_kwallet"), {"Passwords", "Password"}},
         {QStringLiteral("kcm_feedback"), {"Reports to KDE", "Segnalazioni a KDE"}},

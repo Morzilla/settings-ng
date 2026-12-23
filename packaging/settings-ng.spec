@@ -5,7 +5,7 @@
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 
 # Settings NG is a program of its own (ng-settings), beside the system's System Settings, which it leaves as it is.
-# Its own pages (the home, Look, Wi-Fi & networks, Bluetooth, Mouse & touchpad, Power & battery, Night light, Devices & volumes, Screens, Check-up) are in a plugin folder of its own, which the program adds to
+# Its own pages (the home, Look, Wi-Fi & networks, Bluetooth, Mouse & touchpad, Power & battery, Night light, Screen lock, Devices & volumes, Screens, Check-up) are in a plugin folder of its own, which the program adds to
 # its plugin path: the system's System Settings does not list them.
 %global ngplugins   %{_libdir}/ng-settings/plugins
 
@@ -68,6 +68,8 @@ Requires:       bluedevil
 Requires:       plasma-desktop
 # (the battery, the modes and the times: UPower and KDE's power service, whose page is one click away from ours)
 Requires:       powerdevil
+# (the screen lock, and KDE's page for its picture and its keys)
+Requires:       kscreenlocker
 Requires:       upower
 Requires:       plasma5support
 Requires:       kscreen
@@ -88,8 +90,8 @@ KDE's System Settings, reorganised for the NG desktop: a program of its own,
 - A page for the look: light or dark, the colour, the themes and the wallpaper,
   with an undo that puts the settings back as they were (not the panels, if one
   has asked for the theme's: the page says so before).
-- New pages for sound (Devices & volumes), screens, the night light, Bluetooth,
-  mouse and touchpad, and power and battery.
+- New pages for sound (Devices & volumes), screens, the night light, the screen
+  lock, Bluetooth, mouse and touchpad, and power and battery.
 - Check-up: how the computer is doing, and a history of the settings that
   changed, each with an undo. The history is off until it is switched on there.
 - A plainer sidebar, shorter names, and a way back to the page shown before.

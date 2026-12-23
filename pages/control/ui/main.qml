@@ -194,9 +194,9 @@ KCM.SimpleKCM {
         if (f.lock) {
             if (!f.lock.on) {
                 look("lock", t("The screen does not lock by itself", "Lo schermo non si blocca da solo"), t("If you walk away, anyone can use the computer.", "Se ti allontani, chiunque può usare il computer."),
-                     f.lock.locked ? t("Open", "Apri") : lockLabel(f.lock.minutes), f.lock.locked ? page("kcm_screenlocker") : () => fix("lock"));
+                     f.lock.locked ? t("Open", "Apri") : lockLabel(f.lock.minutes), f.lock.locked ? page("kcm_nglock") : () => fix("lock"));
             } else if (!f.lock.ok) {
-                look("lock", t("The screen lock asks for no password", "Il blocco dello schermo non chiede la password"), t("Anyone can open it with a click.", "Chiunque può riaprirlo con un clic."), t("Open", "Apri"), page("kcm_screenlocker"));
+                look("lock", t("The screen lock asks for no password", "Il blocco dello schermo non chiede la password"), t("Anyone can open it with a click.", "Chiunque può riaprirlo con un clic."), t("Open", "Apri"), page("kcm_nglock"));
             } else {
                 ok("lock", t("The screen locks when you are away", "Lo schermo si blocca quando ti allontani"),
                    f.lock.minutes === 1 ? t("After 1 minute, with the password.", "Dopo 1 minuto, con la password.")

@@ -41,6 +41,11 @@ pages themselves are KDE's own settings modules; Settings NG decides where each 
   one; what keeps the computer awake. It writes KDE's own settings, a few keys at a time, and opening it changes
   nothing. Dimming, the low battery, the power button and scripts stay on KDE's page, listed as "Advanced power". See
   `pages/power/` (`powersettings.cpp` is also what the home's path for the battery reads and writes with).
+- **Screen lock**: what happens to who leaves the computer (the screen goes off, it locks, it wants the password), in
+  words and as steps; when it locks by itself, how soon it wants the password, the lock at sleep, the keys, "Lock now".
+  If the computer goes into the session by itself when it is turned on, it offers to lock it right then. It writes KDE's
+  own settings, one at a time, and opening it changes nothing. The picture, the clock and the keys stay on KDE's page,
+  listed as "Lock: look and keys". See `pages/lock/` (`locksettings.cpp` has the rules, as KDE's lock applies them).
 - **Night light**: whether it is on and until when, how warm (a slider with the real colours, which the screen shows for a
   moment while one chooses), and when: at sunset, at hours of your own, or always, with tonight's hours and a drawing of
   the day. It writes the settings of KDE's pages, tells KWin and the hours' service as they do, and leaves alone what it
