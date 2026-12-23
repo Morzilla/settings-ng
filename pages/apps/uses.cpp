@@ -177,11 +177,11 @@ bool supports(const KService::Ptr &service, const QString &type)
     });
 }
 
-QString program(const KService::Ptr &service)
+namespace
 {
-    if (const QString flatpak = service->property<QString>(u"X-Flatpak"_s); !flatpak.isEmpty()) {
-        return flatpak;
-    }
+// what a launcher starts, as it is written there
+QString command(const KService::Ptr &service)
+{
     QStringList words = KShell::splitArgs(service->exec());
     if (!words.isEmpty() && QFileInfo(words.constFirst()).fileName() == "env"_L1) {
         words.removeFirst();
@@ -189,7 +189,29 @@ QString program(const KService::Ptr &service)
             words.removeFirst();
         }
     }
-    return words.isEmpty() ? QString() : QFileInfo(words.constFirst()).fileName();
+    return words.isEmpty() ? QString() : words.constFirst();
+}
+
+// (two of the same name may be installed, one in /opt and one of the system)
+bool sameProgram(const KService::Ptr &a, const KService::Ptr &b)
+{
+    const QString one = command(a), other = command(b);
+    if (program(a) != program(b) || one == other) {
+        return program(a) == program(b);
+    }
+    const auto file = [](const QString &command) {
+        return QFileInfo(QStandardPaths::findExecutable(command)).canonicalFilePath();
+    };
+    return !file(one).isEmpty() && file(one) == file(other);
+}
+}
+
+QString program(const KService::Ptr &service)
+{
+    if (const QString flatpak = service->property<QString>(u"X-Flatpak"_s); !flatpak.isEmpty()) {
+        return flatpak;
+    }
+    return QFileInfo(command(service)).fileName();
 }
 
 QString origin(const KService::Ptr &service)
@@ -252,9 +274,8 @@ QList<App> apps(const KService::List &services)
         }
     }
     for (const KService::Ptr &service : std::as_const(hidden)) {
-        const QString its = program(service);
         const auto same = std::ranges::find_if(apps, [&](const App &app) {
-            return app.shown->name() == service->name() && program(app.shown) == its;
+            return app.shown->name() == service->name() && sameProgram(app.shown, service);
         });
         if (same != apps.end()) {
             same->faces.append(service);

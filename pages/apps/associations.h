@@ -28,11 +28,17 @@ struct Step {
         NgHistory::Value after;
     };
     QString path;
+    // where the path led then: a link that leads elsewhere since is not this file any more
+    QString file;
     bool existed = false;
     QByteArray before;
     QByteArray after;
+    // (also those that said it already: an older change must not take them back)
     QList<Key> keys;
+    // all of its keys are here still: if nothing else has moved, the file goes back to the letter
+    bool whole = true;
 };
+// the first file is the one the change is about; the others only have to agree with it
 using Steps = QList<Step>;
 
 // the user's own list
@@ -52,12 +58,23 @@ struct Entry {
     QString key;
     NgHistory::Value value;
 };
+// (what is marked [$i] in the file is left as it is)
 bool write(const QString &path, const QList<Entry> &entries, Steps &done);
 
+// what no newer change wants as well: that is the newer one's
+Steps own(Steps steps, const Steps &newer);
+// Of the changes made here, the oldest first: the keys that somebody else has written since are not theirs any more, not
+// even if they come to say the same again.
+void forget(const QList<Steps *> &changes);
 // something of the change is still as it was written
 bool stands(const Steps &steps);
-// Puts back what was there before; what others have changed since is left to them. False: it could not be written.
-bool undo(const Steps &steps);
+enum class Undone {
+    All,
+    Partly, // the first file is as it was, "steps" are those still to put back
+    Nothing,
+};
+// Puts back what was there before; what others have changed since is left to them. types: those whose app came back.
+Undone undo(Steps &steps, QStringList &types);
 
 // the value of a key as KConfig writes a text
 NgHistory::Value textValue(const QString &text);
