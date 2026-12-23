@@ -203,7 +203,7 @@ QtObject {
         kcm_ngnight: "weather-clear-night-symbolic", kcm_ngpower: "battery-symbolic", kcm_ngnotifications: "notifications-symbolic", kcm_ngpointer: "input-mouse-symbolic", kcm_ngkeyboard: "input-keyboard-symbolic",
         kcm_mouse: "input-mouse-symbolic", kcm_touchpad: "input-touchpad-symbolic", kcm_printer_manager: "printer-symbolic", kcm_nglock: "system-lock-screen-symbolic",
         kcm_wallpaper: "preferences-desktop-wallpaper-symbolic", kcm_baloofile: "search-symbolic", kcm_plasmasearch: "search-symbolic", kcm_keys: "input-keyboard-symbolic",
-        kcm_updates: "system-software-update-symbolic", kcm_users: "system-users-symbolic", kcm_ngcontrol: "checkmark-symbolic", kcm_ngaccess: "zoom-in-symbolic", kcm_access: "zoom-in-symbolic", kcm_clock: "preferences-system-time-symbolic", "kcm_about-distro": "help-about-symbolic"
+        kcm_updates: "system-software-update-symbolic", kcm_users: "system-users-symbolic", kcm_ngcontrol: "checkmark-symbolic", kcm_ngaccess: "zoom-in-symbolic", kcm_access: "zoom-in-symbolic", kcm_ngclock: "preferences-system-time-symbolic", kcm_clock: "preferences-system-time-symbolic", "kcm_about-distro": "help-about-symbolic"
     })
     readonly property var glyphOfTint: ({
         "#3f8fd9": "network-wireless-symbolic", "#6a5ad8": "video-display-symbolic", "#d9772f": "audio-volume-high-symbolic", "#c2509a": "preferences-desktop-theme-global-symbolic",

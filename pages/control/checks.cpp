@@ -52,10 +52,10 @@ struct Round {
 using RoundPtr = std::shared_ptr<Round>;
 
 // the answer goes to "then", an error too; the questions made there belong to the same round
-void ask(const RoundPtr &round, const QDBusConnection &bus, const QString &service, const QString &path, const QString &interface, const QString &method, const QVariantList &arguments, const std::function<void(const QDBusMessage &)> &then)
+void ask(const RoundPtr &round, const QDBusConnection &bus, const QString &service, const QString &path, const QString &interface, const QString &method, const QVariantList &arguments, const std::function<void(const QDBusMessage &)> &then, bool start = false)
 {
     QDBusMessage message = QDBusMessage::createMethodCall(service, path, interface, method);
-    message.setAutoStartService(false);
+    message.setAutoStartService(start);
     message.setArguments(arguments);
     ++round->waiting;
     // (the watcher goes with the context, and nothing is called after that)
@@ -67,12 +67,12 @@ void ask(const RoundPtr &round, const QDBusConnection &bus, const QString &servi
     });
 }
 
-void askProperties(const RoundPtr &round, const QDBusConnection &bus, const QString &service, const QString &path, const QString &interface, const std::function<void(const QVariantMap &)> &then)
+void askProperties(const RoundPtr &round, const QDBusConnection &bus, const QString &service, const QString &path, const QString &interface, const std::function<void(const QVariantMap &)> &then, bool start = false)
 {
     ask(round, bus, service, path, u"org.freedesktop.DBus.Properties"_s, u"GetAll"_s, {interface}, [then](const QDBusMessage &message) {
         const QDBusReply<QVariantMap> reply(message);
         then(reply.isValid() ? reply.value() : QVariantMap());
-    });
+    }, start);
 }
 
 // (asked to the bus itself, which always answers)
@@ -189,6 +189,18 @@ void firewall(const RoundPtr &round)
     }
 }
 
+void clock(const RoundPtr &round)
+{
+    // (systemd's service for the clock is there only while somebody asks: it is started, and goes by itself)
+    static const QString service = u"org.freedesktop.timedate1"_s;
+    askProperties(round, QDBusConnection::systemBus(), service, u"/org/freedesktop/timedate1"_s, service, [round](const QVariantMap &clock) {
+        // (with no program to set it from the network there is nothing to turn on)
+        if (clock.value(u"CanNTP"_s).toBool()) {
+            round->add(u"clock"_s, {{u"ok"_s, clock.value(u"NTP"_s).toBool()}});
+        }
+    }, true);
+}
+
 QVariantMap updates()
 {
     // Only what is already downloaded (PackageKit leaves a mark). Whether there are others is known only by asking the
@@ -228,6 +240,7 @@ void NgChecks::read(QObject *context, const std::function<void(const QVariantMap
     nightLight(round);
     battery(round);
     firewall(round);
+    clock(round);
     round->add(u"updates"_s, updates());
     round->add(u"lock"_s, screenLock());
     round->add(u"disk"_s, disk());

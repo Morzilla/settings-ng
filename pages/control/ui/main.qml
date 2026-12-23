@@ -210,6 +210,13 @@ KCM.SimpleKCM {
                 look("firewall", t("The firewall is off", "Il firewall è spento"), t("Turning it on takes the administrator's password.", "Per accenderlo serve la password di amministratore."), t("Open", "Apri"), page("kcm_firewall"));
             }
         }
+        if (f.clock) {
+            if (f.clock.ok) {
+                ok("clock", t("The time is set by itself", "L'ora si regola da sola"), t("The computer checks it over the internet.", "Il computer la controlla su internet."));
+            } else {
+                look("clock", t("The time is not set by itself", "L'ora non si regola da sola"), t("With a wrong time some sites do not open.", "Con l'ora sbagliata alcuni siti non si aprono."), t("Open", "Apri"), page("kcm_ngclock"));
+            }
+        }
         if (f.backup) {
             if (f.backup.ok) {
                 ok("backup", t("Backups are set up", "Il backup è impostato"), t("With Kup.", "Con Kup."));

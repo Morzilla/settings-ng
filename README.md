@@ -81,6 +81,13 @@ pages themselves are KDE's own settings modules; Settings NG decides where each 
   or crashes meanwhile (`ng-settings-access-guard`). The correction of the colours is chosen by looking at four samples.
   Text size, pointer, light and contrast are links to the pages that set them; the rest stays on KDE's page, listed as
   "Advanced accessibility". See `pages/access/`.
+- **Date & time**: the clock, the city whose hour it shows and when the clocks go forward or back; whether the time is set by
+  itself, and if not the date and the hour typed by hand, with how far the clock goes said before it is done (a step of more
+  than a day is asked about; around midnight an hour alone is the nearest one, of yesterday or tomorrow); the city, found by city, country, region or "UTC+5:30" in one's own language, with the hour
+  there beside each and an "Undo". Every change goes through systemd's service (`org.freedesktop.timedate1`), which asks for
+  the password; if that is not given nothing changes and what was typed stays. The way dates are written and the other
+  cities of the panel's clock are only shown, with where they are changed: programs follow the region, and Plasma keeps the panel's
+  settings in memory. The map of the time zones stays on KDE's page, listed as "Advanced date and time". See `pages/clock/`.
 - **Sidebar**: each category is a row with a coloured icon; only the open one shows its pages.
 - **Shorter names** for some pages (Screens, Devices & volumes, Language & region…).
 

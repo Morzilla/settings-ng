@@ -23,6 +23,9 @@ RowLayout {
     property color tint: "#3f8fd9"
     property bool on
     property bool busy
+    // while it is busy the switch stays where it was put (a password may take long to type): who uses the row calls
+    // "settle" if nothing comes of it
+    property bool patient
     property alias switchEnabled: control.enabled
     // a line around the switch while the keyboard is on it (the style draws none)
     property bool ring
@@ -77,7 +80,7 @@ RowLayout {
             row.toggled(checked);
             back.restart();
         }
-        Timer { id: back; interval: 6000; onTriggered: row.settle() }
+        Timer { id: back; interval: 6000; onTriggered: row.patient && row.busy ? restart() : row.settle() }
         Rectangle {
             visible: row.roomy && !control.checked && control.indicator !== null
             x: control.indicator?.x ?? 0
