@@ -247,6 +247,8 @@ void NgHome::readFrequent()
             id = QStringLiteral("kcm_ngbluetooth");
         } else if (id == QLatin1String("kcm_mouse") || id == QLatin1String("kcm_touchpad")) {
             id = QStringLiteral("kcm_ngpointer");
+        } else if (id == QLatin1String("kcm_keyboard")) {
+            id = QStringLiteral("kcm_ngkeyboard");
         } else if (id == QLatin1String("kcm_powerdevilprofilesconfig")) {
             id = QStringLiteral("kcm_ngpower");
         } else if (id == QLatin1String("kcm_nightlight")) { // (not kcm_nighttime: the place and the length of the change are only there)

@@ -38,6 +38,16 @@ pages themselves are KDE's own settings modules; Settings NG decides where each 
   can be unplugged) it comes back on by itself after 15 seconds unless one says that the other one works, also if the page is closed or crashes (a small program,
   `ng-settings-pointer-guard`, waits for that). Acceleration, other buttons and click areas stay on KDE's two pages,
   listed as "Advanced mouse" and "Advanced touchpad". It needs Plasma on Wayland. See `pages/pointer/`.
+- **Keyboard**: the languages the keyboard writes in, by names one recognises ("English (US), with accents"): a click uses
+  one; to add one, a search by language, country or name; they are dragged, or moved with the arrows, into the order one
+  wants. The keys of the one in use are drawn, from its true keymap, under a field to try them. Then how to go from one to
+  the other, and how a key held down repeats; folded below, the key for special characters (it says beforehand what the
+  right Alt would no longer write), what Caps Lock does, the number pad. What may keep one from writing has its "Undo"
+  beside it, and the last language that writes the letters a password is made of is not removed without asking. It writes KDE's own
+  settings, leaves alone the options it does not know, and opening it changes nothing; where one has chosen no language it
+  shows the computer's own, which stays the first when another is added. If the login screen writes in another one, it says
+  so. The model, a shortcut for each language and all the options stay on KDE's page, listed as "Advanced keyboard". See
+  `pages/keyboard/` (`keyrules.cpp` has the rules, as KWin applies them).
 - **Power & battery**: how full the battery is, what it is doing and how worn it is; the mode; when the screen goes off,
   when the computer sleeps and what the lid does, on battery and plugged in; the charge limit, where the computer has
   one; what keeps the computer awake. It writes KDE's own settings, a few keys at a time, and opening it changes

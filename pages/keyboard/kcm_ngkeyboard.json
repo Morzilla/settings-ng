@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Description": "Languages of the keyboard, accents and special characters, keys held down",
+        "Description[it]": "Lingue della tastiera, accenti e caratteri speciali, tasti tenuti premuti",
+        "Icon": "input-keyboard",
+        "Name": "Keyboard",
+        "Name[it]": "Tastiera"
+    },
+    "X-KDE-Keywords": "keyboard,layout,language,input language,accent,accents,special characters,compose,altgr,caps lock,num lock,repeat,key repeat,typing,switch language,qwerty,azerty,dvorak",
+    "X-KDE-Keywords[it]": "tastiera,lingua della tastiera,disposizione,mappatura,layout,accenti,lettere accentate,caratteri speciali,compose,altgr,maiuscole,bloc maiusc,bloc num,tastierino,ripetizione,scrivere,cambiare lingua,qwerty,chiocciola",
+    "X-KDE-System-Settings-Parent-Category": "input-devices",
+    "X-KDE-Weight": 0
+}

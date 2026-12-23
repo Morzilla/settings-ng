@@ -258,7 +258,7 @@ NgPage {
                     visible: slow.silent
                     stacked: root.narrow
                     text: root.t("The keys do not write now: key repeat is turned off.", "Adesso i tasti non scrivono: la ripetizione dei tasti è spenta.")
-                    QQC2.Button { Layout.minimumHeight: 36; text: root.t("Open “Keyboard”", "Apri «Tastiera»"); onClicked: kcm.openPage("kcm_keyboard") }
+                    QQC2.Button { Layout.minimumHeight: 36; text: root.t("Open “Keyboard”", "Apri «Tastiera»"); onClicked: kcm.openPage("kcm_ngkeyboard") }
                     QQC2.Button {
                         Layout.minimumHeight: 36
                         text: root.t("Turn off", "Spegni")
@@ -288,7 +288,7 @@ NgPage {
                 Layout.leftMargin: root.narrow ? 0 : 50
                 Layout.minimumHeight: 36
                 text: root.t("Open “Keyboard”", "Apri «Tastiera»")
-                onClicked: kcm.openPage("kcm_keyboard")
+                onClicked: kcm.openPage("kcm_ngkeyboard")
             }
             ThingRow {
                 page: root

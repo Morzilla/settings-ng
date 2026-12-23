@@ -14,7 +14,7 @@ ColumnLayout {
     id: chips
     required property NgPage page
     property string name
-    // { value, text, spoken }
+    // { value, text, spoken, off (there, but not to be chosen now) }
     property var options: []
     property int value
     property bool locked
@@ -70,12 +70,17 @@ ColumnLayout {
                 readonly property var option: chips.options[index] ?? {}
                 readonly property bool chosen: index === chips.current
                 function go(by) {
-                    all.itemAt(index + by)?.forceActiveFocus(Qt.TabFocusReason);
+                    let next = index + by;
+                    while (chips.options[next]?.off) {
+                        next += by;
+                    }
+                    all.itemAt(next)?.forceActiveFocus(Qt.TabFocusReason);
                 }
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
                 implicitHeight: Math.max(34, label.implicitHeight + 14)
-                enabled: !chips.locked
+                readonly property bool faded: (chips.locked || (option.off ?? false)) && !chosen
+                enabled: !chips.locked && !(option.off ?? false)
                 activeFocusOnTab: chips.holder ? chips.holder === chip : index === Math.max(0, chips.current)
                 hoverEnabled: true
                 text: option.text ?? ""
@@ -98,7 +103,7 @@ ColumnLayout {
                     color: chip.chosen ? Qt.alpha(look.edge, look.dark ? 0.26 : 0.18) : chip.hovered || chip.down ? Qt.alpha(look.dark ? "white" : look.accent, look.dark ? 0.15 : 0.10) : look.controlColor
                     border.width: chip.chosen ? 2 : 1
                     border.color: chip.chosen ? look.edge : look.veil
-                    opacity: chips.locked && !chip.chosen ? 0.45 : 1
+                    opacity: chip.faded ? 0.45 : 1
                     // (where the keyboard is: a ring around, not to be taken for the edge of the chosen one)
                     Rectangle {
                         visible: chip.visualFocus
@@ -113,7 +118,8 @@ ColumnLayout {
                 contentItem: QQC2.Label {
                     id: label
                     text: chip.text
-                    color: chips.locked && !chip.chosen ? look.hint : look.text
+                    color: chip.faded ? look.hint : look.text
+                    opacity: !chips.locked && chip.faded ? 0.75 : 1
                     font.weight: chip.chosen ? Font.DemiBold : Font.Normal
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter

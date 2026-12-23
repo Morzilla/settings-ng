@@ -48,7 +48,7 @@ inline const QHash<QString, Place> &pages()
             {"kcm_workspace", "kcm_kwinoptions", "kcm_kwin_virtualdesktops", "kcm_activities", "kcm_kwinscreenedges", "kcm_kwintabbox",
              "kcm_kwin_effects", "kcm_kwinrules", "kcm_kwin_scripts", "kcm_ngnotifications", "kcm_notifications", "kcm_kwinxwayland"});
         add("ng-devices",
-            {"kcm_keyboard", "kcm_ngpointer", "kcm_mouse", "kcm_touchpad", "kcm_printer_manager", "kcm_device_automounter", "kcm_solid_actions", "kcm_kamera",
+            {"kcm_ngkeyboard", "kcm_keyboard", "kcm_ngpointer", "kcm_mouse", "kcm_touchpad", "kcm_printer_manager", "kcm_device_automounter", "kcm_solid_actions", "kcm_kamera",
              "kcm_tablet", "kcm_gamecontroller", "kcm_bolt", "kcm_plasmakeyboard", "kcm_virtualkeyboard", "kcm_disks"});
         add("ng-apps",
             {"kcm_ngapps", "kcm_componentchooser", "kcm_filetypes", "kcm_keys", "kcm_autostart", "kcm_baloofile", "kcm_plasmasearch", "kcm_recentFiles",
@@ -109,6 +109,7 @@ inline QString nameOf(const QString &pluginId)
         {QStringLiteral("kcm_ngscreens"), {"Screens", "Schermi"}},
         {QStringLiteral("kcm_networkmanagement"), {"Advanced connections", "Connessioni avanzate"}},
         {QStringLiteral("kcm_bluetooth"), {"Advanced Bluetooth", "Bluetooth avanzato"}},
+        {QStringLiteral("kcm_keyboard"), {"Advanced keyboard", "Tastiera avanzata"}},
         {QStringLiteral("kcm_mouse"), {"Advanced mouse", "Mouse avanzato"}},
         {QStringLiteral("kcm_touchpad"), {"Advanced touchpad", "Touchpad avanzato"}},
         {QStringLiteral("kcm_pulseaudio"), {"Advanced audio", "Audio avanzato"}},

@@ -72,7 +72,7 @@ Kirigami.Dialog {
                     : kcm.topPages.full ? sheet.page.t("There are six: to keep another one, take one away.", "Sono già sei: per tenerne un'altra, togline una.")
                     : sheet.page.t("The ones you choose are always there; the free places go to the pages you open most.", "Quelle che scegli ci sono sempre; i posti liberi vanno alle pagine che apri di più.")
             }
-            Kirigami.SearchField { id: search; Layout.fillWidth: true; focusSequence: ""; placeholderText: sheet.page.t("Find a page", "Trova una pagina"); Accessible.name: placeholderText; Keys.onDownPressed: list.forceActiveFocus(Qt.TabFocusReason) }
+            Kirigami.SearchField { id: search; Layout.fillWidth: true; focusSequences: []; placeholderText: sheet.page.t("Find a page", "Trova una pagina"); Accessible.name: placeholderText; Keys.onDownPressed: list.forceActiveFocus(Qt.TabFocusReason) }
         }
         QQC2.ScrollView {
             Layout.fillWidth: true

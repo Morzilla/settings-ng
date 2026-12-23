@@ -230,7 +230,7 @@ NgPage {
                 Kirigami.SearchField {
                     id: search
                     visible: kcm.wifiOn && (kcm.nearby.total > nets.few || text.length > 0)
-                    focusSequence: "" // (Ctrl+F belongs to the sidebar's search)
+                    focusSequences: [] // (Ctrl+F belongs to the sidebar's search)
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 10
                     placeholderText: root.t("Search a network", "Cerca una rete")
                 }
