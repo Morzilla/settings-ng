@@ -57,7 +57,7 @@ KCM.SimpleKCM {
         { name: t("Connect", "Collegare"), goals: [
             goal("Bluetooth headphones or speakers", "Cuffie o altoparlanti Bluetooth", "pair them, find them again", "associarle, ritrovarle", "#4a55c9", "network-bluetooth-symbolic", "kcm_ngbluetooth",
                  "bluetooth headset earbuds pair associa cuffie auricolari non si sentono audio", "Headphones.qml"),
-            goal("Add a printer", "Aggiungere una stampante", "also on the network", "anche in rete", "#5a6b8c", "printer-symbolic", "kcm_printer_manager",
+            goal("Add a printer", "Aggiungere una stampante", "also on the network", "anche in rete", "#7085b0", "printer-symbolic", "kcm_printer_manager",
                  "printer print stampa stampare scanner"),
             goal("Use a second screen", "Usare un secondo schermo", "beside, the same, or only that one", "accanto, uguale o solo quello", "#6a5ad8", "video-display-symbolic", "kcm_ngscreens",
                  "monitor display projector proiettore tv televisore hdmi duplica estendi schermo esterno", "SecondScreen.qml"),
@@ -75,7 +75,7 @@ KCM.SimpleKCM {
                  "battery power energy sleep suspend batteria energia dura poco consumo sospensione spegnimento", "BatteryLonger.qml")
         ] },
         { name: t("Work faster", "Lavorare più veloce"), goals: [
-            goal("Keyboard shortcuts", "Scorciatoie da tastiera", "learn and change them", "impararle e cambiarle", "#5a6b8c", "input-keyboard-symbolic", "kcm_keys",
+            goal("Keyboard shortcuts", "Scorciatoie da tastiera", "learn and change them", "impararle e cambiarle", "#7085b0", "input-keyboard-symbolic", "kcm_keys",
                  "shortcut keys keyboard combination scorciatoie tasti combinazione tastiera"),
             goal("Open files with the right app", "Aprire i file con l'app giusta", "photos, PDF, music, links", "foto, PDF, musica, link", "#2f9e6a", "document-open-symbolic", "kcm_ngapps",
                  "default app browser email open with predefinita apri con programma"),
@@ -334,7 +334,8 @@ KCM.SimpleKCM {
                         }
                         GridLayout {
                             Layout.fillWidth: true
-                            columns: Math.max(1, Math.min(4, Math.floor(width / (Kirigami.Units.gridUnit * 12))))
+                            // (four in a group: four beside each other, or two and two; three would leave one alone)
+                            columns: width >= Kirigami.Units.gridUnit * 48 ? 4 : width >= Kirigami.Units.gridUnit * 24 ? 2 : 1
                             columnSpacing: 10
                             rowSpacing: 10
                             Repeater {

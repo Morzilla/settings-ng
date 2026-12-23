@@ -25,10 +25,10 @@ Kirigami.ScrollablePage {
         "Suono": ["#d9772f", "audio-volume-high-symbolic"], "Sound": ["#d9772f", "audio-volume-high-symbolic"],
         "Aspetto": ["#c2509a", "preferences-desktop-theme-global-symbolic"], "Appearance": ["#c2509a", "preferences-desktop-theme-global-symbolic"],
         "Finestre e desktop": ["#4a55c9", "window-symbolic"], "Windows & Desktop": ["#4a55c9", "window-symbolic"],
-        "Dispositivi": ["#5a6b8c", "input-keyboard-symbolic"], "Devices": ["#5a6b8c", "input-keyboard-symbolic"],
+        "Dispositivi": ["#7085b0", "input-keyboard-symbolic"], "Devices": ["#7085b0", "input-keyboard-symbolic"],
         "App e file": ["#2f9e6a", "view-app-grid-symbolic"], "Apps & Files": ["#2f9e6a", "view-app-grid-symbolic"],
         "Privacy e sicurezza": ["#b04848", "security-high-symbolic"], "Privacy & Security": ["#b04848", "security-high-symbolic"],
-        "Sistema": ["#5d5f7a", "preferences-system-symbolic"], "System": ["#5d5f7a", "preferences-system-symbolic"]
+        "Sistema": ["#8583a8", "preferences-system-symbolic"], "System": ["#8583a8", "preferences-system-symbolic"]
     })
     function isNgCategory(section) {
         return ngCategories[section] !== undefined;

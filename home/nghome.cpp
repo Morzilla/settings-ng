@@ -46,11 +46,11 @@ QString tintOf(const QString &category)
     static const QHash<QString, QString> tints = {
         {QStringLiteral("ng-network"), QStringLiteral("#3f8fd9")},  {QStringLiteral("ng-display"), QStringLiteral("#6a5ad8")},
         {QStringLiteral("ng-sound"), QStringLiteral("#d9772f")},    {QStringLiteral("ng-appearance"), QStringLiteral("#c2509a")},
-        {QStringLiteral("ng-windows"), QStringLiteral("#4a55c9")},  {QStringLiteral("ng-devices"), QStringLiteral("#5a6b8c")},
+        {QStringLiteral("ng-windows"), QStringLiteral("#4a55c9")},  {QStringLiteral("ng-devices"), QStringLiteral("#7085b0")},
         {QStringLiteral("ng-apps"), QStringLiteral("#2f9e6a")},     {QStringLiteral("ng-privacy"), QStringLiteral("#b04848")},
-        {QStringLiteral("ng-system"), QStringLiteral("#5d5f7a")},
+        {QStringLiteral("ng-system"), QStringLiteral("#8583a8")},
     };
-    return tints.value(category, QStringLiteral("#5d5f7a"));
+    return tints.value(category, QStringLiteral("#8583a8"));
 }
 
 // the names of our categories, in the user's language, from their files
