@@ -282,7 +282,8 @@ void Reading::apply(qreal scale, int points, bool heavier)
     }
     m_fontsBefore.clear();
     m_fontsFailed = (points != 0 || heavier) && !changeFonts(points, heavier);
-    m_canUndo = !m_fontsFailed;
+    // (the scale of a try that was still running is on the screen already)
+    m_canUndo = !m_fontsFailed || !qFuzzyCompare(output()->scale(), m_scaleBefore);
     if (!qFuzzyCompare(output()->scale(), scale)) {
         setScale(scale);
         m_canUndo = true;
@@ -311,7 +312,7 @@ bool Reading::changeFonts(int points, bool heavier)
     for (const FontKey &entry : fontKeys) {
         KConfigGroup group = config->group(entry.group);
         const QString before = group.readEntry(entry.key.data(), QString());
-        m_fontsBefore.append({entry.group, entry.key, before, own.group(entry.group).hasKey(entry.key.data())});
+        m_fontsBefore.append({entry.group, entry.key, before, own.group(entry.group).hasKey(entry.key.data()), {}});
 
         QFont font(entry.family, entry.size);
         if (!before.isEmpty()) {
@@ -324,6 +325,7 @@ bool Reading::changeFonts(int points, bool heavier)
             font.setWeight(QFont::Medium);
             font.setStyleName(QString()); // (a style's name, "Regular", would win over the weight)
         }
+        m_fontsBefore.last().after = font.toString();
         group.writeEntry(entry.key.data(), font.toString(), KConfig::Notify);
     }
     if (!written(config)) {
@@ -342,6 +344,9 @@ bool Reading::restoreFonts()
     const auto config = globals();
     for (const Font &font : std::as_const(m_fontsBefore)) {
         KConfigGroup group = config->group(font.group);
+        if (group.readEntry(font.key, QString()) != font.after) {
+            continue; // (somebody has chosen another one meanwhile)
+        }
         if (font.before.isEmpty()) {
             // (not set, or deleted on purpose over a value of the system's: a plain revert would bring that one out)
             group.deleteEntry(font.key, KConfig::Notify);

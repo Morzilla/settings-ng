@@ -352,6 +352,7 @@ void SecondScreen::screensRead(const KScreen::ConfigPtr &config, const QString &
             m_left = layout;
         } else if (m_left != layout) {
             m_owed.reset();
+            m_unplugged = false; // (it is what the page promises)
         }
     }
     if (gone) {

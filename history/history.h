@@ -13,6 +13,7 @@
 #include <QTimer>
 
 #include <functional>
+#include <optional>
 
 class QSocketNotifier;
 
@@ -62,15 +63,19 @@ class History : public QObject
 public:
     // what tells the running programs, called with what was just put back; false: a program refused it
     using Teller = std::function<bool(const QList<Change> &)>;
+    // the same, and whether the keys that are of other actions now may be taken from them
+    using Asker = std::function<bool(const QList<Change> &, bool take)>;
+    // nothing: it could not be known
+    using HoldersOf = std::function<std::optional<QList<Holder>>(const QList<Change> &)>;
 
     History(const QString &configFolder, const QString &folder, QObject *parent = nullptr);
     ~History() override;
 
     // before: the shortcuts, which a program holds and writes itself, are asked for (when it is false, nothing changed);
     // after: everything is written
-    void setTellers(const Teller &before, const Teller &after);
+    void setTellers(const Asker &before, const Teller &after);
     // who holds now the keys that these shortcuts would take; none: they are free
-    void setHolders(const std::function<QList<Holder>(const QList<Change> &)> &holders);
+    void setHolders(const HoldersOf &holders);
     // the quiet time after the last write, and the longest wait when writes never stop (the tests make them short)
     void setQuietTime(int quiet, int longest);
 
@@ -112,9 +117,9 @@ private:
 
     QString m_configFolder;
     QString m_folder;
-    Teller m_before;
+    Asker m_before;
     Teller m_after;
-    std::function<QList<Holder>(const QList<Change> &)> m_holders;
+    HoldersOf m_holders;
     QTimer m_quiet;
     QTimer m_longest;
     QTimer m_daily;

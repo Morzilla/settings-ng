@@ -222,21 +222,24 @@ bool heldByOthers(const QList<Step> &steps, QList<Held> *held)
 }
 }
 
-QList<Holder> shortcutHolders(const QList<Change> &changes)
+std::optional<QList<Holder>> shortcutHolders(const QList<Change> &changes)
 {
     QList<Step> steps;
     QList<Held> held;
     QList<Holder> holders;
-    // (it does not answer: askForShortcuts will say so)
-    if (shortcutsServiceRuns() && stepsOf(changes, &steps) && heldByOthers(steps, &held)) {
-        for (const Held &one : std::as_const(held)) {
-            holders.append(one.words);
-        }
+    if (!shortcutsServiceRuns()) {
+        return holders;
+    }
+    if (!stepsOf(changes, &steps) || !heldByOthers(steps, &held)) {
+        return std::nullopt;
+    }
+    for (const Held &one : std::as_const(held)) {
+        holders.append(one.words);
     }
     return holders;
 }
 
-bool askForShortcuts(const QList<Change> &changes)
+bool askForShortcuts(const QList<Change> &changes, bool take)
 {
     if (!shortcutsServiceRuns()) {
         return true;
@@ -252,6 +255,10 @@ bool askForShortcuts(const QList<Change> &changes)
     QList<Step> steps;
     QList<Held> held;
     if (!stepsOf(changes, &steps) || !heldByOthers(steps, &held)) {
+        return false;
+    }
+    if (!take && !held.isEmpty()) {
+        qWarning() << "a key has just been given to another action" << held.constFirst().action;
         return false;
     }
     // Who has a key that goes back to another action loses that one, and keeps the others. It comes first: a key is
