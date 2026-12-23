@@ -51,7 +51,7 @@ inline const QHash<QString, Place> &pages()
             {"kcm_keyboard", "kcm_ngpointer", "kcm_mouse", "kcm_touchpad", "kcm_printer_manager", "kcm_device_automounter", "kcm_solid_actions", "kcm_kamera",
              "kcm_tablet", "kcm_gamecontroller", "kcm_bolt", "kcm_plasmakeyboard", "kcm_virtualkeyboard", "kcm_disks"});
         add("ng-apps",
-            {"kcm_componentchooser", "kcm_filetypes", "kcm_keys", "kcm_autostart", "kcm_baloofile", "kcm_plasmasearch", "kcm_recentFiles",
+            {"kcm_ngapps", "kcm_componentchooser", "kcm_filetypes", "kcm_keys", "kcm_autostart", "kcm_baloofile", "kcm_plasmasearch", "kcm_recentFiles",
              "kcm_webshortcuts", "kcm_desktoppaths", "kcm_spellchecking", "kcm_kded"});
         add("ng-privacy", {"kcm_nglock", "kcm_screenlocker", "kcm_app-permissions", "kcm_kwallet", "kcm_feedback", "kcm_firmware_security"});
         // (pages that Settings NG has redrawn in a page of its own, which takes their place: not listed)
@@ -126,7 +126,7 @@ inline QString nameOf(const QString &pluginId)
         {QStringLiteral("kcm_splashscreen"), {"Start picture", "Schermata di avvio"}},
         {QStringLiteral("kcm_powerdevilprofilesconfig"), {"Advanced power", "Energia avanzata"}},
         {QStringLiteral("kcm_screenlocker"), {"Lock: look and keys", "Blocco: aspetto e tasti"}},
-        {QStringLiteral("kcm_componentchooser"), {"Default apps", "App predefinite"}},
+        {QStringLiteral("kcm_componentchooser"), {"Advanced default apps", "App predefinite avanzate"}},
         {QStringLiteral("kcm_kwallet"), {"Passwords", "Password"}},
         {QStringLiteral("kcm_feedback"), {"Reports to KDE", "Segnalazioni a KDE"}},
         {QStringLiteral("kcm_regionandlang"), {"Language & region", "Lingua e regione"}},

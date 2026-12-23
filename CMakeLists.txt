@@ -91,6 +91,7 @@ add_subdirectory(pages/pointer)
 add_subdirectory(pages/power)
 add_subdirectory(pages/lock)
 add_subdirectory(pages/night)
+add_subdirectory(pages/apps)
 # Settings NG: the program and its categories only; the handbook, the KRunner plugin, the logging categories and the
 # translations stay the system's System Settings' (its strings are found in its catalogue, "systemsettings")
 
