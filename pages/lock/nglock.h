@@ -101,10 +101,17 @@ private:
         bool entersAlone = false;
         bool noPassword = false;
     };
+    // what the outcome is worked out from, besides the settings
+    struct Facts {
+        bool powerService = false;
+        QString profile;
+        bool lid = true; // (as long as nobody says that there is none)
+        PowerSettings::Computer computer;
+    };
     struct Round;
     void listen();
     void finish(Round &round);
-    void readPower(Picture &picture, const Round &round) const;
+    static void readPower(Picture &picture, const Facts &facts);
 
     KSharedConfig::Ptr m_config;
     QTimer m_later;
@@ -112,6 +119,8 @@ private:
     bool m_again = false;
     bool m_ready = false;
     Picture m_now;
+    Facts m_facts;
+    bool m_untold = false; // (written while nobody was there to be told)
     QVariantMap m_shown;
     // (each stays until it is mended or put away, whatever happens to the others)
     bool m_unsaved = false;
