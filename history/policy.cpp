@@ -16,7 +16,7 @@ QStringList files()
         QStringList names{
             u"kdeglobals"_s,        u"kwinrc"_s,     u"kcminputrc"_s,   u"kxkbrc"_s,    u"plasmarc"_s,         u"kscreenlockerrc"_s,
             u"powerdevilrc"_s,      u"breezengrc"_s, u"ksplashrc"_s,    u"krunnerrc"_s, u"plasmanotifyrc"_s,   u"kglobalshortcutsrc"_s,
-            u"plasma-localerc"_s,   u"klaunchrc"_s,  u"knighttimerc"_s, u"ksmserverrc"_s,
+            u"plasma-localerc"_s,   u"klaunchrc"_s,  u"knighttimerc"_s, u"ksmserverrc"_s,   u"kaccessrc"_s,
         };
         for (const auto &name : {"kdeglobals"_L1, "kwinrc"_L1, "kcminputrc"_L1, "plasmarc"_L1, "ksplashrc"_L1, "kscreenlockerrc"_L1}) {
             names.append(ThemeFolder + name);
@@ -55,6 +55,13 @@ Kind kindOf(const QString &file, const QString &group, const QString &key)
             || key.startsWith("Latitude"_L1) || key.startsWith("Longitude"_L1)) {
             return Noise;
         }
+        // (how large the zoom is, which KWin writes at every press of its keys and starts from the next time)
+        if (first == "Effect-zoom"_L1 && key == "InitialZoom"_L1) {
+            return Noise;
+        }
+        if (isTrialNote(name, group, key)) {
+            return Companion;
+        }
     } else if (name == "knighttimerc"_L1) {
         // (where the user is)
         if (key == "Latitude"_L1 || key == "Longitude"_L1) {
@@ -68,6 +75,11 @@ Kind kindOf(const QString &file, const QString &group, const QString &key)
         if (key == "ColorSchemeHash"_L1) {
             return Companion;
         }
+    } else if (name == "kaccessrc"_L1) {
+        // (a note of the page "Accessibility": see pages/access/settings.cpp)
+        if (key == "NgSilenced"_L1) {
+            return Companion;
+        }
     } else if (name == "kglobalshortcutsrc"_L1) {
         if (group.contains("$InverseAction"_L1) || key.startsWith("switch-to-activity-"_L1)) {
             return Noise;
@@ -79,6 +91,11 @@ Kind kindOf(const QString &file, const QString &group, const QString &key)
         }
     }
     return Setting;
+}
+
+bool isTrialNote(const QString &file, const QString &group, const QString &key)
+{
+    return file == "kwinrc"_L1 && group == "NgAccess"_L1 && key == "OnTrial"_L1;
 }
 
 namespace

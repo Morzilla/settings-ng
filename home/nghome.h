@@ -95,17 +95,21 @@ public:
     Q_INVOKABLE void check();
     // whether the history of the settings (pages/control) is being kept now
     Q_INVOKABLE bool historyOn() const;
+    // the guided path another page has asked for, once (empty: none)
+    Q_INVOKABLE QString takeWanted();
 
 Q_SIGNALS:
     void frequentChanged();
     void factsChanged();
     void lookChanged();
+    void wanted();
 
 private:
     void readFrequent();
 
     QVariantList m_pages;
     QStringList m_frequent;
+    QString m_wantedPath;
     void noteLook(bool well);
     // a change begun on the page "Look" (or here) that has not ended: it ends first, or its way back would be lost
     void endLook(int waited);

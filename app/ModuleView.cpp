@@ -319,6 +319,15 @@ void ModuleView::addModule(MenuItem *item, const QStringList &args)
         });
 
         d->mPages.insert(page, kcm);
+        // (Settings NG: a page in QML is told what it was opened for as one that was open already is)
+        if (!args.isEmpty() && kcm->inherits("KCModuleQml")) {
+            QMetaObject::invokeMethod(
+                kcm,
+                [kcm, args] {
+                    Q_EMIT kcm->activationRequested(QVariantList(args.begin(), args.end()));
+                },
+                Qt::QueuedConnection);
+        }
     }
 
     d->mPagesPluginIdMap.insert(page, data.pluginId());

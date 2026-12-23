@@ -22,7 +22,7 @@ KCM.SimpleKCM {
     // (the scroll bar comes and goes inside this margin: the cards keep their width, and what is under the pointer its place)
     rightPadding: Math.max(Kirigami.Units.smallSpacing, Kirigami.Units.gridUnit * 1.5 - (width - (flickable?.width ?? width)))
 
-    // the keyboard never goes where one cannot see
+    // the keyboard never goes where one cannot see (nor out of sight of what it is in, if that says "shownWhole")
     readonly property Item focused: Window.activeFocusItem
     onFocusedChanged: follow.restart()
     Timer {
@@ -31,16 +31,20 @@ KCM.SimpleKCM {
         interval: 50
         onTriggered: {
             const ground = page.flickable?.contentItem;
+            const margin = Kirigami.Units.gridUnit * 1.5;
             let inside = page.focused;
+            let shown = page.focused;
             while (inside && inside !== ground) {
+                if (inside.shownWhole === true && inside.height + margin * 2 <= page.flickable.height) {
+                    shown = inside;
+                }
                 inside = inside.parent;
             }
             if (!inside || page.focused === ground || page.focused.height > page.flickable.height) {
                 return;
             }
-            const margin = Kirigami.Units.gridUnit * 1.5;
-            const top = page.focused.mapToItem(ground, 0, 0).y - margin;
-            const bottom = top + page.focused.height + margin * 2;
+            const top = shown.mapToItem(ground, 0, 0).y - margin;
+            const bottom = top + shown.height + margin * 2;
             const view = page.flickable;
             const last = Math.max(0, view.contentHeight + view.bottomMargin - view.height);
             if (top < view.contentY) {

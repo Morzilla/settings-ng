@@ -5,7 +5,7 @@
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 
 # Settings NG is a program of its own (ng-settings), beside the system's System Settings, which it leaves as it is.
-# Its own pages (the home, Look, Wi-Fi & networks, Bluetooth, Keyboard, Mouse & touchpad, Power & battery, Night light, Screen lock, Notifications, Default apps, Devices & volumes, Screens, Check-up) are in a plugin folder of its own, which the program adds to
+# Its own pages (the home, Look, Wi-Fi & networks, Bluetooth, Keyboard, Mouse & touchpad, Power & battery, Night light, Screen lock, Notifications, Default apps, Accessibility, Devices & volumes, Screens, Check-up) are in a plugin folder of its own, which the program adds to
 # its plugin path: the system's System Settings does not list them.
 %global ngplugins   %{_libdir}/ng-settings/plugins
 
@@ -69,6 +69,11 @@ Requires:       knighttime
 Requires:       bluedevil
 # (KDE's pages for the keyboard, the mouse and the touchpad, one click away from ours)
 Requires:       plasma-desktop
+# (what enlarges the screen, inverts and corrects the colours, and takes the keys one at a time)
+Requires:       kwin
+# (the screen reader and a voice for it: the page "Accessibility" says so when they are missing)
+Recommends:     orca
+Recommends:     speech-dispatcher-espeak-ng
 # (the layouts of the keyboard, with their names; the names of languages and countries)
 Requires:       xkeyboard-config
 Requires:       iso-codes
@@ -103,7 +108,7 @@ KDE's System Settings, reorganised for the NG desktop: a program of its own,
   has asked for the theme's: the page says so before).
 - New pages for sound (Devices & volumes), screens, the night light, the screen
   lock, the notifications, Bluetooth, the keyboard, mouse and touchpad, power
-  and battery, and the default apps.
+  and battery, the default apps and accessibility.
 - Check-up: how the computer is doing, and a history of the settings that
   changed, each with an undo. The history is off until it is switched on there.
 - A plainer sidebar, shorter names, and a way back to the page shown before.
@@ -123,6 +128,7 @@ test -f %{buildroot}%{ngplugins}/plasma/kcms/systemsettings/kcm_ngsettingshome.s
 # (the unit names the program by its path, written at install time)
 grep -qF 'ExecStart="%{_libexecdir}/ng-settings-history"' %{buildroot}%{_userunitdir}/ng-settings-history.service
 test -x %{buildroot}%{_libexecdir}/ng-settings-pointer-guard
+test -x %{buildroot}%{_libexecdir}/ng-settings-access-guard
 # (the launchers KDE's build makes for each page would open them in the system's System Settings)
 rm -f %{buildroot}%{_datadir}/applications/kcm_ng*.desktop
 
@@ -144,6 +150,7 @@ rm -f %{buildroot}%{_datadir}/applications/kcm_ng*.desktop
 %{ngplugins}
 %{_libexecdir}/ng-settings-history
 %{_libexecdir}/ng-settings-pointer-guard
+%{_libexecdir}/ng-settings-access-guard
 %{_userunitdir}/ng-settings-history.service
 
 %changelog
