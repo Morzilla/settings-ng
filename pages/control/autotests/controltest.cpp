@@ -250,11 +250,27 @@ private Q_SLOTS:
         QCOMPARE(words(file, group, key, Value(), value(raw)).contains(u"many"_s), shown.isEmpty());
     }
 
+    void whoseNotifications()
+    {
+        const auto title = [this](const QString &app) {
+            return words(u"plasmanotifyrc"_s, u"Applications\x1d"_s + app, u"ShowPopups"_s, Value(), value(u"false"_s))[u"title"_s].toString();
+        };
+        QCOMPARE(title(u"@other"_s), u"Notifiche di tutte le altre app, mostrate sullo schermo"_s);
+        QCOMPARE(title(u"gone"_s), u"Notifiche di gone, mostrate sullo schermo"_s);
+    }
+
     void deviceAndColour()
     {
         const QVariantMap mouse = words(u"kcminputrc"_s, u"Libinput\x1d" "1133\x1d" "16500\x1d" "Logitech G305"_s, u"PointerAcceleration"_s, Value(), value(u"0.4"_s));
         QCOMPARE(mouse[u"title"_s].toString(), u"Velocità del puntatore (Logitech G305)"_s);
         QCOMPARE(mouse[u"page"_s].toString(), u"kcm_ngpointer"_s);
+        // (ours turns a mouse on, KDE's turns it off too; a TrackPoint has its switch on ours)
+        const QVariantMap mouseOff = words(u"kcminputrc"_s, u"Libinput\x1d" "1133\x1d" "16500\x1d" "Logitech G305"_s, u"Enabled"_s, Value(), value(u"false"_s));
+        QCOMPARE(mouseOff[u"page"_s].toString(), u"kcm_mouse"_s);
+        const QVariantMap mouseOn = words(u"kcminputrc"_s, u"Libinput\x1d" "1133\x1d" "16500\x1d" "Logitech G305"_s, u"Enabled"_s, value(u"false"_s), value(u"true"_s));
+        QCOMPARE(mouseOn[u"page"_s].toString(), u"kcm_ngpointer"_s);
+        const QVariantMap stickOff = words(u"kcminputrc"_s, u"Libinput\x1d" "2\x1d" "10\x1d" "TPPS/2 Elan TrackPoint"_s, u"Enabled"_s, Value(), value(u"false"_s));
+        QCOMPARE(stickOff[u"page"_s].toString(), u"kcm_ngpointer"_s);
         const QVariantMap areas = words(u"kcminputrc"_s, u"Libinput\x1d" "2\x1d" "7\x1d" "Synaptics TouchPad"_s, u"ClickMethod"_s, Value(), value(u"2"_s));
         QCOMPARE(areas[u"page"_s].toString(), u"kcm_touchpad"_s);
         // (the left hand: on our page for a mouse or a TrackPoint, on KDE's for a touchpad)

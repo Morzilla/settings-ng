@@ -58,6 +58,7 @@ ColumnLayout {
         }
         QQC2.Button {
             text: words.t("It works", "Funziona")
+            enabled: words.seconds > 0
             Accessible.description: words.t("Leave this one off", "Lascia spento questo")
             onClicked: { words.page.focusHead(words.kind, visualFocus); kcm.keep(); }
             Keys.onReturnPressed: click()

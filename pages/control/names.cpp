@@ -145,14 +145,14 @@ constexpr Name table[] = {
     {"powerdevilrc", "*/SuspendAndShutdown", "AutoSuspendAction", "What it does when unused", "Cosa fa quando non lo usi", "kcm_ngpower", Words},
     {"powerdevilrc", "*/SuspendAndShutdown", "LidAction", "When you close the lid", "Quando chiudi il coperchio", "kcm_ngpower", Words},
     {"powerdevilrc", "*/SuspendAndShutdown", "PowerButtonAction", "When you press the power button", "Quando premi il tasto di accensione", "kcm_powerdevilprofilesconfig", Words},
-    {"plasmanotifyrc", "Notifications", "PopupPosition", "Where notifications show up", "Dove compaiono le notifiche", "kcm_notifications", Words, "CloseToWidget"},
-    {"plasmanotifyrc", "Notifications", "PopupTimeout", "How long notifications stay", "Quanto restano le notifiche", "kcm_notifications", Milliseconds, "5000"},
+    {"plasmanotifyrc", "Notifications", "PopupPosition", "Where notifications show up", "Dove compaiono le notifiche", "kcm_ngnotifications", Words, "CloseToWidget"},
+    {"plasmanotifyrc", "Notifications", "PopupTimeout", "How long notifications stay", "Quanto restano le notifiche", "kcm_ngnotifications", Milliseconds, "5000"},
     {"plasmanotifyrc", "Notifications", "LowPriorityPopups", "Unimportant notifications", "Notifiche poco importanti", "kcm_notifications", Switch, "true"},
     {"plasmanotifyrc", "Notifications", "LowPriorityHistory", "Unimportant notifications kept in the list", "Notifiche poco importanti conservate nell'elenco", "kcm_notifications", Switch, "false"},
-    {"plasmanotifyrc", "Notifications", "CriticalInDndMode", "Urgent notifications in do not disturb", "Notifiche urgenti in Non disturbare", "kcm_notifications", Switch, "true"},
+    {"plasmanotifyrc", "Notifications", "CriticalInDndMode", "Urgent notifications in do not disturb", "Notifiche urgenti in Non disturbare", "kcm_ngnotifications", Switch, "true"},
     {"krunnerrc", "General", "historyBehavior", "Past searches", "Ricerche passate", "kcm_plasmasearch", Words, "CompletionSuggestion"},
     {"krunnerrc", "General", "RetainPriorSearch", "Open the search with the last one", "Riaprire la ricerca con l'ultima fatta", "kcm_plasmasearch", Switch, "true"},
-    {"plasmanotifyrc", "DoNotDisturb", "*", "Do not disturb", "Non disturbare", "kcm_notifications"},
+    {"plasmanotifyrc", "DoNotDisturb", "*", "Do not disturb", "Non disturbare", "kcm_ngnotifications"},
     {"plasma-localerc", "Formats", "LANG", "Region", "Regione", "kcm_regionandlang", Region},
     {"plasma-localerc", "Translations", "LANGUAGE", "Language", "Lingua", "kcm_regionandlang", Languages},
     {"ksplashrc", "KSplash", "Theme", "Splash screen", "Schermata di avvio", "kcm_splashscreen", Theme},
@@ -678,7 +678,10 @@ QVariantMap NgNames::describe(const Change &change)
         // (what the page "Mouse & touchpad" does not have is on KDE's)
         static const QStringList ours{u"PointerAcceleration"_s, u"ScrollFactor"_s, u"NaturalScroll"_s, u"TapToClick"_s, u"DisableWhileTyping"_s, u"DisableEventsOnExternalMouse"_s, u"LeftHanded"_s, u"Enabled"_s};
         const bool touchpad = group.contains("touchpad"_L1, Qt::CaseInsensitive);
-        const bool redrawn = ours.contains(change.key) && !(touchpad && change.key == "LeftHanded"_L1);
+        // (ours turns a mouse on again, never off)
+        const bool stick = group.contains("trackpoint"_L1, Qt::CaseInsensitive) || group.contains("stick"_L1, Qt::CaseInsensitive);
+        const bool mouseOff = change.key == "Enabled"_L1 && change.after.raw == "false"_L1 && !touchpad && !stick;
+        const bool redrawn = ours.contains(change.key) && !(touchpad && change.key == "LeftHanded"_L1) && !mouseOff;
         map.insert(u"page"_s, redrawn ? u"kcm_ngpointer"_s : touchpad ? u"kcm_touchpad"_s : u"kcm_mouse"_s);
     } else if (found && found->en) {
         title = t(found->en, found->it);
@@ -706,7 +709,10 @@ QVariantMap NgNames::describe(const Change &change)
             : change.key == "ShowInHistory"_L1             ? t("kept in the list", "conservate nell'elenco")
             : change.key == "ShowBadges"_L1                ? t("counted on the app's icon", "contate sull'icona dell'app")
                                                            : change.key;
-        title = t("Notifications of %1, %2", "Notifiche di %1, %2").arg(appName(group.section(u'/', 1, 1)), what);
+        const QString sender = group.section(u'/', 1, 1);
+        title = sender == "@other"_L1 ? t("Notifications of all the other apps, %1", "Notifiche di tutte le altre app, %1").arg(what)
+                                      : t("Notifications of %1, %2", "Notifiche di %1, %2").arg(appName(sender), what);
+        map.insert(u"page"_s, u"kcm_ngnotifications"_s);
         // (what KDE does when nothing is set)
         const auto text = [&change](const Value &value) {
             return value.present && !value.deleted() ? brief(shown(value.raw, change.key, Plain)) : change.key == "ShowPopupsInDndMode"_L1 ? onOff(u"false"_s) : onOff(u"true"_s);
