@@ -63,6 +63,8 @@ NgPage {
                  "autostart startup start by itself login items log in log out session restore open again reopen slow start script avvio automatico parte partono da solo da soli si apre all'avvio accensione accesso sessione riaprire riapre uscire spegnere chiede conferma avvio lento script"),
             goal("Open files with the right app", "Aprire i file con l'app giusta", "photos, PDF, music, links", "foto, PDF, musica, link", "#2f9e6a", "document-open-symbolic", "kcm_ngapps",
                  "default app browser email open with predefinita apri con programma"),
+            goal("Put the time right", "Mettere l'ora giusta", "by itself, by hand, for another city", "da sola, a mano, per un'altra città", "#8583a8", "preferences-system-time-symbolic", "kcm_ngclock",
+                 "clock time date hour wrong late early time zone city travel summer winter daylight saving orologio ora orario data sbagliata avanti indietro fuso orario città viaggio legale solare lancette sincronizzare"),
             goal("Find files and apps at once", "Ritrovare file e app al volo", "what the search looks at", "cosa guarda la ricerca", "#3f8fd9", "search-symbolic", "kcm_baloofile",
                  "search find index files cerca trova ricerca indicizzazione file"),
             goal("The sounds of the system", "Scegliere i suoni del sistema", "or silence them", "o silenziarli", "#d9772f", "audio-volume-high-symbolic", "kcm_ngsound",

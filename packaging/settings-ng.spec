@@ -5,7 +5,7 @@
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 
 # Settings NG is a program of its own (ng-settings), beside the system's System Settings, which it leaves as it is.
-# Its own pages (the home, Look, Wi-Fi & networks, Bluetooth, Keyboard, Mouse & touchpad, Power & battery, Night light, Screen lock, Notifications, Default apps, Accessibility, Devices & volumes, Screens, Check-up) are in a plugin folder of its own, which the program adds to
+# Its own pages (the home, Look, Wi-Fi & networks, Bluetooth, Keyboard, Mouse & touchpad, Power & battery, Night light, Screen lock, Notifications, Default apps, Accessibility, Date & time, Devices & volumes, Screens, Check-up) are in a plugin folder of its own, which the program adds to
 # its plugin path: the system's System Settings does not list them.
 %global ngplugins   %{_libdir}/ng-settings/plugins
 
@@ -53,6 +53,7 @@ BuildRequires:  cmake(PlasmaQuick)
 BuildRequires:  pkgconfig(xkbcommon) >= 1.10
 BuildRequires:  pkgconfig(xkbregistry)
 BuildRequires:  pkgconfig(libcanberra)
+BuildRequires:  pkgconfig(icu-i18n)
 BuildRequires:  systemd-rpm-macros
 # (what its pages use at run time: Plasma's audio and network modules, Bluetooth, the power data, the screens)
 Requires:       plasma-pa
@@ -71,7 +72,7 @@ Requires:       plasma-workspace
 Requires:       knighttime
 # (KDE's own Bluetooth page and its steps to pair, one click away from ours)
 Requires:       bluedevil
-# (KDE's pages for the keyboard, the mouse, the touchpad and the session, one click away from ours)
+# (KDE's pages for the keyboard, the mouse, the touchpad, the clock and the session, one click away from ours)
 Requires:       plasma-desktop
 # (what enlarges the screen, inverts and corrects the colours, and takes the keys one at a time)
 Requires:       kwin
@@ -81,6 +82,11 @@ Recommends:     speech-dispatcher-espeak-ng
 # (the layouts of the keyboard, with their names; the names of languages and countries)
 Requires:       xkeyboard-config
 Requires:       iso-codes
+# (the service that keeps the clock and asks for the password, and the time zones; what sets the clock from the network:
+# the page "Date & time" says so when it is missing)
+Requires:       systemd
+Requires:       tzdata
+Recommends:     chrony
 # (the program that reads the list of the default apps again, which the page "Default apps" runs)
 Requires:       kf6-kservice
 # (KDE's page for the kinds of file, one click away from it)
@@ -112,8 +118,8 @@ KDE's System Settings, reorganised for the NG desktop: a program of its own,
   has asked for the theme's: the page says so before).
 - New pages for sound (Devices & volumes), screens, the night light, the screen
   lock, the notifications, Bluetooth, the keyboard, mouse and touchpad, power
-  and battery, the default apps, accessibility, and what starts by itself or
-  opens again at login.
+  and battery, the default apps, accessibility, date and time, and what starts
+  by itself or opens again at login.
 - Check-up: how the computer is doing, and a history of the settings that
   changed, each with an undo. The history is off until it is switched on there.
 - A plainer sidebar, shorter names, and a way back to the page shown before.

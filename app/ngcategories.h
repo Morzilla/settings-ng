@@ -57,7 +57,7 @@ inline const QHash<QString, Place> &pages()
         // (pages that Settings NG has redrawn in a page of its own, which takes their place: not listed)
         add("ng-hidden", {"kcm_kscreen"});
         add("ng-system",
-            {"kcm_ngcontrol", "kcm_users", "kcm_plasmalogin", "kcm_sddm", "kcm_ngaccess", "kcm_access", "kcm_regionandlang", "kcm_clock", "kcm_ngpower", "kcm_powerdevilprofilesconfig", "kcm_updates",
+            {"kcm_ngcontrol", "kcm_users", "kcm_plasmalogin", "kcm_sddm", "kcm_ngaccess", "kcm_access", "kcm_regionandlang", "kcm_ngclock", "kcm_clock", "kcm_ngpower", "kcm_powerdevilprofilesconfig", "kcm_updates",
              "kcm_qtquicksettings", "kcm_debugsettings"});
         // (About this system: the overview first, then Info Center's technical pages, in their own order)
         add("ng-info", {"kcm_about-distro", "kcm_energyinfo", "kcm_memory", "kcm_cpu", "kcm_disks"});
@@ -130,6 +130,7 @@ inline QString nameOf(const QString &pluginId)
         {QStringLiteral("kcm_notifications"), {"Advanced notifications", "Notifiche avanzate"}},
         {QStringLiteral("kcm_componentchooser"), {"Advanced default apps", "App predefinite avanzate"}},
         {QStringLiteral("kcm_access"), {"Advanced accessibility", "Accessibilità avanzata"}},
+        {QStringLiteral("kcm_clock"), {"Advanced date and time", "Data e ora avanzate"}},
         {QStringLiteral("kcm_autostart"), {"Advanced autostart", "Avvio avanzato"}},
         {QStringLiteral("kcm_smserver"), {"Advanced session", "Sessione avanzata"}},
         {QStringLiteral("kcm_kwallet"), {"Passwords", "Password"}},

@@ -30,6 +30,7 @@ public:
     QHash<QString, QString> units; // "firewalld ActiveState" → "active"
     double capacity = 0; // (0: UPower does not answer about its devices)
     bool deaf = false;
+    QVariantMap clock;
 
     QString introspect(const QString &) const override
     {
@@ -39,6 +40,9 @@ public:
     {
         if (message.member() == "EnumerateDevices"_L1) {
             return connection.send(message.createReply(QVariant::fromValue(QList<QDBusObjectPath>{QDBusObjectPath(u"/d0"_s), QDBusObjectPath(u"/d1"_s)})));
+        }
+        if (message.member() == "GetAll"_L1 && message.path() == "/org/freedesktop/timedate1"_L1) {
+            return connection.send(clock.isEmpty() ? message.createErrorReply(QDBusError::Failed, u"no"_s) : message.createReply(clock));
         }
         if (message.member() == "GetAll"_L1 && message.path().startsWith("/d"_L1)) {
             if (capacity <= 0) {
@@ -127,6 +131,7 @@ private Q_SLOTS:
         QVERIFY(fake.registerVirtualObject(u"/"_s, &m_fake, QDBusConnection::SubPath));
         QVERIFY(fake.registerService(u"org.freedesktop.UPower"_s));
         QVERIFY(fake.registerService(u"org.freedesktop.systemd1"_s));
+        QVERIFY(fake.registerService(u"org.freedesktop.timedate1"_s));
         QLocale::setDefault(QLocale(u"it_IT"_s));
     }
     void cleanupTestCase()
@@ -161,6 +166,19 @@ private Q_SLOTS:
         QCOMPARE(read()[u"battery"_s].toMap(), (QVariantMap{{u"capacity"_s, 79}, {u"ok"_s, false}}));
         m_fake.capacity = 80;
         QCOMPARE(read()[u"battery"_s].toMap()[u"ok"_s], QVariant(true));
+    }
+
+    // whether the time is set by itself; nothing is said if it cannot be, or cannot be read
+    void clock()
+    {
+        QVERIFY(!read().contains(u"clock"_s));
+        m_fake.clock = {{u"CanNTP"_s, false}, {u"NTP"_s, false}};
+        QVERIFY(!read().contains(u"clock"_s));
+        m_fake.clock = {{u"CanNTP"_s, true}, {u"NTP"_s, false}};
+        QCOMPARE(read()[u"clock"_s].toMap()[u"ok"_s], QVariant(false));
+        m_fake.clock[u"NTP"_s] = true;
+        QCOMPARE(read()[u"clock"_s].toMap()[u"ok"_s], QVariant(true));
+        m_fake.clock.clear();
     }
 
     // a service that hangs keeps nobody waiting, and the rest is told all the same
@@ -228,6 +246,7 @@ private Q_SLOTS:
         row("kaccessrc", "Keyboard", "SlowKeysDelay", "1500", "1,5 secondi");
         row("kdeglobals", "General", "XftHintStyle", "hintslight", "leggera");
         row("plasma-localerc", "Formats", "LANG", "en_US.UTF-8", "United States (American English)");
+        row("plasma-localerc", "Formats", "LC_TIME", "en_US.UTF-8", "United States (American English)");
         row("kdeglobals", "KDE", "AnimationDurationFactor", "0.5", "0,5 volte quella normale");
         row("kdeglobals", "KDE", "contrast", "7", "7 su 10");
         row("kdeglobals", "General", "AccentColor", "61,174,233", "azzurro");

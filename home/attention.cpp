@@ -30,8 +30,9 @@ struct About {
 };
 constexpr About Order[] = {
     {"disk"_L1, "kcm_ngcontrol"_L1},   {"lock"_L1, "kcm_nglock"_L1},     {"updates"_L1, "kcm_updates"_L1},
-    {"firewall"_L1, "kcm_firewall"_L1}, {"backup"_L1, "kcm_kup"_L1},      {"battery"_L1, "kcm_ngpower"_L1},
-    {"nightLight"_L1, "kcm_ngnight"_L1}, {"search"_L1, "kcm_baloofile"_L1}, {"bluetooth"_L1, "kcm_ngbluetooth"_L1},
+    {"firewall"_L1, "kcm_firewall"_L1}, {"clock"_L1, "kcm_ngclock"_L1},    {"backup"_L1, "kcm_kup"_L1},
+    {"battery"_L1, "kcm_ngpower"_L1},  {"nightLight"_L1, "kcm_ngnight"_L1}, {"search"_L1, "kcm_baloofile"_L1},
+    {"bluetooth"_L1, "kcm_ngbluetooth"_L1},
 };
 
 bool isWell(const QVariant &fact)

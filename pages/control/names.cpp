@@ -157,6 +157,7 @@ constexpr Name table[] = {
     {"krunnerrc", "General", "RetainPriorSearch", "Open the search with the last one", "Riaprire la ricerca con l'ultima fatta", "kcm_plasmasearch", Switch, "true"},
     {"plasmanotifyrc", "DoNotDisturb", "*", "Do not disturb", "Non disturbare", "kcm_ngnotifications"},
     {"plasma-localerc", "Formats", "LANG", "Region", "Regione", "kcm_regionandlang", Region},
+    {"plasma-localerc", "Formats", "LC_TIME", "Way of writing dates and hours", "Modo di scrivere date e ore", "kcm_regionandlang", Region},
     {"plasma-localerc", "Translations", "LANGUAGE", "Language", "Lingua", "kcm_regionandlang", Languages},
     {"ksplashrc", "KSplash", "Theme", "Splash screen", "Schermata di avvio", "kcm_splashscreen", Theme},
     {"ksmserverrc", "General", "loginMode", "Programs open again at login", "Programmi riaperti all'accesso", "kcm_ngsession", Words, "restorePreviousLogout"},

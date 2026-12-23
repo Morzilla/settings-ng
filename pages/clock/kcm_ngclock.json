@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Description": "The right time by itself or by hand, and the city it is for",
+        "Description[it]": "L'ora giusta da sola o a mano, e la città per cui vale",
+        "Icon": "preferences-system-time",
+        "Name": "Date & time",
+        "Name[it]": "Data e ora"
+    },
+    "X-KDE-Keywords": "clock,time,date,hour,wrong time,set time,time zone,timezone,city,country,travel,summer time,daylight saving,dst,winter time,ntp,network time,internet time,synchronize,sync,24 hours,12 hours,am pm,week,calendar,windows,utc",
+    "X-KDE-Keywords[it]": "orologio,ora,orario,data,giorno,ora sbagliata,regolare l'ora,cambiare ora,fuso orario,fusi orari,città,paese,viaggio,ora legale,ora solare,cambio dell'ora,lancette,ntp,ora di rete,ora da internet,sincronizzare,sincronizza,24 ore,12 ore,settimana,calendario,windows,utc",
+    "X-KDE-System-Settings-Parent-Category": "regionalsettings",
+    "X-KDE-Weight": 1
+}
