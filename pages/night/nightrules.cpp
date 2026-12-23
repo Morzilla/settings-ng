@@ -103,13 +103,17 @@ bool writeWhen(const Settings &now, const QString &when)
         // (the hours stay as they are: other things go by them)
         return now.always || mode(true);
     }
-    if (now.always && !mode(false)) {
+    const auto source = [](bool own) {
+        return write(u"knighttimerc"_s, {{u"General"_s, u"Source"_s, own ? u"Times"_s : u"Location"_s, !own}});
+    };
+    // (the hours first: a night light that is always on does not look at them, should the second file not be written)
+    const bool own = when == "own"_L1;
+    if (own != now.ownHours && !source(own)) {
         return false;
     }
-    const bool own = when == "own"_L1;
-    if (own != now.ownHours && !write(u"knighttimerc"_s, {{u"General"_s, u"Source"_s, own ? u"Times"_s : u"Location"_s, !own}})) {
-        if (now.always) {
-            mode(true);
+    if (now.always && !mode(false)) {
+        if (own != now.ownHours) {
+            source(now.ownHours);
         }
         return false;
     }
@@ -287,9 +291,18 @@ std::optional<Night> nightAt(const KDarkLightSchedule &schedule, const QDateTime
         }
         return Night{evening.startDateTime(), evening.endDateTime(), morning.startDateTime(), morning.endDateTime()};
     };
+    const auto previous = schedule.previousTransition(now);
     if (next->type() == KDarkLightTransition::Morning) {
-        const auto evening = schedule.previousTransition(now);
-        return evening ? night(*evening, *next) : std::nullopt;
+        return previous ? night(*previous, *next) : std::nullopt;
+    }
+    // (while it goes away it is still this one)
+    if (previous && previous->type() == KDarkLightTransition::Morning && now < previous->endDateTime()) {
+        // (well before: a transition counts as begun a minute early)
+        if (const auto evening = schedule.previousTransition(previous->startDateTime().addSecs(-120))) {
+            if (const auto current = night(*evening, *previous)) {
+                return current;
+            }
+        }
     }
     const auto morning = schedule.nextTransition(next->startDateTime());
     return morning ? night(*next, *morning) : std::nullopt;
