@@ -51,6 +51,12 @@ pages themselves are KDE's own settings modules; Settings NG decides where each 
   the day. It writes the settings of KDE's pages, tells KWin and the hours' service as they do, and leaves alone what it
   does not offer. The colour by day, the place on the map and how long the change takes stay on KDE's pages, listed as
   "Advanced night light" and "Day and night hours". It needs Plasma on Wayland. See `pages/night/`.
+- **Notifications**: whether they show up or there is silence, and until when; when they are silent by themselves (full
+  screen, sharing the screen, two screens with the same picture); one switch for each app, first the ones that have sent
+  some, with the rest a click away; where they show up, on a drawing of the screen, and for how long, with one to try. It
+  writes Plasma's own settings, one key at a time, so the panel follows at once, and opening it changes nothing. A silence
+  that a program asked for is told, and ended with the panel's own action. The kinds of events, the sounds, the
+  unimportant ones and the key stay on KDE's page, listed as "Advanced notifications". See `pages/notifications/`.
 - **Sidebar**: each category is a row with a coloured icon; only the open one shows its pages.
 - **Shorter names** for some pages (Screens, Devices & volumes, Default apps…).
 

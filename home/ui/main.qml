@@ -67,7 +67,7 @@ KCM.SimpleKCM {
         { name: t("Feel good at the screen", "Stare bene davanti allo schermo"), goals: [
             goal("Read text and windows better", "Leggere meglio testo e finestre", "size, with a preview", "dimensione, con anteprima", "#c2509a", "zoom-in-symbolic", "kcm_ngscreens",
                  "text small big font size scale zoom testo piccolo grande ingrandire scala caratteri leggere", "ReadBetter.qml"),
-            goal("Focus without notifications", "Concentrarsi senza notifiche", "do not disturb", "non disturbare", "#d9772f", "notifications-disabled-symbolic", "kcm_notifications",
+            goal("Focus without notifications", "Concentrarsi senza notifiche", "do not disturb", "non disturbare", "#d9772f", "notifications-disabled-symbolic", "kcm_ngnotifications",
                  "notifications do not disturb focus silence notifiche non disturbare concentrarsi silenzio popup"),
             goal("Rest the eyes in the evening", "Riposare gli occhi la sera", "warm light by itself", "luce calda da sola", "#6a5ad8", "weather-clear-night-symbolic", "kcm_ngnight",
                  "night light evening warm blue eyes bright sera notte luce calda occhi blu luminoso troppo luminoso"),

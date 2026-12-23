@@ -19,6 +19,8 @@ ColumnLayout {
     property int value
     property bool locked
     property alias note: words.text
+    // the name in sight, not only for who hears it
+    property bool titled: true
     signal picked(int value)
 
     Layout.fillWidth: true
@@ -42,7 +44,7 @@ ColumnLayout {
     readonly property int fit: Math.max(1, Math.floor((width + grid.columnSpacing) / (widest + grid.columnSpacing)))
     readonly property int rows: Math.ceil(options.length / fit)
 
-    QQC2.Label { Layout.fillWidth: true; text: chips.name; wrapMode: Text.Wrap }
+    QQC2.Label { visible: chips.titled; Layout.fillWidth: true; text: chips.name; wrapMode: Text.Wrap }
     GridLayout {
         id: grid
         Layout.fillWidth: true

@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Description": "Do not disturb, which apps may show up, where and for how long",
+        "Description[it]": "Non disturbare, quali app possono comparire, dove e per quanto",
+        "Icon": "notifications-symbolic",
+        "Name": "Notifications",
+        "Name[it]": "Notifiche"
+    },
+    "X-KDE-Keywords": "notifications,do not disturb,silence,focus,popup,popups,alerts,apps,full screen,screen sharing,badge",
+    "X-KDE-Keywords[it]": "notifiche,non disturbare,silenzio,silenziare,concentrarsi,popup,avvisi,app,schermo intero,condivisione schermo,pallino",
+    "X-KDE-System-Settings-Parent-Category": "personalization",
+    "X-KDE-Weight": 1
+}
