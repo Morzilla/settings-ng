@@ -21,6 +21,8 @@ RowLayout {
     property bool on
     property bool busy
     property alias switchEnabled: control.enabled
+    // a line around the switch while the keyboard is on it (the style draws none)
+    property bool ring
     signal toggled(bool on)
 
     function settle() {
@@ -65,5 +67,14 @@ RowLayout {
             back.restart();
         }
         Timer { id: back; interval: 6000; onTriggered: row.settle() }
+        Rectangle {
+            visible: row.ring && control.visualFocus
+            anchors.fill: parent
+            anchors.margins: -4
+            radius: height / 2
+            color: "transparent"
+            border.width: 2
+            border.color: Qt.alpha(look.text, 0.7)
+        }
     }
 }
