@@ -97,9 +97,14 @@ QVariantMap Attention::all() const
     return all;
 }
 
-int Attention::ignored() const
+QStringList Attention::ignored() const
 {
-    return int(known().size() - all().size());
+    QStringList keys = known().keys();
+    const QVariantMap told = all();
+    keys.removeIf([&told](const QString &key) {
+        return told.contains(key);
+    });
+    return keys;
 }
 
 QString Attention::justIgnored() const

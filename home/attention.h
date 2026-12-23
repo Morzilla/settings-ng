@@ -33,8 +33,8 @@ class Attention : public QObject
     // again, and it is so), "started" (the program), "failed" (nothing was changed, or the program did not start), "unsure"
     // (it was written, but it is not so yet), "unsaved" (that it is to be ignored could not be written)
     Q_PROPERTY(QVariantMap outcome READ outcome NOTIFY changed)
-    // how many are not as they should be, but one does not want to hear about them: neither among the items nor in the total
-    Q_PROPERTY(int ignored READ ignored NOTIFY changed)
+    // the keys of those that are not as they should be, but one does not want to hear about them: neither among the items nor in the total
+    Q_PROPERTY(QStringList ignored READ ignored NOTIFY changed)
     // the key of the one just ignored, to take it back; empty: none
     Q_PROPERTY(QString justIgnored READ justIgnored NOTIFY changed)
     // the last takeBack() could not be written: it can be tried again
@@ -58,7 +58,7 @@ public:
     QVariantList items() const;
     QString acting() const;
     QVariantMap outcome() const;
-    int ignored() const;
+    QStringList ignored() const;
     QString justIgnored() const;
     bool stillIgnored() const;
 

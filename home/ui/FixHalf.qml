@@ -42,6 +42,21 @@ ColumnLayout {
         }
         return ["dialog-warning-symbolic", "#8583a8", item.key, "", ""];
     }
+    // in a word or two, where there is no room for more
+    function shortName(key) {
+        switch (key) {
+        case "disk": return t("full disk", "disco pieno");
+        case "lock": return t("screen lock", "blocco schermo");
+        case "updates": return t("updates", "aggiornamenti");
+        case "firewall": return t("firewall", "firewall");
+        case "backup": return t("backup", "backup");
+        case "battery": return t("worn battery", "batteria consumata");
+        case "nightLight": return t("night light", "luce notturna");
+        case "search": return t("file search", "ricerca dei file");
+        case "bluetooth": return "Bluetooth";
+        }
+        return key;
+    }
     function outcomeWords(key) {
         if (key === "bluetooth" && bluetooth.failed) {
             return t("It did not turn on.", "Non si è acceso.");
@@ -118,8 +133,8 @@ ColumnLayout {
                     back.forceActiveFocus(Qt.TabFocusReason);
                 }
             }
-            other.onVisibleChanged: if (!other.visible && other.activeFocus) more.forceActiveFocus(Qt.TabFocusReason)
-            button.onVisibleChanged: if (!button.visible && button.activeFocus) more.forceActiveFocus(Qt.TabFocusReason)
+            other.onVisibleChanged: if (!other.visible && other.activeFocus) more.forceActiveFocus(other.focusReason)
+            button.onVisibleChanged: if (!button.visible && button.activeFocus) more.forceActiveFocus(button.focusReason)
         }
     }
     SummaryRow {
@@ -127,9 +142,9 @@ ColumnLayout {
         page: half.page
         glyph: "checkmark-symbolic"
         tint: "#2f9e6a"
-        readonly property bool some: half.state.total + half.state.ignored > 0
+        readonly property bool some: half.state.total + half.state.ignored.length > 0
         title: some ? half.t("All in order", "Tutto a posto") : half.t("Nothing could be checked", "Non è stato possibile controllare nulla")
-        text: !some ? "" : half.state.ignored > 0 ? half.t("Nothing to do, besides what you ignore", "Niente da fare, a parte quello che ignori") : half.t("Nothing to do, of what I can check", "Niente da fare, tra le cose che posso controllare")
+        text: !some ? "" : half.state.ignored.length > 0 ? half.t("Nothing to do, besides what you ignore", "Niente da fare, a parte quello che ignori") : half.t("Nothing to do, of what I can check", "Niente da fare, tra le cose che posso controllare")
     }
     Item { Layout.fillHeight: true }
     RowLayout {
@@ -145,10 +160,10 @@ ColumnLayout {
         }
         QQC2.Label {
             Layout.fillWidth: true
-            visible: half.state.ignored > 0 || wrong
+            visible: half.state.ignored.length > 0 || wrong
             horizontalAlignment: Text.AlignRight
             readonly property bool wrong: half.state.stillIgnored
-            text: wrong ? half.t("Could not be saved", "Non è stato salvato") : back.visible ? half.t("Not shown any more", "Non te lo mostro più") : half.state.ignored === 1 ? half.t("1 ignored", "1 ignorata") : half.t("%1 ignored", "%1 ignorate").arg(half.state.ignored)
+            text: wrong ? half.t("Could not be saved", "Non è stato salvato") : back.visible || half.state.ignored.length === 1 ? half.t("You ignore: %1", "Ignori: %1").arg(half.shortName(half.state.justIgnored || half.state.ignored[0])) : half.t("You ignore %1 things", "Ignori %1 cose").arg(half.state.ignored.length)
             font: half.look.small
             color: wrong ? half.look.bad : half.look.soft
             elide: Text.ElideRight
@@ -163,7 +178,7 @@ ColumnLayout {
             text: half.t("Undo", "Annulla")
             Accessible.description: visible ? half.about({ key: half.state.justIgnored, fact: half.state.facts[half.state.justIgnored] ?? {} })[2] : ""
             onClicked: half.state.takeBack()
-            onVisibleChanged: if (!visible && activeFocus) more.forceActiveFocus(Qt.TabFocusReason)
+            onVisibleChanged: if (!visible && activeFocus) more.forceActiveFocus(focusReason)
         }
     }
 }

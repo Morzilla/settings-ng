@@ -599,7 +599,7 @@ private Q_SLOTS:
         QTRY_VERIFY_WITH_TIMEOUT(attention.ready(), 6000);
         const int total = attention.total();
         const int good0 = attention.good();
-        const int before = attention.ignored();
+        const int before = int(attention.ignored().size());
         attention.ignore(u"bluetooth"_s); // (it is not there)
         QCOMPARE(attention.justIgnored(), QString());
         attention.tellBluetooth(true, false);
@@ -608,14 +608,15 @@ private Q_SLOTS:
         QCOMPARE(attention.justIgnored(), u"bluetooth"_s);
         QCOMPARE(attention.total(), total);
         QCOMPARE(attention.good(), good0);
-        QCOMPARE(attention.ignored(), before + 1);
+        QCOMPARE(int(attention.ignored().size()), before + 1);
+        QVERIFY(attention.ignored().contains(u"bluetooth"_s));
         QVERIFY(!keysOf(attention.items(), u"key"_s).contains(u"bluetooth"_s));
         // on again: it is one of those in order
         attention.tellBluetooth(true, true);
         QCOMPARE(attention.good(), good0 + 1);
-        QCOMPARE(attention.ignored(), before);
+        QCOMPARE(int(attention.ignored().size()), before);
         attention.tellBluetooth(true, false);
-        QCOMPARE(attention.ignored(), before + 1);
+        QCOMPARE(int(attention.ignored().size()), before + 1);
         attention.takeBack();
         QCOMPARE(attention.justIgnored(), QString());
         QCOMPARE(attention.total(), total + 1);
