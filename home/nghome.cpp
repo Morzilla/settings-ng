@@ -211,7 +211,7 @@ void NgHome::readFrequent()
             id = QStringLiteral("kcm_ngpointer");
         } else if (id == QLatin1String("kcm_powerdevilprofilesconfig")) {
             id = QStringLiteral("kcm_ngpower");
-        } else if (id == QLatin1String("kcm_nightlight") || id == QLatin1String("kcm_nighttime")) {
+        } else if (id == QLatin1String("kcm_nightlight")) { // (not kcm_nighttime: the place and the length of the change are only there)
             id = QStringLiteral("kcm_ngnight");
         }
         bool known = false;

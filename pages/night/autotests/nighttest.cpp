@@ -150,6 +150,10 @@ private Q_SLOTS:
         QCOMPARE(at(QTime(23, 30))->evening, QDateTime(day, QTime(22, 30)));
         QCOMPARE(at(QTime(3, 0))->evening, QDateTime(day.addDays(-1), QTime(22, 30)));
         QCOMPARE(at(QTime(3, 0))->morning, QDateTime(day, QTime(7, 0)));
+        // while it goes away it is still that one, then the next
+        QCOMPARE(at(QTime(7, 0, 30))->morning, QDateTime(day, QTime(7, 0)));
+        QCOMPARE(at(QTime(7, 0).addSecs(own.change - 1))->evening, QDateTime(day.addDays(-1), QTime(22, 30)));
+        QCOMPARE(at(QTime(7, 0).addSecs(own.change + 1))->evening, QDateTime(day, QTime(22, 30)));
         // who works at night
         own.evening = QTime(9, 0);
         own.morning = QTime(17, 0);
@@ -232,6 +236,10 @@ private Q_SLOTS:
         QVERIFY(!writeWhen(read(), u"own"_s));
         QVERIFY(read().always && !read().ownHours);
         QVERIFY(QFile::setPermissions(path(u"knighttimerc"_s), QFileDevice::ReadOwner | QFileDevice::WriteOwner));
+
+        put(u"kwinrc"_s, "[NightColor]\nMode[$i]=Constant\n");
+        QVERIFY(!writeWhen(read(), u"own"_s));
+        QVERIFY(read().always && !read().ownHours);
 
         put(u"kwinrc"_s, "[NightColor]\nNightTemperature[$i]=3000\n");
         QVERIFY(!writeWarmth(4000));
