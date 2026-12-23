@@ -111,6 +111,19 @@ QVariantMap NgControl::facts() const
     return m_facts;
 }
 
+QStringList NgControl::ignored() const
+{
+    return m_ignored;
+}
+
+bool NgControl::setIgnored(const QString &fact, bool on)
+{
+    const bool done = NgChecks::setIgnored(fact, on);
+    m_ignored = NgChecks::ignored();
+    Q_EMIT ignoredChanged();
+    return done;
+}
+
 QDateTime NgControl::checkedAt() const
 {
     return m_checkedAt;
@@ -169,6 +182,10 @@ void NgControl::check()
         if (facts != m_facts) {
             m_facts = facts;
             Q_EMIT factsChanged();
+        }
+        if (const QStringList ignored = NgChecks::stillIgnored(facts); ignored != m_ignored) {
+            m_ignored = ignored;
+            Q_EMIT ignoredChanged();
         }
         Q_EMIT checkedAtChanged();
         if (m_checkAgain) {

@@ -239,13 +239,23 @@ KCM.SimpleKCM {
                 look("search", t("The file search is off", "La ricerca dei file è spenta"), t("Files are found slowly, and only by name.", "I file si trovano lentamente, e solo per nome."), t("Open", "Apri"), page("kcm_baloofile"));
             }
         }
-        // (what is to look at first, each part in the order above)
-        return list.filter(c => !c.ok).concat(list.filter(c => c.ok));
+        for (const check of list) {
+            check.ignored = !check.ok && kcm.ignored.includes(check.key);
+        }
+        // (what is to look at first, what is ignored last, each part in the order above)
+        return list.filter(c => !c.ok && !c.ignored).concat(list.filter(c => c.ok), list.filter(c => c.ignored));
     }
     readonly property int good: checks.filter(c => c.ok).length
-    readonly property int toLook: checks.length - good
+    readonly property int counted: checks.filter(c => !c.ignored).length // (as the home does)
+    readonly property int toLook: counted - good
+    // the check that could not be ignored, or taken back
+    property string notSaved: ""
+    function ignore(key, on) {
+        notSaved = kcm.setIgnored(key, on) ? "" : key;
+        follow.restart(); // (its row goes elsewhere in the list)
+    }
 
-    readonly property var noCheck: ({ key: "", ok: true, title: "", text: "", action: "" })
+    readonly property var noCheck: ({ key: "", ok: true, ignored: false, title: "", text: "", action: "" })
     property var checkOf: ({})
     ListModel { id: checkRows }
     function placeChecks() {
@@ -372,11 +382,11 @@ KCM.SimpleKCM {
                         implicitWidth: 60
                         implicitHeight: 60
                         Accessible.role: Accessible.StaticText
-                        Accessible.name: root.t("%1 of %2 in order", "%1 su %2 a posto").arg(root.good).arg(root.checks.length)
+                        Accessible.name: root.t("%1 of %2 in order", "%1 su %2 a posto").arg(root.good).arg(root.counted)
                         Canvas {
                             id: ring
                             anchors.fill: parent
-                            readonly property real part: root.checks.length > 0 ? root.good / root.checks.length : 0
+                            readonly property real part: root.counted > 0 ? root.good / root.counted : 0
                             readonly property color track: Qt.alpha(Kirigami.Theme.textColor, 0.14)
                             onPartChanged: requestPaint()
                             onTrackChanged: requestPaint()
@@ -394,7 +404,7 @@ KCM.SimpleKCM {
                                 context.stroke();
                             }
                         }
-                        QQC2.Label { anchors.centerIn: parent; text: root.ready ? root.good + "/" + root.checks.length : "…"; font.weight: Font.Bold }
+                        QQC2.Label { anchors.centerIn: parent; text: root.ready ? root.good + "/" + root.counted : "…"; font.weight: Font.Bold }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
@@ -423,8 +433,8 @@ KCM.SimpleKCM {
                         Layout.fillWidth: true
                         implicitHeight: checkRow.implicitHeight + 14
                         radius: 12
-                        color: modelData.ok || root.dark ? "transparent" : Qt.rgba(0.85, 0.47, 0.18, 0.12)
-                        border.width: !modelData.ok && root.dark ? 1 : 0
+                        color: modelData.ok || modelData.ignored || root.dark ? "transparent" : Qt.rgba(0.85, 0.47, 0.18, 0.12)
+                        border.width: !modelData.ok && !modelData.ignored && root.dark ? 1 : 0
                         border.color: Qt.rgba(0.85, 0.47, 0.18, 0.7)
                         RowLayout {
                             id: checkRow
@@ -436,23 +446,35 @@ KCM.SimpleKCM {
                                 implicitWidth: 24
                                 implicitHeight: 24
                                 radius: 12
-                                color: check.modelData.ok ? "#2f7d58" : "#b0561a"
+                                color: check.modelData.ignored ? "#6b7280" : check.modelData.ok ? "#2f7d58" : "#b0561a"
                                 Accessible.role: Accessible.StaticText
-                                Accessible.name: check.modelData.ok ? root.t("In order", "A posto") : root.t("To look at", "Da guardare")
-                                QQC2.Label { anchors.centerIn: parent; text: check.modelData.ok ? "✓" : "!"; color: "white"; font.weight: Font.Bold }
+                                Accessible.name: check.modelData.ignored ? root.t("Ignored", "Ignorato") : check.modelData.ok ? root.t("In order", "A posto") : root.t("To look at", "Da guardare")
+                                QQC2.Label { anchors.centerIn: parent; text: check.modelData.ignored ? "–" : check.modelData.ok ? "✓" : "!"; color: "white"; font.weight: Font.Bold }
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 1
                                 QQC2.Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: check.modelData.title; font.weight: Font.Medium; color: root.strong }
-                                Hint { text: check.modelData.text }
+                                Hint { text: check.modelData.ignored ? root.t("You ignore this: it is not counted, and Home does not show it.", "La stai ignorando: non viene contata, e la Home non la mostra.") : check.modelData.text }
+                                Hint {
+                                    visible: root.notSaved === check.key
+                                    text: root.t("This could not be saved: the settings may be locked.", "Non è stato possibile salvarlo: forse le impostazioni sono bloccate.")
+                                }
                                 Hint {
                                     visible: root.notFixed === check.key && !check.modelData.ok
                                     text: root.t("It could not be changed: the setting may be locked.", "Non è stato possibile cambiarla: forse l'impostazione è bloccata.")
                                 }
                             }
                             QQC2.Button {
-                                visible: check.modelData.action !== "" && Boolean(check.modelData.run)
+                                visible: !check.modelData.ok
+                                onVisibleChanged: if (!visible) root.passFocus(this)
+                                flat: !check.modelData.ignored
+                                text: check.modelData.ignored ? root.t("Stop ignoring", "Non ignorare più") : root.t("Ignore", "Ignora")
+                                onClicked: root.ignore(check.key, !check.modelData.ignored)
+                                Accessible.description: check.modelData.title
+                            }
+                            QQC2.Button {
+                                visible: !check.modelData.ignored && check.modelData.action !== "" && Boolean(check.modelData.run)
                                 onVisibleChanged: if (!visible) root.passFocus(this)
                                 text: check.modelData.action
                                 onClicked: check.modelData.run()

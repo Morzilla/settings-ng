@@ -2,7 +2,7 @@
     SPDX-FileCopyrightText: 2026 Morzilla
     SPDX-License-Identifier: GPL-2.0-or-later
 */
-// A thing that has been found or that has changed: its glyph, what it is, a line about it, and one button at most
+// A thing that has been found or that has changed: its glyph, what it is, a line about it, and one button at most, besides the one that takes it off the list
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -21,6 +21,7 @@ RowLayout {
     // how much of it is full, from 0 to 1; below zero: it is not something that fills up
     property real part: -1
     property alias button: button
+    property alias other: other
     readonly property var look: page.paint
 
     Layout.fillWidth: true
@@ -57,6 +58,12 @@ RowLayout {
             color: row.look.track
             Rectangle { width: Math.max(5, parent.width * Math.min(1, row.part)); height: 5; radius: 2.5; color: row.look.amber }
         }
+    }
+    FrostButton {
+        id: other
+        page: row.page
+        visible: text.length > 0
+        Accessible.description: row.title
     }
     FrostButton {
         id: button

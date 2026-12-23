@@ -268,3 +268,69 @@ bool NgChecks::turnOnScreenLock()
     QDBusConnection::sessionBus().send(message);
     return true;
 }
+
+namespace
+{
+const QString ProgramGroup = u"Checkup"_s;
+constexpr auto IgnoredKey = "Ignored";
+
+bool writeIgnored(const QStringList &facts)
+{
+    const auto config = KSharedConfig::openConfig();
+    KConfigGroup group = config->group(ProgramGroup);
+    if (group.isEntryImmutable(IgnoredKey)) {
+        return false;
+    }
+    const QStringList before = NgChecks::ignored();
+    const auto put = [&group](const QStringList &list) {
+        if (list.isEmpty()) {
+            group.deleteEntry(IgnoredKey);
+        } else {
+            group.writeEntry(IgnoredKey, list);
+        }
+    };
+    put(facts);
+    // (read again from the disk: what is told as done is there)
+    if (!config->sync() || KConfig(config->name(), KConfig::SimpleConfig).group(ProgramGroup).readEntry(IgnoredKey, QStringList()) != facts) {
+        put(before);
+        return false;
+    }
+    return true;
+}
+}
+
+QStringList NgChecks::ignored()
+{
+    return KSharedConfig::openConfig()->group(ProgramGroup).readEntry(IgnoredKey, QStringList());
+}
+
+QStringList NgChecks::stillIgnored(const QVariantMap &facts)
+{
+    const QStringList before = ignored();
+    QStringList left = before;
+    left.removeIf([&facts](const QString &key) {
+        if (key == "bluetooth"_L1 || key == "nightLight"_L1) {
+            return false;
+        }
+        // (there is a fact about the updates only while there are some; any other that is missing could not be read)
+        return facts.contains(key) ? facts.value(key).toMap().value(u"ok"_s).toBool() : key == "updates"_L1;
+    });
+    if (left != before) {
+        writeIgnored(left);
+    }
+    return left;
+}
+
+bool NgChecks::setIgnored(const QString &fact, bool on)
+{
+    QStringList facts = ignored();
+    if (facts.contains(fact) == on) {
+        return true;
+    }
+    if (on) {
+        facts.append(fact);
+    } else {
+        facts.removeAll(fact);
+    }
+    return writeIgnored(facts);
+}

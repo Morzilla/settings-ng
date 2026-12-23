@@ -79,13 +79,32 @@ QVariantList Attention::itemsOf(const QVariantMap &facts, const Can &can)
     return items;
 }
 
-QVariantMap Attention::all() const
+QVariantMap Attention::known() const
 {
     QVariantMap all = m_facts;
     if (!m_bluetooth.isEmpty() && m_ready) {
         all.insert(u"bluetooth"_s, m_bluetooth);
     }
     return all;
+}
+
+QVariantMap Attention::all() const
+{
+    QVariantMap all = known();
+    all.removeIf([this](const auto &fact) {
+        return m_ignored.contains(fact.key()) && !isWell(fact.value());
+    });
+    return all;
+}
+
+int Attention::ignored() const
+{
+    return int(known().size() - all().size());
+}
+
+QString Attention::justIgnored() const
+{
+    return m_justIgnored;
 }
 
 QVariantMap Attention::facts() const
@@ -153,6 +172,12 @@ void Attention::check()
 void Attention::read(const QVariantMap &facts)
 {
     const bool news = facts != m_facts;
+    const QStringList ignored = NgChecks::stillIgnored(facts); // (it may have been changed in the page "Check-up")
+    const bool otherIgnored = ignored != m_ignored;
+    m_ignored = ignored;
+    if (!m_ignored.contains(m_justIgnored)) {
+        m_justIgnored.clear();
+    }
     const bool first = !std::exchange(m_ready, true);
     m_facts = facts;
     // (what came of it goes with what it was about: the same thing may be back one day)
@@ -172,7 +197,7 @@ void Attention::read(const QVariantMap &facts)
             QTimer::singleShot(Pause, this, &Attention::check);
         }
     }
-    if (news || first || over) {
+    if (news || first || over || otherIgnored) {
         Q_EMIT changed();
     }
     if (news) {
@@ -229,10 +254,40 @@ void Attention::act(const QString &key)
     }
 }
 
+void Attention::ignore(const QString &key)
+{
+    const QVariantList items = this->items();
+    if (!m_acting.isEmpty() || std::none_of(items.cbegin(), items.cend(), [&key](const QVariant &item) {
+            return item.toMap().value(u"key"_s) == key;
+        })) {
+        return;
+    }
+    if (!NgChecks::setIgnored(key, true)) {
+        end(key, u"unsaved"_s);
+        return;
+    }
+    m_ignored = NgChecks::ignored();
+    m_justIgnored = key;
+    if (m_outcome.value(u"key"_s) == key) {
+        m_outcome.clear();
+    }
+    Q_EMIT changed();
+}
+
+void Attention::takeBack()
+{
+    if (!m_justIgnored.isEmpty() && NgChecks::setIgnored(m_justIgnored, false)) {
+        m_ignored = NgChecks::ignored();
+        m_justIgnored.clear();
+        Q_EMIT changed();
+    }
+}
+
 void Attention::dismiss()
 {
-    if (!m_outcome.isEmpty()) {
+    if (!m_outcome.isEmpty() || !m_justIgnored.isEmpty()) {
         m_outcome.clear();
+        m_justIgnored.clear();
         Q_EMIT changed();
     }
 }

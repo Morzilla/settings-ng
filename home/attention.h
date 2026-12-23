@@ -31,8 +31,12 @@ class Attention : public QObject
     Q_PROPERTY(QString acting READ acting NOTIFY changed)
     // how the last act() went: "key" and "result"; empty: none, or it is no longer among the items. The results: "done" (looked at
     // again, and it is so), "started" (the program), "failed" (nothing was changed, or the program did not start), "unsure"
-    // (it was written, but it is not so yet)
+    // (it was written, but it is not so yet), "unsaved" (that it is to be ignored could not be written)
     Q_PROPERTY(QVariantMap outcome READ outcome NOTIFY changed)
+    // how many are not as they should be, but one does not want to hear about them: neither among the items nor in the total
+    Q_PROPERTY(int ignored READ ignored NOTIFY changed)
+    // the key of the one just ignored, to take it back; empty: none
+    Q_PROPERTY(QString justIgnored READ justIgnored NOTIFY changed)
 
 public:
     explicit Attention(const QSet<QString> &pages, QObject *parent = nullptr);
@@ -52,11 +56,16 @@ public:
     QVariantList items() const;
     QString acting() const;
     QVariantMap outcome() const;
+    int ignored() const;
+    QString justIgnored() const;
 
     // Bluetooth is known to who shows its switch; the page "Check-up" counts it too
     Q_INVOKABLE void tellBluetooth(bool there, bool on);
     // for "open" and "bluetooth" it does nothing
     Q_INVOKABLE void act(const QString &key);
+    // one of the items: it is not shown any more, here or in the page's count
+    Q_INVOKABLE void ignore(const QString &key);
+    Q_INVOKABLE void takeBack();
     Q_INVOKABLE void dismiss();
 
 public Q_SLOTS:
@@ -72,7 +81,9 @@ private:
     void read(const QVariantMap &facts);
     void end(const QString &key, const QString &result);
     void launch(const QString &key, const QString &program, const QStringList &arguments);
+    // each fact, but for what is ignored
     QVariantMap all() const;
+    QVariantMap known() const;
 
     Can m_can;
     QVariantMap m_facts;
@@ -84,4 +95,6 @@ private:
     int m_looks = 0;
     QTimer m_opening;
     QVariantMap m_outcome;
+    QStringList m_ignored;
+    QString m_justIgnored;
 };

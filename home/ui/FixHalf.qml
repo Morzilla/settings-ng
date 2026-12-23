@@ -50,6 +50,7 @@ ColumnLayout {
             return "";
         }
         switch (outcome.result) {
+        case "unsaved": return t("This could not be saved: the settings may be locked.", "Non è stato possibile salvarlo: forse le impostazioni sono bloccate.");
         case "failed": return key === "disk" || key === "updates" ? t("The program did not start.", "Il programma non è partito.") : t("It could not be changed: the setting may be locked.", "Non è stato possibile cambiarla: forse l'impostazione è bloccata.");
         case "unsure": return t("It is written, but the system does not show it yet: open the page to see.", "L'ho scritto, ma il sistema ancora non lo conferma: controlla nella sua pagina.");
         case "started": return key === "disk" ? t("I have asked Filelight to show what takes space.", "Ho chiesto a Filelight di mostrare cosa occupa spazio.") : t("I have asked Discover to open the updates.", "Ho chiesto a Discover di aprire gli aggiornamenti.");
@@ -107,6 +108,17 @@ ColumnLayout {
             button.enabled: !busy && half.state.acting.length === 0
             button.objectName: "fix" + index
             button.onClicked: half.act(item)
+            other.text: item ? half.t("Ignore", "Ignora") : ""
+            other.enabled: !busy && half.state.acting.length === 0
+            other.objectName: "ignore" + index
+            other.onClicked: {
+                const byKeyboard = other.visualFocus; // (the next one takes this row: Enter twice must not ignore that too)
+                half.state.ignore(item.key);
+                if (byKeyboard && back.visible) {
+                    back.forceActiveFocus(Qt.TabFocusReason);
+                }
+            }
+            other.onVisibleChanged: if (!other.visible && other.activeFocus) more.forceActiveFocus(Qt.TabFocusReason)
             button.onVisibleChanged: if (!button.visible && button.activeFocus) more.forceActiveFocus(Qt.TabFocusReason)
         }
     }
@@ -115,16 +127,40 @@ ColumnLayout {
         page: half.page
         glyph: "checkmark-symbolic"
         tint: "#2f9e6a"
-        title: half.state.total > 0 ? half.t("All in order", "Tutto a posto") : half.t("Nothing could be checked", "Non è stato possibile controllare nulla")
-        text: half.state.total > 0 ? half.t("Nothing to do, of what I can check", "Niente da fare, tra le cose che posso controllare") : ""
+        readonly property bool some: half.state.total + half.state.ignored > 0
+        title: some ? half.t("All in order", "Tutto a posto") : half.t("Nothing could be checked", "Non è stato possibile controllare nulla")
+        text: !some ? "" : half.state.ignored > 0 ? half.t("Nothing to do, besides what you ignore", "Niente da fare, a parte quello che ignori") : half.t("Nothing to do, of what I can check", "Niente da fare, tra le cose che posso controllare")
     }
     Item { Layout.fillHeight: true }
-    WordLink {
-        id: more
+    RowLayout {
+        Layout.fillWidth: true
         Layout.topMargin: 6
-        page: half.page
-        text: half.t("See the whole check-up", "Vedi tutto il controllo")
-        more: true
-        onClicked: kcm.open("kcm_ngcontrol")
+        spacing: 8
+        WordLink {
+            id: more
+            page: half.page
+            text: half.t("See the whole check-up", "Vedi tutto il controllo")
+            more: true
+            onClicked: kcm.open("kcm_ngcontrol")
+        }
+        QQC2.Label {
+            Layout.fillWidth: true
+            visible: half.state.ignored > 0
+            horizontalAlignment: Text.AlignRight
+            text: back.visible ? half.t("Not shown any more", "Non te lo mostro più") : half.state.ignored === 1 ? half.t("1 ignored", "1 ignorata") : half.t("%1 ignored", "%1 ignorate").arg(half.state.ignored)
+            font: half.look.small
+            color: half.look.soft
+            elide: Text.ElideRight
+        }
+        WordLink {
+            id: back
+            objectName: "takeBack"
+            visible: half.state.justIgnored.length > 0
+            page: half.page
+            text: half.t("Undo", "Annulla")
+            Accessible.description: visible ? half.about({ key: half.state.justIgnored, fact: half.state.facts[half.state.justIgnored] ?? {} })[2] : ""
+            onClicked: half.state.takeBack()
+            onVisibleChanged: if (!visible && activeFocus) more.forceActiveFocus(Qt.TabFocusReason)
+        }
     }
 }

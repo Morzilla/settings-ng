@@ -6,6 +6,7 @@
 // system's: the computer's own are never asked, nor changed.
 #include "attention.h"
 #include "brightness.h"
+#include "checks.h"
 #include "computer.h"
 #include "kwinlight.h"
 #include "netlink.h"
@@ -30,6 +31,7 @@
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QScopeGuard>
 #include <QTest>
 
 using namespace Qt::StringLiterals;
@@ -472,6 +474,67 @@ private Q_SLOTS:
         items = Attention::itemsOf({{u"lock"_s, QVariantMap{{u"ok"_s, false}, {u"on"_s, false}, {u"locked"_s, true}}}}, all);
         QCOMPARE(keysOf(items, u"action"_s), QStringList{u"open"_s});
         QVERIFY(Attention::itemsOf({{u"battery"_s, good}}, all).isEmpty());
+    }
+
+    void ignored()
+    {
+        const auto clear = qScopeGuard([] {
+            for (const QString &key : NgChecks::ignored()) {
+                NgChecks::setIgnored(key, false);
+            }
+        });
+        QVERIFY(NgChecks::ignored().isEmpty());
+        for (const char *key : {"disk", "updates", "firewall", "battery", "bluetooth", "nightLight"}) {
+            QVERIFY(NgChecks::setIgnored(QString::fromLatin1(key), true));
+        }
+        QVERIFY(NgChecks::setIgnored(u"disk"_s, true)); // (once)
+        const QVariantMap bad{{u"ok"_s, false}};
+        const QVariantMap good{{u"ok"_s, true}};
+        // the disk has room again and the updates are installed: next time it is told. Bluetooth and the night light come and
+        // go, and the firewall could not be read
+        QCOMPARE(NgChecks::stillIgnored({{u"disk"_s, good}, {u"battery"_s, bad}, {u"nightLight"_s, good}}), (QStringList{u"firewall"_s, u"battery"_s, u"bluetooth"_s, u"nightLight"_s}));
+        QCOMPARE(NgChecks::ignored().size(), 4);
+        QCOMPARE(KConfig(KSharedConfig::openConfig()->name(), KConfig::SimpleConfig).group(u"Checkup"_s).readEntry("Ignored", QStringList()).size(), 4);
+        QVERIFY(NgChecks::setIgnored(u"bluetooth"_s, false));
+        QVERIFY(NgChecks::setIgnored(u"nightLight"_s, false));
+
+        // in the home
+        Attention attention({});
+        attention.check();
+        QTRY_VERIFY_WITH_TIMEOUT(attention.ready(), 6000);
+        const int total = attention.total();
+        const int good0 = attention.good();
+        const int before = attention.ignored();
+        attention.ignore(u"bluetooth"_s); // (it is not there)
+        QCOMPARE(attention.justIgnored(), QString());
+        attention.tellBluetooth(true, false);
+        QCOMPARE(attention.total(), total + 1);
+        attention.ignore(u"bluetooth"_s);
+        QCOMPARE(attention.justIgnored(), u"bluetooth"_s);
+        QCOMPARE(attention.total(), total);
+        QCOMPARE(attention.good(), good0);
+        QCOMPARE(attention.ignored(), before + 1);
+        QVERIFY(!keysOf(attention.items(), u"key"_s).contains(u"bluetooth"_s));
+        // on again: it is one of those in order
+        attention.tellBluetooth(true, true);
+        QCOMPARE(attention.good(), good0 + 1);
+        QCOMPARE(attention.ignored(), before);
+        attention.tellBluetooth(true, false);
+        QCOMPARE(attention.ignored(), before + 1);
+        attention.takeBack();
+        QCOMPARE(attention.justIgnored(), QString());
+        QCOMPARE(attention.total(), total + 1);
+        QVERIFY(keysOf(attention.items(), u"key"_s).contains(u"bluetooth"_s));
+        QVERIFY(!NgChecks::ignored().contains(u"bluetooth"_s));
+        // only what was just ignored can be taken back here
+        attention.ignore(u"bluetooth"_s);
+        attention.dismiss();
+        attention.takeBack();
+        QVERIFY(NgChecks::ignored().contains(u"bluetooth"_s));
+        // changed in the page "Check-up"
+        QVERIFY(NgChecks::setIgnored(u"bluetooth"_s, false));
+        attention.check();
+        QTRY_COMPARE_WITH_TIMEOUT(attention.total(), total + 1, 6000);
     }
 
     void lockPutRight()
