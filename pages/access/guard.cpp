@@ -6,10 +6,11 @@
 //
 // The page "Accessibility" starts this before it turns on something that changes the whole screen, or speaks: "zoom",
 // "lens", "invert", "colours" or "reader". It takes note of how things are, says "ready" and until when (milliseconds), then
-// waits on its input: "keep" ends it, "again" starts the time anew, "back" puts things back at once. It also puts them back
+// waits on its input: "keep" ends it, "again" starts the time anew, "back" puts things back at once; "kind N", that this
+// kind of correction is about to be written; "on", that the reader is on. It also puts things back
 // when the time is up, or as soon as the page is gone (closed, or crashed: its end of the pipe closes); if KWin is starting
 // again just then, it waits for it. It ends with 0 if all is back, 3 if it was told to keep in time, 4 if the screen reader
-// was on already: nobody's voice is to be taken away.
+// was on already, or was started again by someone meanwhile: nobody's voice is to be taken away.
 // The page may also be killed together with its child processes: the work is done in a process of its own.
 
 #include "reader.h"
@@ -46,13 +47,15 @@ public:
     {
         m_time.setSingleShot(true);
         m_time.setTimerType(Qt::PreciseTimer);
-        connect(&m_time, &QTimer::timeout, this, &Guard::giveBack);
+        connect(&m_time, &QTimer::timeout, this, [this] {
+            giveBack();
+        });
         m_again.setSingleShot(true);
         connect(&m_again, &QTimer::timeout, this, &Guard::silence);
         connect(&m_sight, &Sight::changed, this, [this] {
             if (!m_ready && m_what != "reader"_L1) {
                 if (m_sight.state() == "here"_L1) {
-                    m_before = asNow(m_what, m_sight.view());
+                    m_before = m_sight.now(m_what);
                     ready();
                 } else if (m_sight.state() != "asking"_L1) {
                     // (nobody can be given back what cannot even be read)
@@ -83,22 +86,32 @@ public:
         }
     }
 
-    void hear(QByteArrayView said)
+    void hear(const QByteArray &said)
     {
-        // (once it has begun to give back, it goes through with it)
-        if (m_giving) {
-            return;
-        }
-        if (said.contains("keep")) {
-            QCoreApplication::exit(3);
-        } else if (said.contains("back")) {
-            giveBack();
-        } else if (said.contains("again") && m_ready) {
-            ready();
+        const QList<QByteArray> words = said.split('\n');
+        for (const QByteArray &word : words) {
+            // (once it has begun to give back, it goes through with it)
+            if (m_giving) {
+                return;
+            }
+            if (word == "keep") {
+                forgetTrial();
+                QCoreApplication::exit(3);
+                return;
+            } else if (word == "back") {
+                giveBack(true);
+            } else if (word == "again" && m_ready) {
+                ready();
+            } else if (word.startsWith("kind ")) {
+                tryKind(m_files, word.mid(5).toInt());
+            } else if (word == "on") {
+                m_start = Reader::startNow();
+            }
         }
     }
 
-    void giveBack()
+    // "asked": the user, or the page, has said so
+    void giveBack(bool asked = false)
     {
         if (std::exchange(m_giving, true)) {
             return;
@@ -111,6 +124,10 @@ public:
         m_until.setRemainingTime(90000);
         m_seen = m_sight.state();
         if (m_what == "reader"_L1) {
+            if (!asked && Reader::startedAgain(m_start)) {
+                QCoreApplication::exit(4);
+                return;
+            }
             silence();
             return;
         }
@@ -154,10 +171,11 @@ private:
     }
 
     const QString m_what;
-    const QList<Kept> m_files;
+    QList<Kept> m_files;
     const int m_wait;
     Sight m_sight;
     Want m_before;
+    QString m_start; // of the reader, for the trial
     bool m_ready = false;
     bool m_giving = false;
     bool m_filesBack = true;
@@ -197,10 +215,10 @@ int main(int argc, char **argv)
 
     QSocketNotifier input(STDIN_FILENO, QSocketNotifier::Read);
     QObject::connect(&input, &QSocketNotifier::activated, &guard, [&input, &guard] {
-        char text[64];
+        char text[256];
         const auto size = read(STDIN_FILENO, text, sizeof text);
         if (size > 0) {
-            guard.hear(QByteArrayView(text, size));
+            guard.hear(QByteArray(text, size));
         } else {
             input.setEnabled(false);
             guard.giveBack();

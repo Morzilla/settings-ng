@@ -7,13 +7,17 @@
 // start it again.
 
 #include "history.h"
+#include "settings.h"
 #include "tellers.h"
 
 #include <QCoreApplication>
 #include <QDBusConnection>
+#include <QDBusMessage>
 #include <QDebug>
 #include <QJsonDocument>
 #include <QStandardPaths>
+
+#include <algorithm>
 
 #include <sys/stat.h>
 
@@ -21,6 +25,31 @@ using namespace Qt::StringLiterals;
 
 // what trying again would not cure: the unit does not start it again after this (RestartPreventExitStatus)
 constexpr int NoUseTryingAgain = 78;
+
+namespace
+{
+// The sticky keys go off, and one may be held down by them: KWin lets go of it only when told that none is to stay held.
+// It is told so for a moment, as the page "Accessibility" does.
+void letGoOfHeldKeys(const QList<NgHistory::Change> &changes)
+{
+    const bool off = std::any_of(changes.cbegin(), changes.cend(), [](const NgHistory::Change &change) {
+        return change.file == "kaccessrc"_L1 && change.group == "Keyboard"_L1 && change.key == "StickyKeys"_L1 && change.before.raw == "true"_L1;
+    });
+    const NgAccess::Settings now = NgAccess::read();
+    if (!off || now.sticky || !now.holds || now.locked.contains(u"holds"_s)) {
+        return;
+    }
+    const NgAccess::Kept holds = NgAccess::keepHolds();
+    if (NgAccess::write(NgAccess::holdsOff())) {
+        // (it takes what it is sent in turn: once this is answered, it has read the file)
+        QDBusMessage message = QDBusMessage::createMethodCall(u"org.kde.KWin"_s, u"/Effects"_s, u"org.freedesktop.DBus.Properties"_s, u"GetAll"_s);
+        message.setArguments({u"org.kde.kwin.Effects"_s});
+        message.setAutoStartService(false);
+        QDBusConnection::sessionBus().call(message, QDBus::Block, 1000);
+        NgAccess::putBack({holds});
+    }
+}
+}
 
 class Service : public QObject
 {
@@ -74,7 +103,10 @@ int main(int argc, char **argv)
         return NoUseTryingAgain;
     }
     NgHistory::History history(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation), NgHistory::defaultFolder());
-    history.setTellers(NgHistory::askForShortcuts, NgHistory::tellPrograms);
+    history.setTellers(NgHistory::askForShortcuts, [](const QList<NgHistory::Change> &changes) {
+        letGoOfHeldKeys(changes);
+        return NgHistory::tellPrograms(changes);
+    });
     history.setHolders(NgHistory::shortcutHolders);
     if (!history.start()) {
         return NoUseTryingAgain;

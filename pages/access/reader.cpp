@@ -5,6 +5,7 @@
 #include "reader.h"
 
 #include <QDBusConnection>
+#include <QDBusError>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
 #include <QDBusReply>
@@ -29,20 +30,34 @@ QDBusMessage message(const QString &method, const QVariantList &arguments = {})
     return message;
 }
 
-// whether Orca is at work, which KDE's service does not say: it answers whether it is to start by itself
-QDBusMessage runningMessage()
+QDBusMessage systemdMessage(const QString &interface, const QString &property)
 {
     auto message = QDBusMessage::createMethodCall(u"org.freedesktop.systemd1"_s, u"/org/freedesktop/systemd1/unit/orca_2eservice"_s, u"org.freedesktop.DBus.Properties"_s, u"Get"_s);
-    message.setArguments({u"org.freedesktop.systemd1.Unit"_s, u"ActiveState"_s});
+    message.setArguments({QString("org.freedesktop.systemd1."_L1 + interface), property});
     message.setAutoStartService(false);
     return message;
 }
 
-bool runs(const QDBusMessage &answer)
+// whether Orca is at work, which KDE's service does not say: it answers whether it is to start by itself
+QDBusMessage runningMessage()
+{
+    return systemdMessage(u"Unit"_s, u"ActiveState"_s);
+}
+}
+
+Reader::Runs Reader::runs(const QDBusMessage &answer)
 {
     const QDBusReply<QDBusVariant> reply(answer);
-    return reply.isValid() && QStringList{u"active"_s, u"activating"_s}.contains(reply.value().variant().toString());
-}
+    if (!reply.isValid()) {
+        // (without systemd KDE's service starts Orca by itself, and what it says is all there is to know)
+        const QDBusError error = reply.error();
+        return error.type() == QDBusError::ServiceUnknown || error.name() == "org.freedesktop.DBus.Error.NameHasNoOwner"_L1 ? No : Unknown;
+    }
+    const QString state = reply.value().variant().toString();
+    return QStringList{u"active"_s, u"activating"_s, u"reloading"_s, u"refreshing"_s}.contains(state) ? Yes
+        : state == "deactivating"_L1 ? Ending
+        : state == "inactive"_L1 || state == "failed"_L1 ? No
+                                                         : Unknown;
 }
 
 Reader::Reader(QObject *parent)
@@ -122,9 +137,11 @@ void Reader::ask()
         auto *second = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(runningMessage(), Patience), this);
         connect(second, &QDBusPendingCallWatcher::finished, this, [this, second, mine] {
             second->deleteLater();
-            if (mine == m_asking) {
-                told(true, runs(second->reply()));
+            if (mine != m_asking) {
+                return;
             }
+            const Runs now = runs(second->reply());
+            now == Unknown ? untold() : told(true, now == Yes);
         });
     });
 }
@@ -145,6 +162,19 @@ void Reader::told(bool here, bool on)
     }
     if (std::exchange(m_setting, false)) {
         Q_EMIT done(here);
+    }
+}
+
+void Reader::untold()
+{
+    m_awaited = false;
+    if (m_setting && m_tries-- > 0) {
+        QTimer::singleShot(300, this, &Reader::ask);
+        return;
+    }
+    // (what was known stays)
+    if (std::exchange(m_setting, false)) {
+        Q_EMIT done(false);
     }
 }
 
@@ -170,13 +200,33 @@ std::optional<bool> Reader::onNow()
     if (!enabled.isValid()) {
         return {};
     }
-    return enabled.value() || runs(bus.call(runningMessage(), QDBus::Block, Patience));
+    if (enabled.value()) {
+        return true;
+    }
+    const Runs now = runs(bus.call(runningMessage(), QDBus::Block, Patience));
+    return now == Yes ? std::optional(true) : now == No ? std::optional(false) : std::nullopt;
 }
 
 bool Reader::setNow(bool on)
 {
     QDBusConnection::sessionBus().call(message(u"setEnabled"_s, {on}), QDBus::Block, Patience);
     return onNow() == on;
+}
+
+QString Reader::startNow()
+{
+    const QDBusReply<QDBusVariant> reply = QDBusConnection::sessionBus().call(systemdMessage(u"Unit"_s, u"InvocationID"_s), QDBus::Block, 2000);
+    return reply.isValid() ? QString::fromLatin1(reply.value().variant().toByteArray().toHex()) : QString();
+}
+
+bool Reader::startedAgain(const QString &since)
+{
+    const QString now = startNow();
+    if (since.isEmpty() || now.isEmpty() || now == since) {
+        return false;
+    }
+    const QDBusReply<QDBusVariant> restarts = QDBusConnection::sessionBus().call(systemdMessage(u"Service"_s, u"NRestarts"_s), QDBus::Block, 2000);
+    return restarts.isValid() && restarts.value().variant().toUInt() == 0;
 }
 
 #include "moc_reader.cpp"

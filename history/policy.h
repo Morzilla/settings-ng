@@ -22,6 +22,8 @@ enum Kind {
     Setting,
 };
 Kind kindOf(const QString &file, const QString &group, const QString &key);
+// the note of the page "Accessibility" beside what is on trial (see trialNote in pages/access/settings.h)
+bool isTrialNote(const QString &file, const QString &group, const QString &key);
 
 // whether two values say the same. For the shortcuts, "active,default,name", only the active keys count: the file is
 // rewritten when a program just introduces itself, or when the language changes

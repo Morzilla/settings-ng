@@ -90,7 +90,10 @@ private:
     bool write(const QString &what, const QList<NgAccess::Entry> &entries);
     void carryOut(const QString &what, bool on);
     void ask(const QString &what);
-    void answer(const char *word);
+    void answer(const QByteArray &word);
+    bool inTime() const;
+    void noteLate();
+    bool sayKind(int kind);
     void ended(int code);
     void failed(const QString &what, bool wanted);
     void setTrouble(const QString &what, const QString &why);
@@ -114,5 +117,8 @@ private:
     QPointer<QProcess> m_guard;
     // as things were before the trial, should the guard not do it
     QList<NgAccess::Kept> m_kept;
+    NgAccess::Want m_before;
+    // something was written when the guard may have gone already
+    bool m_late = false;
     QVariantMap m_trouble;
 };

@@ -6,6 +6,8 @@
 #include "settings.h"
 #include "sight.h"
 
+#include <QDBusMessage>
+#include <QDBusVariant>
 #include <QFile>
 #include <QJSEngine>
 #include <QStandardPaths>
@@ -163,7 +165,8 @@ private Q_SLOTS:
         const QByteArray before = "[Effect-colorblindnesscorrection]\nMode=1\n\n[Effect-zoom]\nZoomFactor=1.3\n";
         put(u"kwinrc"_s, before);
         QList<Kept> kept = keep(u"colours"_s);
-        QVERIFY(write(entriesFor(u"colours"_s, true) + kindEntry(3)));
+        tryKind(kept, 3);
+        QVERIFY(write(entriesFor(u"colours"_s, true) + QList<Entry>{trialNote(u"colours"_s)} + kindEntry(3)));
         QCOMPARE(read().kind, 3);
         QVERIFY(putBack(kept));
         QCOMPARE(get(u"kwinrc"_s).trimmed(), before.trimmed());
@@ -173,6 +176,58 @@ private Q_SLOTS:
             QVERIFY(putBack(kept));
             QCOMPARE(get(u"kwinrc"_s).trimmed(), before.trimmed());
         }
+    }
+
+    void putBackOnlyWhatWasTried()
+    {
+        // (another kind, chosen elsewhere meanwhile, stays; what was tried goes back)
+        put(u"kwinrc"_s, "[Effect-colorblindnesscorrection]\nMode=1\n");
+        QList<Kept> kept = keep(u"colours"_s);
+        for (const int kind : {3, 0}) {
+            tryKind(kept, kind);
+            QVERIFY(write(entriesFor(u"colours"_s, true) + kindEntry(kind)));
+        }
+        QVERIFY(write(kindEntry(2)));
+        QVERIFY(putBack(kept));
+        QVERIFY(!read().colours);
+        QCOMPARE(read().kind, 2);
+        QVERIFY(write(entriesFor(u"colours"_s, true) + kindEntry(0))); // (KDE's own: tried, and not in the file)
+        QVERIFY(putBack(kept));
+        QCOMPARE(read().kind, 1);
+
+        // (the lens turned off by someone else, who said so in the file: that stays, and how large it is too)
+        const QList<Entry> size{{u"kwinrc"_s, u"Effect-zoom"_s, u"InitialZoom"_s, u"3"_s}};
+        put(u"kwinrc"_s, "[Windows]\nPlacement=Smart\n");
+        kept = keep(u"lens"_s);
+        QVERIFY(write(entriesFor(u"lens"_s, true)));
+        QVERIFY(write(QList<Entry>{{u"kwinrc"_s, u"Plugins"_s, u"magnifierEnabled"_s, u"false"_s}} + size));
+        QVERIFY(putBack(kept));
+        QVERIFY(get(u"kwinrc"_s).contains("magnifierEnabled=false") && get(u"kwinrc"_s).contains("InitialZoom=3"));
+        QVERIFY(read().zoom);
+
+        // (what KWin writes as it leaves, once all is back, goes back again)
+        put(u"kwinrc"_s, "[Windows]\nPlacement=Smart\n");
+        kept = keep(u"lens"_s);
+        QVERIFY(write(entriesFor(u"lens"_s, true)));
+        QVERIFY(putBack(kept));
+        QVERIFY(write(size));
+        QVERIFY(putBack(kept));
+        QCOMPARE(get(u"kwinrc"_s).trimmed(), QByteArray("[Windows]\nPlacement=Smart"));
+    }
+
+    void noteOfTheTrial()
+    {
+        const QByteArray before = "[Windows]\nPlacement=Smart\n";
+        put(u"kwinrc"_s, before);
+        const Entry note = trialNote(u"invert"_s);
+        QVERIFY(write({note})); // (left by one that ended badly)
+        const QList<Kept> kept = keep(u"invert"_s);
+        QVERIFY(write(entriesFor(u"invert"_s, true) + QList<Entry>{note}));
+        QVERIFY(putBack(kept));
+        QCOMPARE(get(u"kwinrc"_s).trimmed(), before.trimmed());
+        QVERIFY(write(entriesFor(u"invert"_s, true) + QList<Entry>{note}));
+        forgetTrial();
+        QVERIFY(read().invert && !get(u"kwinrc"_s).contains("OnTrial"));
     }
 
     void silenced()
@@ -208,6 +263,12 @@ private Q_SLOTS:
         QVERIFY(read().sticky);
         QCOMPARE(read().locked, QStringList{u"sticky"_s});
         QVERIFY(!write(entriesFor(u"sticky"_s, false)));
+        // (fixed, and still what it is)
+        for (const bool holds : {true, false}) {
+            put(u"system/kaccessrc"_s, holds ? "[Keyboard]\nStickyKeysLatch[$i]=true\n" : "[Keyboard]\nStickyKeysLatch[$i]=false\n");
+            QCOMPARE(read().holds, holds);
+            QCOMPARE(read().locked, QStringList{u"holds"_s});
+        }
         QFile::remove(m_folder.path() + u"/system/kaccessrc"_s);
 
         if (geteuid() == 0) {
@@ -270,6 +331,60 @@ private Q_SLOTS:
         View zoomed{{}, {u"zoom"_s}, {}};
         QVERIFY(!arrives(zoomed, wantFor(u"zoom"_s, true), true));
         QCOMPARE(zoomed.loaded, QStringList{u"zoom"_s}); // (not taken away and put back again and again)
+    }
+
+    void sizes()
+    {
+        // (as KWin says it; from any size, the presses that come nearest to it)
+        QCOMPARE(sizeIn(u"zoom:\nzoomFactor: 1.2\ntargetZoom: 2.48832\n"_s), 2.48832);
+        QCOMPARE(sizeIn(u"zoom:\nzoomFactor: 1.2\n"_s), 0.0);
+        QCOMPARE(pressesFor(1, 2.48832, 1.2), 5);
+        QCOMPARE(pressesFor(1, 2.6, 1.2), 5);
+        QCOMPARE(pressesFor(3, 2, 1.2), -2);
+        QCOMPARE(pressesFor(2, 2.05, 1.2), 0);
+        QCOMPARE(pressesFor(0, 2, 1.2), 0); // (it does not say)
+        QCOMPARE(pressesFor(1, 3, 1), 0);
+        Want want{{{u"zoom"_s, true}}, {{u"zoom"_s, true}}};
+        const View view{{}, {u"zoom"_s}, {}};
+        QCOMPARE(nextStep(want, view, 1.2).times, 3);
+        want.sizes.insert(u"zoom"_s, 2.5);
+        QCOMPARE(nextStep(want, view, 1.2), (Step{Step::Press, u"view_zoom_in"_s, 5}));
+    }
+
+    void readerRuns()
+    {
+        const QDBusMessage call = QDBusMessage::createMethodCall(u"a.b"_s, u"/"_s, u"a.b"_s, u"Get"_s);
+        const auto said = [&call](const QString &state) {
+            return Reader::runs(call.createReply(QVariant::fromValue(QDBusVariant(state))));
+        };
+        QCOMPARE(said(u"active"_s), Reader::Yes);
+        QCOMPARE(said(u"activating"_s), Reader::Yes);
+        QCOMPARE(said(u"deactivating"_s), Reader::Ending);
+        QCOMPARE(said(u"inactive"_s), Reader::No);
+        QCOMPARE(said(u"failed"_s), Reader::No);
+        QCOMPARE(said(u""_s), Reader::Unknown);
+        // (no systemd at all is an answer; one that does not answer is not)
+        QCOMPARE(Reader::runs(call.createErrorReply(QDBusError::ServiceUnknown, u""_s)), Reader::No);
+        QCOMPARE(Reader::runs(call.createErrorReply(QDBusError::NoReply, u""_s)), Reader::Unknown);
+        QCOMPARE(Reader::runs(call.createErrorReply(QDBusError::AccessDenied, u""_s)), Reader::Unknown);
+    }
+
+    // (nobody answers on this bus: it is told in its time all the same, though it is asked again and again)
+    void reachEnds()
+    {
+        Sight sight;
+        QList<bool> ends;
+        connect(&sight, &Sight::reached, this, [&ends](bool done) {
+            ends.append(done);
+        });
+        sight.reach(wantFor(u"invert"_s, true), 1.2, 200);
+        for (int i = 0; i < 10; ++i) {
+            sight.refresh();
+        }
+        QTRY_COMPARE_WITH_TIMEOUT(ends, QList<bool>{false}, 2000);
+        QTest::qWait(300);
+        QCOMPARE(ends.size(), 1);
+        QVERIFY(!sight.reaching());
     }
 
     void voices()
