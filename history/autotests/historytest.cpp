@@ -141,6 +141,38 @@ private Q_SLOTS:
         QCOMPARE(get(u"kscreenlockerrc"_s), QByteArray("[Daemon]\nTimeout=5\n"));
     }
 
+    // what was on trial and went back is not turned on by an undo; what was kept is a change like any other
+    void trialAndReturn()
+    {
+        const QByteArray before = "[Windows]\nPlacement=Smart\n";
+        const QByteArray on = before + "\n[Plugins]\ninvertEnabled=true\n";
+        const QByteArray note = "\n[NgAccess]\nOnTrial=invert\n";
+        put(u"kwinrc"_s, before);
+        begin();
+        put(u"kwinrc"_s, on + note);
+        QTRY_COMPARE(m_history->count(), 1);
+        QVERIFY(newest()["undoable"_L1].toBool());
+        put(u"kwinrc"_s, before);
+        QTRY_COMPARE(m_history->count(), 2);
+        QCOMPARE(m_history->entries(9).at(1)["state"_L1].toString(), u"back"_s);
+        QVERIFY(!newest()["undoable"_L1].toBool());
+        for (const bool force : {false, true}) {
+            QCOMPARE(undoNewest(force), u"failed"_s);
+            QCOMPARE(get(u"kwinrc"_s), before);
+        }
+
+        put(u"kwinrc"_s, on + note);
+        QTRY_COMPARE(m_history->count(), 3);
+        put(u"kwinrc"_s, on); // (kept: the note alone goes)
+        QTest::qWait(400);
+        QCOMPARE(m_history->count(), 3);
+        put(u"kwinrc"_s, before);
+        QTRY_COMPARE(m_history->count(), 4);
+        QVERIFY(newest()["undoable"_L1].toBool());
+        QCOMPARE(undoNewest(), u"done"_s);
+        QVERIFY(get(u"kwinrc"_s).contains("invertEnabled=true"));
+    }
+
     // the key was not there: the undo takes it out, and does not leave an empty value
     void keyAbsentBefore()
     {
@@ -328,7 +360,7 @@ private Q_SLOTS:
     void noiseIsLeftOut()
     {
         begin();
-        put(u"kwinrc"_s, "[Tiling][a][b]\ntiles={}\n[Desktops]\nNumber=2\n");
+        put(u"kwinrc"_s, "[Tiling][a][b]\ntiles={}\n[Desktops]\nNumber=2\n[Effect-zoom]\nInitialZoom=1.44\n");
         put(u"kdeglobals"_s, "[KFileDialog Settings]\nSort by=Date\n[General]\nLastUsedCustomAccentColor=1,2,3\nColorSchemeHash=abc\n[X]\nApiToken=1\n");
         put(u"kwalletrc"_s, "[Wallet]\nEnabled=false\n");
         QTest::qWait(400);

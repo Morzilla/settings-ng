@@ -24,6 +24,9 @@ const QString Plugins = u"Plugins"_s;
 const QString Keyboard = u"Keyboard"_s;
 const QString Colours = u"Effect-colorblindnesscorrection"_s;
 const QString Holds = u"StickyKeysLatch"_s;
+// (the history knows them: see history/policy.cpp)
+const QString Notes = u"NgAccess"_s;
+const QString OnTrial = u"OnTrial"_s;
 
 QString word(bool on)
 {
@@ -75,7 +78,7 @@ Settings read()
 
     const KConfigGroup keyboard = access.group(Keyboard);
     now.sticky = keyboard.readEntry("StickyKeys", false);
-    now.holds = keyboard.readEntry(Holds, true) && !keyboard.isEntryImmutable(Holds);
+    now.holds = keyboard.readEntry(Holds, true);
     now.slow = keyboard.readEntry("SlowKeys", false);
     now.slowDelay = keyboard.readEntry("SlowKeysDelay", 500);
     now.bounce = keyboard.readEntry("BounceKeys", false);
@@ -97,6 +100,9 @@ Settings read()
         if (fixed(entriesFor(what, true))) {
             now.locked.append(what);
         }
+    }
+    if (fixed(holdsOff())) {
+        now.locked.append(u"holds"_s);
     }
     if (fixed(kindEntry(0))) {
         now.locked.append(u"kind"_s);
@@ -196,7 +202,17 @@ QList<Entry> entriesFor(const QString &what, bool on)
 QList<Entry> stickyOff()
 {
     // (KWin only lets go of a held key when told that none is to stay held)
-    return {key(Keyboard, u"StickyKeys"_s, false), {Keys, Keyboard, Holds, word(false), false}};
+    return QList<Entry>{key(Keyboard, u"StickyKeys"_s, false)} + holdsOff();
+}
+
+QList<Entry> holdsOff()
+{
+    return {{Keys, Keyboard, Holds, word(false), false}};
+}
+
+Entry trialNote(const QString &what)
+{
+    return {KWin, Notes, OnTrial, what, false};
 }
 
 QList<Entry> kindEntry(int kind)
@@ -225,29 +241,72 @@ QList<Kept> keepAll(const QList<Entry> &entries)
         for (const Entry &entry : entries) {
             if (entry.file == file) {
                 const KConfigGroup group = own.group(entry.group);
-                kept.append({file, entry.group, entry.key, group.hasKey(entry.key), group.readEntry(entry.key, QString())});
+                kept.append({file, entry.group, entry.key, group.hasKey(entry.key), group.readEntry(entry.key, QString()), {entry}});
             }
         }
     }
     return kept;
 }
+
+enum Whose {
+    Before, // it is as it was
+    Tried,
+    Others,
+};
+Whose whose(const KConfig &own, const Kept &one)
+{
+    const KConfigGroup group = own.group(one.group);
+    const bool there = group.hasKey(one.key);
+    const QString value = group.readEntry(one.key, QString());
+    if (there == one.there && value == one.value) {
+        return Before;
+    }
+    return std::any_of(one.tried.cbegin(), one.tried.cend(), [&](const Entry &entry) {
+        return there ? value == entry.value : entry.usual;
+    }) ? Tried : Others;
+}
 }
 
 QList<Kept> keep(const QString &what)
 {
-    QList<Entry> entries = entriesFor(what, true);
+    QList<Kept> kept = keepAll(entriesFor(what, true) + QList<Entry>{trialNote(what)});
+    kept.last().there = false; // (one left by a trial that ended badly is not to come back)
+    kept.last().value.clear();
     if (what == "colours"_L1) {
-        entries += kindEntry(0);
+        kept += keepAll(kindEntry(0));
+        kept.last().tried.clear(); // (which ones are tried is not known yet)
     } else if (what == "zoom"_L1 || what == "lens"_L1) {
         // (KWin writes it by itself, and starts both from it the next time)
-        entries += {KWin, u"Effect-zoom"_s, u"InitialZoom"_s, {}, false};
+        kept += keepAll({{KWin, u"Effect-zoom"_s, u"InitialZoom"_s, {}, false}});
+        kept.last().byKWin = true;
     }
-    return keepAll(entries);
+    return kept;
 }
 
 Kept keepHolds()
 {
-    return keepAll({{Keys, Keyboard, Holds, {}, false}}).first();
+    return keepAll(holdsOff()).first();
+}
+
+void tryKind(QList<Kept> &kept, int kind)
+{
+    for (Kept &one : kept) {
+        if (one.group == Colours) {
+            one.tried += kindEntry(kind);
+        }
+    }
+}
+
+void forgetTrial()
+{
+    KConfig own(KWin, KConfig::SimpleConfig);
+    KConfigGroup notes = own.group(Notes);
+    if (notes.hasKey(OnTrial)) {
+        notes.deleteEntry(OnTrial);
+        if (!own.sync()) {
+            own.markAsClean();
+        }
+    }
 }
 
 bool putBack(const QList<Kept> &kept)
@@ -261,10 +320,15 @@ bool putBack(const QList<Kept> &kept)
     bool done = true;
     for (const QString &file : std::as_const(files)) {
         KConfig own(file, KConfig::SimpleConfig);
-        for (const Kept &one : kept) {
-            if (one.file != file) {
-                continue;
-            }
+        // (someone else has decided about the effects meanwhile: how large they are is theirs too)
+        const bool decided = std::any_of(kept.cbegin(), kept.cend(), [&](const Kept &one) {
+            return one.file == file && one.group == Plugins && whose(own, one) == Others;
+        });
+        QList<Kept> its;
+        std::copy_if(kept.cbegin(), kept.cend(), std::back_inserter(its), [&](const Kept &one) {
+            return one.file == file && (one.byKWin ? !decided && whose(own, one) != Before : whose(own, one) == Tried);
+        });
+        for (const Kept &one : std::as_const(its)) {
             KConfigGroup group = own.group(one.group);
             if (one.there) {
                 group.writeEntry(one.key, one.value, KConfig::Notify);

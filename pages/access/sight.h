@@ -28,6 +28,8 @@ struct View {
 struct Want {
     QMap<QString, bool> loaded;
     QMap<QString, bool> active;
+    // how large, for those that are to be at work; not there: enough to see it
+    QMap<QString, double> sizes;
 };
 
 struct Step {
@@ -48,6 +50,10 @@ QString effectOf(const QString &what);
 Want wantFor(const QString &what, bool on);
 // the effects a thing touches, as they are now
 Want asNow(const QString &what, const View &view);
+// How large an effect is, from what KWin says of it (0: it does not say), and how many times to press "larger" (less than
+// 0: "smaller") to go from a size to another: KWin takes none, only its keys. The nearest there is
+double sizeIn(const QString &information);
+int pressesFor(double from, double to, double zoomStep);
 // "deaf": the keys to go back to the normal size have been pressed, and nothing came of it
 Step nextStep(const Want &want, const View &view, double zoomStep, bool deaf = false);
 
@@ -65,6 +71,8 @@ public:
     bool supports(const QString &effect) const;
 
     void refresh();
+    // asNow, and how large they are; it waits for the answer
+    Want now(const QString &what) const;
     // works at it until KWin is so, or for that long; asked again meanwhile, both
     void reach(const Want &want, double zoomStep, int patience = 5000);
     void stop();
@@ -85,6 +93,7 @@ private:
     void ask(const QString &path, const QString &interface, const QString &method, const QVariantList &arguments, const std::function<void(const QDBusMessage &)> &then = {});
     void askSupport();
     void go();
+    void measure();
     void finish(bool done);
 
     QString m_state;
@@ -98,9 +107,12 @@ private:
     Want m_want;
     double m_zoomStep = 1.2;
     QDeadlineTimer m_until;
+    // (for when KWin is too slow for any of its answers to be of use)
+    QTimer m_deadline;
     Step m_last;
     QDeadlineTimer m_lastUntil;
     int m_resets = 0;
+    int m_measures = 0;
     QTimer m_next;
 };
 }

@@ -591,6 +591,18 @@ int History::count() const
     return m_entries.size();
 }
 
+namespace
+{
+// What the page "Accessibility" had on trial went back by itself, nobody having said to keep it: to undo that would turn
+// it on for good, and without asking. Its note goes with it, and only then together with it.
+bool wasOnTrial(const Entry &entry, const Change &change)
+{
+    return change.file == "kwinrc"_L1 && std::any_of(entry.changes.cbegin(), entry.changes.cend(), [](const Change &other) {
+        return Policy::isTrialNote(other.file, other.group, other.key) && other.before.present && !other.after.present;
+    });
+}
+}
+
 QJsonArray History::entries(int limit) const
 {
     QJsonArray list;
@@ -602,7 +614,7 @@ QJsonArray History::entries(int limit) const
             if (change.companion || change.tooLong) {
                 continue;
             }
-            undoable = true;
+            undoable = undoable || !wasOnTrial(*entry, change);
             const Value value = current(change);
             now = now && Policy::isSame(change.file, change.group, value, change.after);
             back = back && Policy::isSame(change.file, change.group, value, change.before);
@@ -693,7 +705,7 @@ QJsonObject History::undo(qint64 id, bool force)
         if (Policy::isSame(change.file, change.group, now, change.before)) {
             continue;
         }
-        if (change.tooLong) {
+        if (change.tooLong || wasOnTrial(*entry, change)) {
             ++refused;
             continue;
         }

@@ -7,8 +7,11 @@ set_target_properties(ng_history PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(ng_history PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ng_history PUBLIC Qt::Core PRIVATE KF6::ConfigCore)
 
-add_executable(ng-settings-history main.cpp tellers.cpp tellers.h)
-target_link_libraries(ng-settings-history PRIVATE ng_history Qt::DBus Qt::Gui)
+add_executable(ng-settings-history main.cpp tellers.cpp tellers.h
+    # (the way of the page "Accessibility" to have KWin let go of a key held by the sticky ones)
+    ${CMAKE_SOURCE_DIR}/pages/access/settings.cpp ${CMAKE_SOURCE_DIR}/pages/access/settings.h)
+target_include_directories(ng-settings-history PRIVATE ${CMAKE_SOURCE_DIR}/pages/access)
+target_link_libraries(ng-settings-history PRIVATE ng_history Qt::DBus Qt::Gui KF6::ConfigCore)
 install(TARGETS ng-settings-history DESTINATION ${KDE_INSTALL_LIBEXECDIR})
 
 # The unit names the program by its whole path, which is known only when installing ("cmake --install --prefix" can

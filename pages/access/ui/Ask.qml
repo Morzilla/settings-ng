@@ -106,7 +106,8 @@ Rectangle {
                         border.width: keep.visualFocus ? 2 : 1
                         border.color: keep.visualFocus ? Qt.alpha(look.text, 0.8) : look.edge
                     }
-                    enabled: ask.until > 0
+                    // (what is not there yet cannot be kept: until then it may still have to go back)
+                    enabled: ask.until > 0 && !kcm.busy.includes(ask.what)
                     Keys.onReturnPressed: click()
                     Keys.onEnterPressed: click()
                     onClicked: kcm.keep()

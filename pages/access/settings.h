@@ -23,7 +23,7 @@ struct Settings {
     bool shake = true;
     bool flash = false;
     bool sticky = false;
-    bool holds = true; // of the sticky keys: one pressed twice stays held
+    bool holds = true; // of the sticky keys: one pressed twice stays held ("holds" among the locked ones)
     bool slow = false;
     int slowDelay = 500;
     bool bounce = false;
@@ -50,6 +50,7 @@ bool write(const QList<Entry> &entries);
 QList<Entry> entriesFor(const QString &what, bool on);
 // turns the sticky keys off so that KWin also lets go of a key that was being held: "holds" is to be put back later
 QList<Entry> stickyOff();
+QList<Entry> holdsOff();
 QList<Entry> kindEntry(int kind);
 QList<Entry> delayEntry(const QString &what, int milliseconds);
 QList<Entry> animationsEntry(double factor);
@@ -61,10 +62,20 @@ struct Kept {
     QString key;
     bool there = false;
     QString value;
+    QList<Entry> tried; // what is written over it here
+    bool byKWin = false; // KWin writes it by itself: it goes with the others
 };
 QList<Kept> keep(const QString &what);
 Kept keepHolds();
+// this kind is on trial too
+void tryKind(QList<Kept> &kept, int kind);
+// only what still says what was written here: anything else is the newer choice of someone else
 bool putBack(const QList<Kept> &kept);
+
+// A note in the file, written with what is on trial and gone with it: the history of the settings (history/) tells by it
+// that what went back had never been kept. To be forgotten once it is
+Entry trialNote(const QString &what);
+void forgetTrial();
 
 // The keys to press for one of KWin's actions: {"Meta", "+"}; empty: none. "group" as kglobalshortcutsrc has it
 QStringList keysOf(const QStringList &group, const QString &action, const QString &usual);
