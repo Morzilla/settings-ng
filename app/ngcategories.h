@@ -57,7 +57,7 @@ inline const QHash<QString, Place> &pages()
         // (pages that Settings NG has redrawn in a page of its own, which takes their place: not listed)
         add("ng-hidden", {"kcm_kscreen"});
         add("ng-system",
-            {"kcm_ngcontrol", "kcm_users", "kcm_plasmalogin", "kcm_sddm", "kcm_access", "kcm_regionandlang", "kcm_clock", "kcm_powerdevilprofilesconfig", "kcm_updates",
+            {"kcm_ngcontrol", "kcm_users", "kcm_plasmalogin", "kcm_sddm", "kcm_access", "kcm_regionandlang", "kcm_clock", "kcm_ngpower", "kcm_powerdevilprofilesconfig", "kcm_updates",
              "kcm_smserver", "kcm_qtquicksettings", "kcm_debugsettings"});
         // (About this system: the overview first, then Info Center's technical pages, in their own order)
         add("ng-info", {"kcm_about-distro", "kcm_energyinfo", "kcm_memory", "kcm_cpu", "kcm_disks"});
@@ -121,7 +121,7 @@ inline QString nameOf(const QString &pluginId)
         {QStringLiteral("kcm_kwindecoration"), {"Window frames", "Cornici delle finestre"}},
         {QStringLiteral("kcm_desktoptheme"), {"Panel style", "Stile del pannello"}},
         {QStringLiteral("kcm_splashscreen"), {"Start picture", "Schermata di avvio"}},
-        {QStringLiteral("kcm_powerdevilprofilesconfig"), {"Power & battery", "Energia e batteria"}},
+        {QStringLiteral("kcm_powerdevilprofilesconfig"), {"Advanced power", "Energia avanzata"}},
         {QStringLiteral("kcm_componentchooser"), {"Default apps", "App predefinite"}},
         {QStringLiteral("kcm_kwallet"), {"Passwords", "Password"}},
         {QStringLiteral("kcm_feedback"), {"Reports to KDE", "Segnalazioni a KDE"}},

@@ -186,7 +186,7 @@ KCM.SimpleKCM {
         if (f.battery) {
             const text = t("Full charge: %1% of when it was new.", "Carica massima: %1% di quando era nuova.").arg(f.battery.capacity);
             if (!f.battery.ok) {
-                look("battery", t("The battery is wearing", "La batteria si sta consumando"), text, t("Make it last", "Falla durare"), page("kcm_powerdevilprofilesconfig"));
+                look("battery", t("The battery is wearing", "La batteria si sta consumando"), text, t("Make it last", "Falla durare"), page("kcm_ngpower"));
             } else {
                 ok("battery", t("The battery is in good shape", "La batteria tiene"), text);
             }

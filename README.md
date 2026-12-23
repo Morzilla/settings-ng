@@ -30,8 +30,13 @@ pages themselves are KDE's own settings modules; Settings NG decides where each 
 - **Bluetooth**: your devices with their battery, connected or not by one button; adding one, with the code to compare in
   the page itself; the name and the visibility of this computer. Received files, several adapters and the rest stay on
   KDE's page, listed as "Advanced Bluetooth". See `pages/bluetooth/`.
+- **Power & battery**: how full the battery is, what it is doing and how worn it is; the mode; when the screen goes off,
+  when the computer sleeps and what the lid does, on battery and plugged in; the charge limit, where the computer has
+  one; what keeps the computer awake. It writes KDE's own settings, a few keys at a time, and opening it changes
+  nothing. Dimming, the low battery, the power button and scripts stay on KDE's page, listed as "Advanced power". See
+  `pages/power/` (`powersettings.cpp` is also what the home's path for the battery reads and writes with).
 - **Sidebar**: each category is a row with a coloured icon; only the open one shows its pages.
-- **Shorter names** for some pages (Screens, Devices & volumes, Power & battery…).
+- **Shorter names** for some pages (Screens, Devices & volumes, Default apps…).
 
 ## Building
 

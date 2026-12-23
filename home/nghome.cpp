@@ -207,6 +207,8 @@ void NgHome::readFrequent()
             id = QStringLiteral("kcm_nglook");
         } else if (id == QLatin1String("kcm_bluetooth")) {
             id = QStringLiteral("kcm_ngbluetooth");
+        } else if (id == QLatin1String("kcm_powerdevilprofilesconfig")) {
+            id = QStringLiteral("kcm_ngpower");
         }
         bool known = false;
         for (const QVariant &page : std::as_const(m_pages)) {
