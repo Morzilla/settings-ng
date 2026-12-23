@@ -66,6 +66,7 @@ private:
         QString key;
         QString before;
         bool own; // written in the user's own file, not only a default
+        QString after; // what was written in its place
     };
 
     KScreen::ConfigPtr m_config;

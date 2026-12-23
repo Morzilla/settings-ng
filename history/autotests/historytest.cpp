@@ -373,13 +373,13 @@ private Q_SLOTS:
             return true;
         };
         // refused: nothing is written
-        m_history->setTellers([](const QList<Change> &) { return false; }, after);
+        m_history->setTellers([](const QList<Change> &, bool) { return false; }, after);
         QCOMPARE(undoNewest(), u"failed"_s);
         QCOMPARE(get(u"kglobalshortcutsrc"_s), changed);
         QCOMPARE(get(u"kwinrc"_s), QByteArray("[Windows]\nPlacement=Random\n"));
         // answered, while it writes the file itself and somebody else changes the other setting
         bool free = true;
-        m_history->setTellers([&](const QList<Change> &) {
+        m_history->setTellers([&](const QList<Change> &, bool) {
             for (const QString &name : {u"kglobalshortcutsrc"_s, u"kwinrc"_s}) {
                 QLockFile lock(config(name) + u".lock"_s);
                 free = free && lock.tryLock(0);
@@ -403,7 +403,12 @@ private Q_SLOTS:
         put(u"kglobalshortcutsrc"_s, changed);
         QTRY_COMPARE(m_history->count(), 1);
         int asked = 0;
-        m_history->setTellers([&](const QList<Change> &) { return ++asked > 0; }, {});
+        bool taken = false;
+        m_history->setTellers([&](const QList<Change> &, bool take) { taken = take; return ++asked > 0; }, {});
+        // (who has the key cannot be known)
+        m_history->setHolders([](const QList<Change> &) { return std::nullopt; });
+        QCOMPARE(undoNewest(), u"failed"_s);
+        QCOMPARE(asked, 0);
         m_history->setHolders([&](const QList<Change> &changes) {
             QLockFile lock(config(u"kglobalshortcutsrc.lock"_s));
             const bool free = lock.tryLock(0);
@@ -417,6 +422,7 @@ private Q_SLOTS:
         QCOMPARE(get(u"kglobalshortcutsrc"_s), changed);
         QCOMPARE(undoNewest(true), u"done"_s);
         QCOMPARE(asked, 1);
+        QVERIFY(taken);
         QCOMPARE(get(u"kglobalshortcutsrc"_s), QByteArray("[kwin]\nCut=Meta+X,Meta+X,Cut\n"));
     }
 
@@ -490,13 +496,19 @@ private Q_SLOTS:
         colours("4,4,4", "true", "Light");
         QTest::qWait(400);
         QCOMPARE(m_history->count(), 2);
+        // the font of the title bars is kept among their colours
+        colours("4,4,5", "true", "Light", "activeFont=Noto Sans,12\n");
+        QTRY_COMPARE(m_history->count(), 3);
+        QCOMPARE(newest()["changes"_L1].toArray().size(), 1);
+        colours("4,4,5", "true", "Light");
+        QTRY_COMPARE(m_history->count(), 4);
         // something of the user's in the same moment
         colours("5,5,5", "true", "Light", "\n[KDE]\nSingleClick=true\n");
-        QTRY_COMPARE(m_history->count(), 3);
+        QTRY_COMPARE(m_history->count(), 5);
         QCOMPARE(newest()["changes"_L1].toArray().size(), 1);
         // another scheme, by hand
         colours("6,6,6", "true", "Dark", "\n[KDE]\nSingleClick=true\n");
-        QTRY_COMPARE(m_history->count(), 4);
+        QTRY_COMPARE(m_history->count(), 6);
     }
 
     // changed while the service was off: noted at its start, with the date of the file

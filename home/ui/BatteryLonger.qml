@@ -541,6 +541,9 @@ GuidedPath {
                 icon.name: "edit-undo"
                 onClicked: {
                     path.saver.undo();
+                    if (path.saver.canUndo) {
+                        return; // (it could not be written: it can be tried again)
+                    }
                     path.done = false;
                     path.undone = true;
                     path.begin();

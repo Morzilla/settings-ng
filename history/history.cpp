@@ -190,6 +190,12 @@ QString themeOf(const Groups &globals, const QString &key)
     return globals.value(u"KDE"_s).value(key).raw;
 }
 
+// (the font of the title bars is kept among their colours)
+bool isColour(const Change &change)
+{
+    return change.group.startsWith("Color"_L1) || (change.group == "WM"_L1 && change.key != "activeFont"_L1);
+}
+
 // Colours taken from the wallpaper change at every new picture, which a slideshow does all day: not the user's doing.
 void leaveOutWallpaperColours(QList<Change> &changes, const Groups &was, const Groups &now)
 {
@@ -206,7 +212,7 @@ void leaveOutWallpaperColours(QList<Change> &changes, const Groups &was, const G
     }
     changes.removeIf([](const Change &change) {
         return change.file == "kdeglobals"_L1
-            && (change.group.startsWith("Color"_L1) || change.group == "WM"_L1 || change.key == "AccentColor"_L1 || change.key == "ColorSchemeHash"_L1);
+            && (isColour(change) || change.key == "AccentColor"_L1 || change.key == "ColorSchemeHash"_L1);
     });
 }
 
@@ -223,7 +229,7 @@ void leaveOutAutomaticTheme(QList<Change> &changes, const Groups &was, const Gro
     changes.removeIf([](const Change &change) {
         static const QStringList keys{u"LookAndFeelPackage"_s, u"widgetStyle"_s, u"ColorScheme"_s, u"ColorSchemeHash"_s};
         return change.file.startsWith(Policy::ThemeFolder)
-            || (change.file == "kdeglobals"_L1 && (change.group.startsWith("Color"_L1) || change.group == "WM"_L1 || change.group == "Icons"_L1 || keys.contains(change.key)));
+            || (change.file == "kdeglobals"_L1 && (isColour(change) || change.group == "Icons"_L1 || keys.contains(change.key)));
     });
 }
 }
@@ -250,13 +256,13 @@ History::~History()
     }
 }
 
-void History::setTellers(const Teller &before, const Teller &after)
+void History::setTellers(const Asker &before, const Teller &after)
 {
     m_before = before;
     m_after = after;
 }
 
-void History::setHolders(const std::function<QList<Holder>(const QList<Change> &)> &holders)
+void History::setHolders(const HoldersOf &holders)
 {
     m_holders = holders;
 }
@@ -718,8 +724,11 @@ QJsonObject History::undo(qint64 id, bool force)
     if (!force) {
         // (a key given meanwhile to another action would be taken from it: the user is asked first)
         QJsonArray taken;
-        const QList<Holder> holders = shortcuts && m_holders ? m_holders(todo) : QList<Holder>();
-        for (const Holder &holder : holders) {
+        const std::optional<QList<Holder>> holders = shortcuts && m_holders ? m_holders(todo) : QList<Holder>();
+        if (!holders) {
+            return {{u"result"_s, u"failed"_s}}; // (whose keys they are is not known: none is taken without asking)
+        }
+        for (const Holder &holder : *holders) {
             taken.append(QJsonObject{{u"key"_s, holder.key}, {u"action"_s, holder.action}, {u"program"_s, holder.program}});
         }
         if (!changed.isEmpty() || !taken.isEmpty()) {
@@ -734,7 +743,7 @@ QJsonObject History::undo(qint64 id, bool force)
             return {{u"result"_s, u"failed"_s}};
         }
     } else if (shortcuts) {
-        if (!m_before(todo)) {
+        if (!m_before(todo, force)) {
             return {{u"result"_s, u"failed"_s}};
         }
         if (!lockAndRead()) {

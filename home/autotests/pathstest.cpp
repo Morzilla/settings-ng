@@ -510,7 +510,9 @@ private Q_SLOTS:
         path.pull(u"HDMI-A-1"_s);
         const auto changed = path.real->clone();
         named(changed, u"eDP-1"_s)->setScale(1.75);
+        QVERIFY(path.unplugged());
         path.plug(changed);
+        QVERIFY(!path.unplugged());
         path.plug(remembered);
         QCOMPARE(path.now(), u"only"_s);
     }
