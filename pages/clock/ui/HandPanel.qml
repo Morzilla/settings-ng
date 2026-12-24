@@ -19,7 +19,7 @@ ColumnLayout {
     // (the clock goes on meanwhile)
     readonly property var weighed: touched ? (kcm.now, kcm.weigh(day.typed, hour.typed)) : ({})
     readonly property bool wrong: (weighed.problem ?? "").length > 0
-    readonly property bool far: !wrong && Math.abs(weighed.seconds ?? 0) > 86400
+    readonly property bool far: !wrong && (weighed.far ?? false)
     property bool asking
 
     function t(en, it) {
@@ -34,17 +34,17 @@ ColumnLayout {
         if (!touched || wrong || !can) {
             return;
         }
-        if (far && !asking) {
-            asking = true;
-            Qt.callLater(() => no.forceActiveFocus(Qt.TabFocusReason));
-            return;
-        }
+        const sure = asking;
         asking = false;
         // (its button is off meanwhile)
         if (!day.holds) {
             hour.takeFocus();
         }
-        kcm.setTime(day.typed, hour.typed);
+        // (a large step, or no longer the one that was asked about)
+        if (kcm.setTime(day.typed, hour.typed, sure)) {
+            asking = true;
+            Qt.callLater(() => no.forceActiveFocus(Qt.TabFocusReason));
+        }
     }
     // one more touch, and it is another question
     onWeighedChanged: if (!far) asking = false

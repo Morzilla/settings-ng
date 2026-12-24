@@ -263,6 +263,11 @@ private Q_SLOTS:
         }
         QCOMPARE(NgByHand::date(u"24/12/2026"_s, today, m_us, m_it).problem, u"unclear"_s);
         QCOMPARE(NgByHand::date(u"24 dicembre"_s, today, m_us, m_us).problem, u"unclear"_s);
+        // where the year comes first: a month by its name, and the year last all the same
+        const QLocale swedish(u"sv_SE"_s);
+        for (const QString &text : {u"24 dicembre 2026"_s, u"dicembre 24 2026"_s, u"24 december 2026"_s, u"2026 dicembre 24"_s, u"24/12/2026"_s, u"2026-12-24"_s}) {
+            QCOMPARE(NgByHand::date(text, today, swedish, m_it).date, eve);
+        }
     }
 
     void times_data()
@@ -322,6 +327,35 @@ private Q_SLOTS:
         // the hour that comes twice: the nearer one
         QCOMPARE(NgByHand::move({}, QTime(2, 30), utc("2026-10-25T01:20:00"), rome).milliseconds, 10 * 60 * 1000);
         QCOMPARE(NgByHand::move({}, QTime(2, 30), utc("2026-10-25T00:20:00"), rome).milliseconds, 10 * 60 * 1000);
+    }
+
+    // what is asked about is real time, and only that very step may be sent
+    void farMoves()
+    {
+        const QTimeZone rome("Europe/Rome");
+        // the same hour of the day after, the night the clocks go back: a day on the wall, and an hour more
+        const QDateTime now = utc("2026-10-24T18:00:00");
+        const auto back = NgByHand::move(QDate(2026, 10, 25), QTime(20, 0), now, rome);
+        QCOMPARE(back.wallSeconds, 86400);
+        QCOMPARE(back.milliseconds, 25 * 3600 * 1000);
+        QVERIFY(NgByHand::isFar(back));
+        // and when they go forward, an hour less
+        const auto forward = NgByHand::move(QDate(2027, 3, 28), QTime(20, 30), utc("2027-03-27T19:00:00"), rome);
+        QVERIFY(forward.wallSeconds > 86400);
+        QVERIFY(!NgByHand::isFar(forward));
+        QVERIFY(!NgByHand::isFar(NgByHand::move(QDate(2026, 12, 24), {}, utc("2026-12-23T19:00:00"), rome)));
+        QVERIFY(NgByHand::isFar(NgByHand::move(QDate(2026, 12, 20), {}, utc("2026-12-23T19:00:00"), rome)));
+
+        // a minute to answer: towards an hour that was typed there is a minute less, a date alone is as far as before
+        const QDateTime then = now.addSecs(60);
+        const auto typed = NgByHand::move(QDate(2026, 10, 25), QTime(20, 0), then, rome);
+        QVERIFY(NgByHand::isSame(back, typed, 60000, true));
+        QVERIFY(!NgByHand::isSame(back, typed, 0, true));
+        const auto date = NgByHand::move(QDate(2026, 12, 20), {}, now, rome);
+        QVERIFY(NgByHand::isSame(date, NgByHand::move(QDate(2026, 12, 20), {}, then, rome), 60000, false));
+        // the city or the clock changed meanwhile: it is another step
+        QVERIFY(!NgByHand::isSame(back, NgByHand::move(QDate(2026, 10, 25), QTime(20, 0), then, QTimeZone("Asia/Tokyo")), 60000, true));
+        QVERIFY(!NgByHand::isSame(back, NgByHand::move(QDate(2026, 10, 25), QTime(20, 0), then.addSecs(-3600), rome), 60000, true));
     }
 
     // an hour alone is the nearest one; with its date it is that one

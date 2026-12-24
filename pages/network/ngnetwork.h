@@ -49,6 +49,7 @@ class NgNetwork : public KQuickConfigModule
 
 public:
     NgNetwork(QObject *parent, const KPluginMetaData &data);
+    ~NgNetwork() override;
 
     bool running() const;
     bool wifiCard() const;
@@ -89,6 +90,8 @@ Q_SIGNALS:
     void joinFailed(const QString &name, const QString &reason);
     // something of a failed or cancelled attempt is still there: NetworkManager did not let it be taken away
     void notUndone(const QString &name);
+    // the old password of a failed or cancelled attempt could not be read, and so not put back
+    void notPutBack(const QString &name);
     void optionFailed();
     // NetworkManager did not let a port be connected (its device) or something be turned off (its active connection)
     void refused(const QString &what);
@@ -115,10 +118,12 @@ private:
         bool isNew = false;
         bool begun = false; // (NetworkManager has started on it)
         bool newPassword = false; // (of a known network)
+        bool asked = false; // (NetworkManager has been asked to connect to it)
         QString connection{};
         QString uuid{};
         QString active{};
         QVariantMap previous{}; // (its password of before)
+        QStringList tries{}; // (and those written in its place)
         int awaited = 0; // (new connections that Plasma's module has asked for and that have not appeared yet)
         QElapsedTimer since{}; // (when it was given up)
     };
@@ -131,6 +136,8 @@ private:
     void leave(const QString &active, const QString &name);
     void putBack(const QString &connection, const QString &name);
     void tidyLeftovers();
+    // the page goes: what is to be put back, or may be, is left to Unproven
+    void handOver();
     // reads the saved connection, changes it and writes it back; done(false) if it could not
     void amend(const QString &connection, const Change &change, Secrets secrets, const std::function<void(bool)> &done);
     void amendNow(const QString &connection, const Change &change, Secrets secrets, const std::function<void(bool)> &done);
@@ -146,6 +153,8 @@ private:
     QList<Attempt> m_dropped; // (given up before their connection had appeared)
     QHash<QString, Attempt> m_leftovers; // (by uuid; NetworkManager went away in the middle of them)
     QHash<QString, Attempt> m_previous; // (by connection: whose password is to be put back, unless the new one proves right)
+    QSet<QString> m_unread; // (by uuid: whose saved password is not proved, and the one before could not be read)
+    bool m_leaving = false;
     QSet<QString> m_removed; // (the connections of failed attempts, that NetworkManager takes a moment to delete)
     QHash<QString, QList<std::function<void()>>> m_amends; // (by connection; the first is being done)
     bool m_running = false;

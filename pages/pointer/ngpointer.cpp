@@ -661,7 +661,7 @@ void NgPointer::ask(const QString &kind, const QString &property, const QVariant
             noGuard();
         }
     });
-    connect(guard, &QProcess::readyReadStandardOutput, this, [this, guard, kind, property, value] {
+    connect(guard, &QProcess::readyReadStandardOutput, this, [this, guard, kind, property, value, noGuard] {
         const QByteArray said = guard->readAllStandardOutput();
         if (m_guard != guard) {
             return;
@@ -681,7 +681,15 @@ void NgPointer::ask(const QString &kind, const QString &property, const QVariant
         if (m_question.value(u"until"_s).toDouble() > 0 || !said.startsWith("ready ")) {
             return;
         }
-        m_question.insert(u"until"_s, said.mid(6).trimmed().toDouble());
+        const double until = said.mid(6).trimmed().toDouble();
+        if (until <= QDateTime::currentMSecsSinceEpoch()) {
+            // (this page stood still meanwhile, and nobody would turn it back on: it is not turned off, and there is
+            // nothing for the guard to put back, now or later)
+            noGuard();
+            guard->kill();
+            return;
+        }
+        m_question.insert(u"until"_s, until);
         Q_EMIT questionChanged();
         for (const QString &sysName : std::as_const(m_questionOf)) {
             write(sysName, kind, property, value);

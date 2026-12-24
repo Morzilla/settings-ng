@@ -92,6 +92,7 @@ Card {
             Hint {
                 color: card.page.look.text
                 text: kcm.waiting === "lid" ? card.page.t("Saved. It holds from when you open the lid.", "Salvato. Vale da quando apri il coperchio.")
+                    : kcm.waiting === "unread" ? card.page.t("Saved. It holds as soon as it is known whether the lid is open.", "Salvato. Vale appena si sa se il coperchio è aperto.")
                     : card.page.t("Saved. It holds from when %1 is done with its mode.", "Salvato. Vale da quando %1 ha finito con la sua modalità.").arg(kcm.modes.holds?.[0]?.name || card.page.t("the program", "il programma"))
             }
         }

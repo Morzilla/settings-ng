@@ -27,8 +27,12 @@ constexpr auto Pause = 250ms;
 // a hold is let go before the mode has really changed: a moment later one reads the mode that stays
 constexpr auto AfterHold = 2s;
 constexpr auto Every = 150ms;
+// UPower did not say whether the lid is closed
+constexpr auto LidAgain = 5s;
 // PowerDevil answers before the mode has changed, which takes from a tenth of a second to a few
 constexpr auto Limit = 6s;
+
+const QString NoAnswer = u"service"_s;
 
 const QString KeyboardPath = PowerSettings::Path + u"/Actions/KeyboardBrightnessControl"_s;
 const QString KeyboardInterface = PowerSettings::Service + u".Actions.KeyboardBrightnessControl"_s;
@@ -98,6 +102,16 @@ Reloader::Reloader(QObject *parent)
     m_watch.setInterval(Every);
     connect(&m_watch, &QTimer::timeout, this, &Reloader::watch);
 
+    m_askAgain.setSingleShot(true);
+    m_askAgain.setInterval(LidAgain);
+    connect(&m_askAgain, &QTimer::timeout, this, [this] {
+        if (m_running && !m_waiting.isEmpty()) {
+            m_askAgain.start(); // (busy with the other profile)
+        } else {
+            look();
+        }
+    });
+
     auto session = QDBusConnection::sessionBus();
     session.connect(PowerSettings::Service, PowerSettings::ModePath, PowerSettings::ModeInterface, u"profileHoldsChanged"_s, this, SLOT(look()));
     session.connect(PowerSettings::Service, PowerSettings::Path, PowerSettings::Service, u"profileChanged"_s, this, SLOT(profileLoaded()));
@@ -148,7 +162,7 @@ void Reloader::profileLoaded()
 {
     if (!m_waiting.isEmpty()) {
         m_waiting.clear();
-        Q_EMIT told(true);
+        Q_EMIT told({});
     }
 }
 
@@ -165,14 +179,14 @@ void Reloader::begin()
         if (!answered(reply)) {
             const QString error = reply.errorName();
             m_waiting.clear();
-            end(error.endsWith(".ServiceUnknown"_L1) || error.endsWith(".NameHasNoOwner"_L1));
+            end(error.endsWith(".ServiceUnknown"_L1) || error.endsWith(".NameHasNoOwner"_L1) ? QString() : NoAnswer);
             return;
         }
         const QString profile = text(reply);
         if (!written.contains(profile)) {
             // (not in use: it is read when the plug is moved, and nothing else happens. It asks for no more than that)
             PowerSettings::ask(this, call(u"reparseConfiguration"_s), false, [this](const QDBusMessage &reply) {
-                end(answered(reply));
+                end(answered(reply) ? QString() : NoAnswer);
             });
             return;
         }
@@ -188,7 +202,9 @@ void Reloader::begin()
                 return;
             }
             PowerSettings::ask(this, PowerSettings::getAll(u"org.freedesktop.UPower"_s, u"/org/freedesktop/UPower"_s, u"org.freedesktop.UPower"_s), true, [this, profile](const QDBusMessage &reply) {
-                if (PowerSettings::mapOf(reply).value(u"LidIsClosed"_s).toBool()) {
+                if (!answered(reply)) {
+                    waitFor(u"unread"_s, profile);
+                } else if (PowerSettings::mapOf(reply).value(u"LidIsClosed"_s).toBool()) {
                     waitFor(u"lid"_s, profile);
                 } else {
                     remember(profile);
@@ -203,7 +219,10 @@ void Reloader::waitFor(const QString &why, const QString &profile)
     PowerSettings::ask(this, call(u"reparseConfiguration"_s), false, [this, why, profile](const QDBusMessage &reply) {
         m_waiting = why;
         m_waitingProfile = profile;
-        end(answered(reply));
+        if (why == "unread"_L1) {
+            m_askAgain.start();
+        }
+        end(answered(reply) ? QString() : NoAnswer);
     });
 }
 
@@ -294,7 +313,7 @@ void Reloader::reload()
 {
     PowerSettings::ask(this, call(u"refreshStatus"_s), false, [this](const QDBusMessage &reply) {
         if (!answered(reply)) {
-            end(false);
+            end(NoAnswer);
             return;
         }
         m_limit.setRemainingTime(Limit);
@@ -307,7 +326,12 @@ void Reloader::watch()
     const bool mode = m_mode && m_mode->pending();
     const bool light = std::any_of(m_lights.cbegin(), m_lights.cend(), std::mem_fn(&Kept::pending));
     if ((m_limit.hasExpired() && m_choosing == 0) || (!mode && !light)) {
-        end(true);
+        // (one that is still as PowerDevil set it, since nobody let it be put back; or it cannot be told how it is)
+        const auto left = [](const Kept &kept) {
+            return kept.pending() && (kept.refused || kept.unread);
+        };
+        const bool failed = (m_mode && left(*m_mode)) || std::any_of(m_lights.cbegin(), m_lights.cend(), left);
+        end(failed ? u"back"_s : QString());
         return;
     }
     m_whole = [this] {
@@ -315,9 +339,16 @@ void Reloader::watch()
     };
     if (mode && m_choosing == 0) {
         part(m_mode->read, [this](const QDBusMessage &reply) {
+            const auto changed = [this](const QDBusMessage &reply) {
+                m_mode->unread = !answered(reply);
+                if (answered(reply) && m_mode->value(reply) != m_mode->set) {
+                    m_mode->refused = false; // (changed since)
+                }
+            };
+            changed(reply);
             // (not over a mode that is being asked for, nor over a program that has just asked for one)
             if (m_choosing == 0 && m_mode->pending() && m_mode->value(reply) == m_mode->set) {
-                part(modeCall(u"profileHolds"_s), [this](const QDBusMessage &reply) {
+                part(modeCall(u"profileHolds"_s), [this, changed](const QDBusMessage &reply) {
                     if (m_choosing > 0 || !m_mode->pending()) {
                         return;
                     }
@@ -326,13 +357,15 @@ void Reloader::watch()
                         return;
                     }
                     // (read once more: somebody else may have chosen another while the holds were asked for)
-                    part(m_mode->read, [this](const QDBusMessage &reply) {
+                    part(m_mode->read, [this, changed](const QDBusMessage &reply) {
+                        changed(reply);
                         if (m_choosing > 0 || !m_mode->pending() || m_mode->value(reply) != m_mode->set) {
                             return;
                         }
                         // (refused: it is tried again, as long as there is time)
                         part(m_mode->put(m_mode->before), [this](const QDBusMessage &reply) {
                             m_mode->done = answered(reply);
+                            m_mode->refused = !m_mode->done;
                         });
                     });
                 });
@@ -343,10 +376,14 @@ void Reloader::watch()
         if (m_lights[i].pending()) {
             part(m_lights[i].read, [this, i](const QDBusMessage &reply) {
                 Kept &light = m_lights[i];
+                light.unread = !answered(reply);
                 if (light.value(reply) == light.set) {
                     part(light.put(light.before), [this, i](const QDBusMessage &reply) {
                         m_lights[i].done = answered(reply);
+                        m_lights[i].refused = !m_lights[i].done;
                     });
+                } else if (answered(reply)) {
+                    light.refused = false; // (changed since)
                 }
             });
         }
@@ -357,10 +394,10 @@ void Reloader::watch()
     }
 }
 
-void Reloader::end(bool answered)
+void Reloader::end(const QString &error)
 {
     m_running = false;
-    Q_EMIT told(answered);
+    Q_EMIT told(error);
     if (!m_written.isEmpty()) {
         m_start.start(Pause);
     } else {

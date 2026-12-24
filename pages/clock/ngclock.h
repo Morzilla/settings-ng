@@ -6,12 +6,16 @@
 
 #include <KQuickConfigModule>
 
+#include <QElapsedTimer>
 #include <QPointer>
 #include <QTimeZone>
 #include <QTimer>
 #include <QVariantMap>
 #include <QWindow>
 
+#include <optional>
+
+#include "byhand.h"
 #include "timeservice.h"
 #include "written.h"
 
@@ -76,16 +80,18 @@ public:
 
     // cities, regions and countries: "id", "name", "country", "like"
     Q_INVOKABLE QVariantList find(const QString &text) const;
-    // the hour in a zone: "time", "day" (-1 yesterday, 0, 1 tomorrow), "minutes" (ahead of here; below zero: behind)
+    // the hour in a zone: "time", "day" (-1 yesterday, 0, 1 tomorrow; two at the most), "minutes" (ahead of here; below zero: behind)
     Q_INVOKABLE QVariantMap hourIn(const QString &id) const;
     // the name of the city of a zone
     Q_INVOKABLE QString cityOf(const QString &id) const;
 
     // The date and the hour by hand, empty: as they are. "problem" (see NgByHand; with "field", "date" or "time"), or
     // "day" and "time" (what the clock will show), "date" (that day as the field writes it), "seconds" (how far it goes,
-    // below zero: back)
+    // below zero: back), "far" (it is to be asked about first)
     Q_INVOKABLE QVariantMap weigh(const QString &date, const QString &time) const;
-    Q_INVOKABLE bool setTime(const QString &date, const QString &time);
+    // True if one must be asked first, and nothing has been done: a large step, unless one is "sure" of the last that was
+    // asked about and this is still the same
+    Q_INVOKABLE bool setTime(const QString &date, const QString &time, bool sure);
     // what the fields show when nothing has been typed
     Q_INVOKABLE QString dateText() const;
     Q_INVOKABLE QString timeText() const;
@@ -151,10 +157,13 @@ private:
     bool m_wantedOn = false;
     QString m_wantedZone;
     int m_looks = 0;
-    // the zone is being put back; the one there was when it was asked for
+    // the zone is being put back; the one there was when it was asked for, empty if somebody else has changed it since
     bool m_undoing = false;
     QString m_from;
     QVariantMap m_trouble;
+    // the large step that is being asked about, and since when
+    std::optional<NgByHand::Move> m_asked;
+    QElapsedTimer m_askedSince;
     // the zones there were before each change made here, and the one that the last left
     QStringList m_before;
     QString m_left;

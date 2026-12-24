@@ -15,6 +15,7 @@ namespace
 constexpr int FirstYear = 2000;
 constexpr int LastYear = 2099;
 constexpr int HalfDay = 12 * 3600;
+constexpr qint64 OneDay = 86400 * 1000;
 
 // the order in which the locale writes the three: "dMy", "Mdy", "yMd"
 QString orderOf(const QLocale &locale)
@@ -101,7 +102,7 @@ NgByHand::Typed NgByHand::date(const QString &text, const QDate &today, const QL
     } else if (numbers.size() < order.size()) {
         order.remove(u'y');
     } else if (!numbers.isEmpty() && order.startsWith(u'y') && numbers.last().size() == 4) {
-        order = u"dMy"_s;
+        order = named > 0 ? u"dy"_s : u"dMy"_s;
     }
     if (numbers.size() != order.size()) {
         return {u"unclear"_s, {}, {}};
@@ -188,4 +189,15 @@ NgByHand::Move NgByHand::move(const std::optional<QDate> &date, const std::optio
     move.wall = QDateTime(day, hour, QTimeZone::UTC);
     move.wallSeconds = QDateTime(here.date(), here.time(), QTimeZone::UTC).msecsTo(move.wall) / 1000;
     return move;
+}
+
+bool NgByHand::isFar(const Move &move)
+{
+    return std::abs(move.milliseconds) > OneDay;
+}
+
+bool NgByHand::isSame(const Move &asked, const Move &now, qint64 ago, bool fixed)
+{
+    constexpr qint64 slack = 2000;
+    return std::abs(asked.milliseconds - (fixed ? ago : 0) - now.milliseconds) <= slack;
 }
