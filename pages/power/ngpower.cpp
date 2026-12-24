@@ -101,7 +101,8 @@ NgPower::NgPower(QObject *parent, const KPluginMetaData &data)
     m_gone.setInterval(5000); // (if nothing comes by then, the limit is really set elsewhere too)
     connect(&m_gone, &QTimer::timeout, this, &NgPower::stopChanged);
     connect(Reloader::self(), &Reloader::told, this, [this](const QString &error) {
-        if (!error.isEmpty()) {
+        // (a choice made meanwhile that was not saved is the worse news)
+        if (!error.isEmpty() && m_error != "write"_L1) {
             m_error = error;
         }
         Q_EMIT changed();

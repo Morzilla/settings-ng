@@ -123,6 +123,7 @@ private:
         QString uuid{};
         QString active{};
         QVariantMap previous{}; // (its password of before)
+        QStringList tries{}; // (and those written in its place)
         int awaited = 0; // (new connections that Plasma's module has asked for and that have not appeared yet)
         QElapsedTimer since{}; // (when it was given up)
     };

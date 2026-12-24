@@ -24,14 +24,15 @@ public:
     struct Password {
         QString uuid{}; // (of the saved connection)
         QVariantMap previous{};
+        QStringList tries{}; // (the passwords that have been written in its place)
         bool tried = false; // (NetworkManager has been asked to connect with the new one)
         QString active{}; // (the attempt, if it is known already)
     };
     static Unproven *self();
 
     void keep(const Password &password);
-    // the page tries that network again, and looks after it itself: the password of before, empty if none was kept
-    QVariantMap take(const QString &uuid);
+    // the page tries that network again, and looks after it itself: what was kept, empty if nothing was
+    Password take(const QString &uuid);
     // the program is about to end
     void finish();
 
@@ -40,6 +41,8 @@ public:
     static Verdict verdict(NetworkManager::ActiveConnection::State attempt, NetworkManager::Device::State card, NetworkManager::Device::StateChangeReason reason);
 
 Q_SIGNALS:
+    // the program is about to end: who has something to keep says so now
+    void ending();
     // (inside)
     void idle();
 
@@ -58,6 +61,7 @@ private:
     void look();
     Verdict follow(Kept &kept) const;
     void putBack(const QString &uuid, const QString &path);
+    void write(const QString &uuid, quint64 id, const QString &path);
     // the answer to a question about the one with this number, if it is still kept
     Kept *still(const QString &uuid, quint64 id);
     void written(const QString &uuid, quint64 id, bool done);

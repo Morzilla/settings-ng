@@ -24,7 +24,26 @@ ColumnLayout {
     property string told
     readonly property string text: field.text.trim()
     // (looked for by its hour, "UTC+1", a city may come or go when the clocks change)
-    readonly property var found: text.length > 0 ? (kcm.minute, kcm.find(text)) : []
+    // (not while the keyboard is in the list: the row one is about to choose would become another)
+    readonly property var found: text.length > 0 ? (hours, kcm.find(text)) : []
+    property int hours: 0
+
+    Connections {
+        target: kcm
+        function onMinuteChanged() {
+            if (!panel.inList()) {
+                ++panel.hours;
+            }
+        }
+    }
+    function inList() {
+        for (let i = 0; i < list.count; ++i) {
+            if (list.itemAt(i)?.activeFocus) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     function t(en, it) {
         return page.t(en, it);
@@ -35,10 +54,7 @@ ColumnLayout {
         if (text !== sought) {
             return false;
         }
-        let inside = field.activeFocus;
-        for (let i = 0; i < list.count; ++i) {
-            inside = inside || list.itemAt(i).activeFocus;
-        }
+        const inside = field.activeFocus || inList();
         field.clear();
         return inside;
     }

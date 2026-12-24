@@ -104,7 +104,13 @@ Reloader::Reloader(QObject *parent)
 
     m_askAgain.setSingleShot(true);
     m_askAgain.setInterval(LidAgain);
-    connect(&m_askAgain, &QTimer::timeout, this, &Reloader::look);
+    connect(&m_askAgain, &QTimer::timeout, this, [this] {
+        if (m_running && !m_waiting.isEmpty()) {
+            m_askAgain.start(); // (busy with the other profile)
+        } else {
+            look();
+        }
+    });
 
     auto session = QDBusConnection::sessionBus();
     session.connect(PowerSettings::Service, PowerSettings::ModePath, PowerSettings::ModeInterface, u"profileHoldsChanged"_s, this, SLOT(look()));
@@ -320,9 +326,9 @@ void Reloader::watch()
     const bool mode = m_mode && m_mode->pending();
     const bool light = std::any_of(m_lights.cbegin(), m_lights.cend(), std::mem_fn(&Kept::pending));
     if ((m_limit.hasExpired() && m_choosing == 0) || (!mode && !light)) {
-        // (one that is still as PowerDevil set it, since nobody let it be put back)
+        // (one that is still as PowerDevil set it, since nobody let it be put back; or it cannot be told how it is)
         const auto left = [](const Kept &kept) {
-            return kept.pending() && kept.refused;
+            return kept.pending() && (kept.refused || kept.unread);
         };
         const bool failed = (m_mode && left(*m_mode)) || std::any_of(m_lights.cbegin(), m_lights.cend(), left);
         end(failed ? u"back"_s : QString());
@@ -333,12 +339,16 @@ void Reloader::watch()
     };
     if (mode && m_choosing == 0) {
         part(m_mode->read, [this](const QDBusMessage &reply) {
-            if (answered(reply) && m_mode->value(reply) != m_mode->set) {
-                m_mode->refused = false; // (changed since)
-            }
+            const auto changed = [this](const QDBusMessage &reply) {
+                m_mode->unread = !answered(reply);
+                if (answered(reply) && m_mode->value(reply) != m_mode->set) {
+                    m_mode->refused = false; // (changed since)
+                }
+            };
+            changed(reply);
             // (not over a mode that is being asked for, nor over a program that has just asked for one)
             if (m_choosing == 0 && m_mode->pending() && m_mode->value(reply) == m_mode->set) {
-                part(modeCall(u"profileHolds"_s), [this](const QDBusMessage &reply) {
+                part(modeCall(u"profileHolds"_s), [this, changed](const QDBusMessage &reply) {
                     if (m_choosing > 0 || !m_mode->pending()) {
                         return;
                     }
@@ -347,7 +357,8 @@ void Reloader::watch()
                         return;
                     }
                     // (read once more: somebody else may have chosen another while the holds were asked for)
-                    part(m_mode->read, [this](const QDBusMessage &reply) {
+                    part(m_mode->read, [this, changed](const QDBusMessage &reply) {
+                        changed(reply);
                         if (m_choosing > 0 || !m_mode->pending() || m_mode->value(reply) != m_mode->set) {
                             return;
                         }
@@ -365,6 +376,7 @@ void Reloader::watch()
         if (m_lights[i].pending()) {
             part(m_lights[i].read, [this, i](const QDBusMessage &reply) {
                 Kept &light = m_lights[i];
+                light.unread = !answered(reply);
                 if (light.value(reply) == light.set) {
                     part(light.put(light.before), [this, i](const QDBusMessage &reply) {
                         m_lights[i].done = answered(reply);

@@ -259,12 +259,8 @@ NgNetwork::NgNetwork(QObject *parent, const KPluginMetaData &data)
     connect(notifier, &NM::Notifier::primaryConnectionChanged, this, &NgNetwork::later);
     connect(NM::settingsNotifier(), &NM::SettingsNotifier::connectionAdded, this, &NgNetwork::savedAdded);
     connect(NM::settingsNotifier(), &NM::SettingsNotifier::connectionRemoved, this, &NgNetwork::later);
-    // (first of all, for it to be told of the end of the program too)
-    Unproven::self();
-    connect(qApp, &QCoreApplication::aboutToQuit, this, [this] {
-        handOver();
-        Unproven::self()->finish();
-    });
+    // (the program ends: it waits, once, for what every page hands over)
+    connect(Unproven::self(), &Unproven::ending, this, &NgNetwork::handOver);
     read();
 }
 
@@ -278,11 +274,11 @@ void NgNetwork::handOver()
     m_leaving = true;
     for (auto it = m_previous.cbegin(); it != m_previous.cend(); ++it) {
         const bool current = m_attempt.newPassword && m_attempt.connection == it.key();
-        Unproven::self()->keep({.uuid = it->uuid, .previous = it->previous, .tried = current && m_attempt.asked, .active = current ? m_attempt.active : QString()});
+        Unproven::self()->keep({.uuid = it->uuid, .previous = it->previous, .tries = it->tries, .tried = current && m_attempt.asked, .active = current ? m_attempt.active : QString()});
     }
     for (const Attempt &left : std::as_const(m_leftovers)) {
         if (!left.isNew) {
-            Unproven::self()->keep({.uuid = left.uuid, .previous = left.previous});
+            Unproven::self()->keep({.uuid = left.uuid, .previous = left.previous, .tries = left.tries});
         }
     }
     m_previous.clear();
@@ -848,6 +844,11 @@ void NgNetwork::joinSaved(const QString &name, const QString &connection, const 
 {
     const auto saved = NM::findConnection(connection);
     begin({.name = name, .device = device, .connection = connection, .uuid = saved ? saved->uuid() : QString()});
+    // (left with the page while it was being tried: the page follows it again, also when it is tried as it is saved)
+    if (const auto kept = Unproven::self()->take(m_attempt.uuid); !kept.previous.isEmpty()) {
+        m_previous[connection] = {.name = name, .uuid = m_attempt.uuid, .previous = kept.previous, .tries = kept.tries};
+        m_attempt.newPassword = true;
+    }
     if (password.isEmpty()) {
         activate(accessPoint);
         return;
@@ -855,10 +856,6 @@ void NgNetwork::joinSaved(const QString &name, const QString &connection, const 
     const bool wep = saved && wifiSetting(saved->settings()) && NM::securityTypeFromConnectionSetting(saved->settings()) == NM::StaticWep;
     const QString key = wep ? u"wep-key0"_s : u"psk"_s;
     m_attempt.newPassword = true;
-    // (left with the page while it was being tried)
-    if (const QVariantMap kept = Unproven::self()->take(m_attempt.uuid); !kept.isEmpty()) {
-        m_previous[connection] = {.name = name, .uuid = m_attempt.uuid, .previous = kept};
-    }
     const auto unread = std::make_shared<bool>(false);
     const auto change = [this, attempt = m_attempt, key, password, unread](NMVariantMapMap &settings, const QVariantMap &before) {
         if (m_attempt.id != attempt.id) {
@@ -872,6 +869,9 @@ void NgNetwork::joinSaved(const QString &name, const QString &connection, const 
             *unread = true;
         } else if (old != password) {
             m_previous[attempt.connection] = {.name = attempt.name, .uuid = attempt.uuid, .previous = {{key, old}}};
+        }
+        if (const auto kept = m_previous.find(attempt.connection); kept != m_previous.end()) {
+            kept->tries.append(password);
         }
         settings[WifiSecurity][key] = password;
         return true;

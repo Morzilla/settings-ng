@@ -28,6 +28,8 @@ public:
     QString mode = u"performance"_s;
     QString modeOfProfile; // (what a reload sets)
     bool refuses = false; // (a mode)
+    bool mute = false; // (no mode is told after a reload)
+    bool muted = false;
     bool lidSpeaks = true;
     bool lidClosed = false;
     int reloads = 0;
@@ -42,6 +44,9 @@ public:
         if (method == "GetAll"_L1) {
             return connection.send(lidSpeaks ? message.createReply(QVariantMap{{u"LidIsClosed"_s, lidClosed}}) : message.createErrorReply(u"org.freedesktop.DBus.Error.Failed"_s, u"no"_s));
         }
+        if (method == "currentProfile"_L1 && muted && message.path() == PowerSettings::ModePath) {
+            return connection.send(message.createErrorReply(u"org.freedesktop.DBus.Error.Failed"_s, u"no"_s));
+        }
         if (method == "currentProfile"_L1) {
             return connection.send(message.createReply(message.path() == PowerSettings::ModePath ? mode : u"AC"_s));
         }
@@ -55,6 +60,7 @@ public:
             mode = message.arguments().first().toString();
         } else if (method == "refreshStatus"_L1) {
             ++reloads;
+            muted = mute;
             if (!modeOfProfile.isEmpty()) {
                 mode = modeOfProfile;
             }
@@ -126,6 +132,14 @@ private Q_SLOTS:
         QCOMPARE(told.takeFirst().first().toString(), u"back"_s);
         QCOMPARE(m_fake.mode, u"power-saver"_s);
         m_fake.refuses = false;
+
+        // (and when nobody tells how it is now)
+        m_fake.mode = u"performance"_s;
+        m_fake.mute = true;
+        Reloader::self()->written(u"AC"_s);
+        QTRY_COMPARE_WITH_TIMEOUT(told.size(), 1, 10000);
+        QCOMPARE(told.takeFirst().first().toString(), u"back"_s);
+        m_fake.mute = m_fake.muted = false;
     }
 
     // PowerDevil that changes nothing is no failure: there was nothing to put back
@@ -151,6 +165,11 @@ private Q_SLOTS:
         QCOMPARE(told.takeFirst().first().toString(), QString());
         QCOMPARE(Reloader::self()->waiting(), u"unread"_s);
         QCOMPARE(m_fake.reloads, before);
+        // (the other profile is changed again and again, and the lid is asked about all the same)
+        for (int i = 0; i < 12; ++i) {
+            Reloader::self()->written(u"Battery"_s);
+            QTest::qWait(400);
+        }
         // (closed: as always)
         m_fake.lidSpeaks = true;
         m_fake.lidClosed = true;

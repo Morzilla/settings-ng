@@ -23,7 +23,7 @@ NgPage {
     // the network whose attempt could not be undone
     property string stuck
     // the network whose old password could not be read, and so is not back
-    property string unread
+    property var unread: [] // (the names of the networks)
     // the active connection that a code to share has been asked for
     property string sharing
     // what NetworkManager did not let one do: a port's device, or the active connection that stays on
@@ -86,7 +86,7 @@ NgPage {
         failed = "";
         failure = "";
         stuck = "";
-        unread = "";
+        unread = unread.filter(name => name !== network.name);
         if (network.known) {
             kcm.joinSaved(network.name, network.connection, network.device, network.accessPoint, password);
         } else {
@@ -100,6 +100,7 @@ NgPage {
     Connections {
         target: kcm
         function onJoined(name) {
+            root.unread = root.unread.filter(other => other !== name);
             if (root.opened === name) {
                 root.opened = "";
             }
@@ -116,7 +117,7 @@ NgPage {
             root.stuck = name;
         }
         function onNotPutBack(name) {
-            root.unread = name;
+            root.unread = root.unread.filter(other => other !== name).concat([name]);
         }
         function onRefused(what) {
             root.refused = what;
@@ -259,8 +260,8 @@ NgPage {
                 visible: root.unread.length > 0 && kcm.running
                 tint: root.look.bad
                 text: root.t("The password that was saved for “%1” could not be read, so it could not be put back: to connect, type the right one.",
-                             "La password salvata per «%1» non si è potuta leggere, quindi non si è potuta rimettere: per collegarti scrivi quella giusta.").arg(root.unread)
-                QQC2.Button { text: root.t("Close", "Chiudi"); onClicked: root.unread = "" }
+                             "La password salvata per «%1» non si è potuta leggere, quindi non si è potuta rimettere: per collegarti scrivi quella giusta.").arg(root.unread[0] ?? "")
+                QQC2.Button { text: root.t("Close", "Chiudi"); onClicked: root.unread = root.unread.slice(1) }
             }
             ColumnLayout {
                 id: nets

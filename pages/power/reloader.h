@@ -57,6 +57,7 @@ private:
         std::function<QDBusMessage(const QString &)> put;
         bool done = false;
         bool refused = false; // (the last time it was put back)
+        bool unread = false; // (the last time it was asked for)
         bool pending() const
         {
             return !done && !before.isEmpty() && before != set;

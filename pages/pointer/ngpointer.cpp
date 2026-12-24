@@ -683,7 +683,10 @@ void NgPointer::ask(const QString &kind, const QString &property, const QVariant
         }
         const double until = said.mid(6).trimmed().toDouble();
         if (until <= QDateTime::currentMSecsSinceEpoch()) {
-            noGuard(); // (this page stood still meanwhile, and nobody would turn it back on: it is not turned off)
+            // (this page stood still meanwhile, and nobody would turn it back on: it is not turned off, and there is
+            // nothing for the guard to put back, now or later)
+            noGuard();
+            guard->kill();
             return;
         }
         m_question.insert(u"until"_s, until);

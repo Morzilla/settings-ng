@@ -34,6 +34,8 @@ constexpr auto Limit = 100s;
 // nobody sees a program that is ending: a right password has proved so by then
 constexpr auto AtTheEnd = 15s;
 
+const QString Security = u"802-11-wireless-security"_s;
+
 QDBusPendingCall ask(const QString &path, const QString &method, const QVariantList &arguments = {})
 {
     auto message = QDBusMessage::createMethodCall(u"org.freedesktop.NetworkManager"_s, path, u"org.freedesktop.NetworkManager.Settings.Connection"_s, method);
@@ -73,13 +75,14 @@ void Unproven::keep(const Password &password)
     look();
 }
 
-QVariantMap Unproven::take(const QString &uuid)
+Unproven::Password Unproven::take(const QString &uuid)
 {
-    return m_kept.take(uuid).password.previous;
+    return m_kept.take(uuid).password;
 }
 
 void Unproven::finish()
 {
+    Q_EMIT ending();
     if (m_kept.isEmpty()) {
         return;
     }
@@ -179,6 +182,32 @@ void Unproven::putBack(const QString &uuid, const QString &path)
 {
     m_kept[uuid].writing = true;
     const quint64 id = m_kept[uuid].id;
+    // (somebody else may have written another password meanwhile: that one stays. If it cannot be read, it is ours)
+    auto *secrets = new QDBusPendingCallWatcher(ask(path, u"GetSecrets"_s, {Security}), this);
+    connect(secrets, &QDBusPendingCallWatcher::finished, this, [this, uuid, id, path, secrets] {
+        secrets->deleteLater();
+        const QDBusPendingReply<NMVariantMapMap> reply = *secrets;
+        const Kept *kept = still(uuid, id);
+        if (!kept) {
+            return; // (tried again meanwhile)
+        }
+        const QVariantMap now = reply.isError() ? QVariantMap() : reply.value().value(Security);
+        const QStringList keys = kept->password.previous.keys();
+        const bool others = !kept->password.tries.isEmpty() && std::any_of(keys.cbegin(), keys.cend(), [&](const QString &key) {
+            // (the old one is still there while ours is on its way: it is written once more, after it)
+            const QString its = now.value(key).toString();
+            return !its.isEmpty() && its != kept->password.previous.value(key).toString() && !kept->password.tries.contains(its);
+        });
+        if (others) {
+            written(uuid, id, true);
+        } else {
+            write(uuid, id, path);
+        }
+    });
+}
+
+void Unproven::write(const QString &uuid, quint64 id, const QString &path)
+{
     auto *reading = new QDBusPendingCallWatcher(ask(path, u"GetSettings"_s), this);
     connect(reading, &QDBusPendingCallWatcher::finished, this, [this, uuid, id, path, reading] {
         reading->deleteLater();
@@ -192,7 +221,7 @@ void Unproven::putBack(const QString &uuid, const QString &path)
             return;
         }
         NMVariantMapMap settings = reply.value();
-        settings[u"802-11-wireless-security"_s].insert(kept->password.previous);
+        settings[Security].insert(kept->password.previous);
         constexpr uint toDisk = 0x1;
         constexpr uint noAutoconnect = 0x20;
         auto *writing = new QDBusPendingCallWatcher(ask(path, u"Update2"_s, {QVariant::fromValue(settings), toDisk | noAutoconnect, QVariantMap()}), this);
