@@ -1,29 +1,34 @@
 # SPDX-License-Identifier: CC0-1.0
-%global commit      7eb3c96b27d43981564bff5b8aa5561a535faf23
+%global commit      3b834ff0cc00255e8d40b65aed0d86e504e2f80c
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612220015
+%global snapdate    202612241222
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 
 # Settings NG is a program of its own (ng-settings), beside the system's System Settings, which it leaves as it is.
-# Its own pages (the home, Look, Wi-Fi & networks, Bluetooth, Keyboard, Mouse & touchpad, Power & battery, Night light, Screen lock, Notifications, Default apps, Accessibility, Date & time, Devices & volumes, Screens, Check-up) are in a plugin folder of its own, which the program adds to
-# its plugin path: the system's System Settings does not list them.
+# Its own pages (the home, the look, the network, the sound and so on) are in a plugin folder of its own, which the
+# program adds to its plugin path: the system's System Settings does not list them.
 %global ngplugins   %{_libdir}/ng-settings/plugins
+
+# The program uses private parts of Qt (a header of its windows', to open where it was left, and what registers its QML
+# types), so the package requires the Qt minor version it was built with. When a Fedora moves to a new one, the same
+# sources are built again with the macro qtbuilt set to ".qt6.13" before this spec. It must be a fixed text: a value
+# read from the build root changes the source package's name between mock's two passes and the build fails.
 
 Name:           settings-ng
 Version:        6.8.4^%{snapdate}git%{shortcommit}
-Release:        1%{?dist}
+Release:        1%{?qtbuilt}%{?dist}
 Summary:        KDE's System Settings reorganised for the NG desktop
-License:        GPL-2.0-or-later AND LGPL-2.0-only AND GPL-2.0-only
+License:        GPL-2.0-or-later AND LGPL-2.0-only AND (GPL-2.0-only OR GPL-3.0-only)
 URL:            https://github.com/Morzilla/settings-ng
 Source0:        %{url}/archive/%{commit}/settings-ng-%{shortcommit}.tar.gz
 
 BuildRequires:  cmake >= 3.16
 BuildRequires:  gcc-c++
-BuildRequires:  extra-cmake-modules
-BuildRequires:  qt6-qtbase-devel
+BuildRequires:  extra-cmake-modules >= 6.30
+BuildRequires:  qt6-qtbase-devel >= 6.11
 BuildRequires:  qt6-qtbase-private-devel
 BuildRequires:  qt6-qtdeclarative-devel
-BuildRequires:  cmake(KF6Auth)
+BuildRequires:  cmake(KF6Auth) >= 6.30
 BuildRequires:  cmake(KF6Crash)
 BuildRequires:  cmake(KF6ItemViews)
 BuildRequires:  cmake(KF6ItemModels)
@@ -45,15 +50,16 @@ BuildRequires:  cmake(KF6Runner)
 BuildRequires:  cmake(KF6ColorScheme)
 BuildRequires:  cmake(KF6CoreAddons)
 BuildRequires:  cmake(KF6NetworkManagerQt)
-BuildRequires:  cmake(KNightTime)
-BuildRequires:  cmake(PlasmaActivities)
-BuildRequires:  cmake(PlasmaActivitiesStats)
-BuildRequires:  cmake(KF6Screen)
+BuildRequires:  cmake(KNightTime) >= 6.8
+BuildRequires:  cmake(PlasmaActivities) >= 6.8
+BuildRequires:  cmake(PlasmaActivitiesStats) >= 6.8
+BuildRequires:  cmake(KF6Screen) >= 6.8
 BuildRequires:  cmake(PlasmaQuick)
 BuildRequires:  pkgconfig(xkbcommon) >= 1.10
 BuildRequires:  pkgconfig(xkbregistry)
 BuildRequires:  pkgconfig(libcanberra)
 BuildRequires:  pkgconfig(icu-i18n)
+BuildRequires:  desktop-file-utils
 BuildRequires:  systemd-rpm-macros
 # (what its pages use at run time: Plasma's audio and network modules, Bluetooth, the power data, the screens)
 Requires:       plasma-pa
@@ -66,7 +72,7 @@ Requires:       kf6-bluez-qt
 # (plasma-apply-lookandfeel and plasma-apply-colorscheme, which apply the themes and the colours)
 # (and KDE's pages for the night light, the hours of day and night and the notifications, one click away from ours, and
 # the panel that shows the notifications)
-Requires:       plasma-workspace
+Requires:       plasma-workspace >= 6.8
 # (its session: what starts by itself, what opens again and the question before leaving, with KDE's page for the first)
 # (the service that says when day and night come)
 Requires:       knighttime
@@ -96,9 +102,21 @@ Requires:       powerdevil
 # (the screen lock, and KDE's page for its picture and its keys)
 Requires:       kscreenlocker
 Requires:       upower
-Requires:       plasma5support
 Requires:       kscreen
-Requires:       kf6-kcmutils
+# (and the command that sets the screens)
+Requires:       libkscreen
+# (the pages' controls and lists)
+Requires:       kf6-kcmutils >= 6.30
+Requires:       kf6-kirigami >= 6.30
+Requires:       kf6-qqc2-desktop-style
+Requires:       kf6-kitemmodels
+# (System Settings, which stays the desktop's own: its catalogue has the translations of the texts the two share.
+# Info Center's pages are under "About this system"; Discover and Filelight answer to what the home page and Check-up
+# find: without them it does not offer them)
+Recommends:     plasma-systemsettings
+Recommends:     kinfocenter
+Recommends:     plasma-discover
+Recommends:     filelight
 Enhances:       breeze-ng
 
 %description
@@ -143,6 +161,9 @@ test -x %{buildroot}%{_libexecdir}/ng-settings-access-guard
 # (the launchers KDE's build makes for each page would open them in the system's System Settings)
 rm -f %{buildroot}%{_datadir}/applications/kcm_ng*.desktop
 
+%check
+desktop-file-validate %{buildroot}%{_datadir}/applications/org.ng.settings.desktop
+
 # The history's service is the user's to switch on, from the page: no preset, no %%systemd_user_post, which could enable
 # it. At the removal of the package its link is taken away, and after an update it is restarted where it runs.
 %preun
@@ -165,5 +186,5 @@ rm -f %{buildroot}%{_datadir}/applications/kcm_ng*.desktop
 %{_userunitdir}/ng-settings-history.service
 
 %changelog
-* Tue Dec 22 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.8.4^202612220015git7eb3c96-1
+* Thu Dec 24 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.8.4^202612241222git3b834ff-1
 - First package
