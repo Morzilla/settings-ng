@@ -53,7 +53,9 @@ QList<Theme> themes()
             seen.append(id);
             // (what the user has of a theme goes on top of the system's)
             KConfig config{QString()};
-            config.addConfigSources(QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, "sounds/%1/index.theme"_L1.arg(id)));
+            QStringList files = QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, "sounds/%1/index.theme"_L1.arg(id));
+            std::ranges::reverse(files); // (the last one holds)
+            config.addConfigSources(files);
             const KConfigGroup says = config.group(u"Sound Theme"_s);
             if (says.exists() && !says.readEntry("Hidden", false)) {
                 all.append({.id = id, .name = says.readEntry("Name", id), .example = says.readEntry("Example", QString())});

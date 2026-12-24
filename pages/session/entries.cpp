@@ -135,6 +135,12 @@ QString iconName(const QString &icon, const KService::Ptr &app, bool script)
     return app && !app->icon().isEmpty() ? app->icon() : script ? u"application-x-executable-script"_s : u"application-x-executable"_s;
 }
 
+// (Plasma tells the command what its launcher says: behind a wait it would be lost. systemd never tells it)
+bool canWait(const QString &exec)
+{
+    return delayed(exec, 1).has_value() && (withSystemd() || !saysOfItself(exec));
+}
+
 Entry read(const QString &id, const QString &path, const QString &base, Apps &apps)
 {
     Entry entry{.id = id, .path = path, .base = base, .name = {}, .line = {}, .icon = {}, .exec = {}, .app = {}, .flatpak = {}, .problem = {}, .detail = {}, .loss = {}};
@@ -163,7 +169,7 @@ Entry read(const QString &id, const QString &path, const QString &base, Apps &ap
     }
     const Program program = programOf(entry.exec);
     entry.flatpak = program.flatpak;
-    entry.waits = entry.own() && !file.isImmutable(Main, Exec) && delayed(entry.exec, 1).has_value();
+    entry.waits = entry.own() && !file.isImmutable(Main, Exec) && canWait(entry.exec);
 
     // whose it is
     const KService::Ptr app = apps.of(id, program);
@@ -244,20 +250,22 @@ QByteArray textAt(const QString &path)
 }
 
 // The user's file in place of a system's one that starts: does it do nothing but turn it off? Marked as such, or just
-// that; or it would not start by itself either ("Hidden=true" alone is a usual way, and so is an empty file)
+// that ("Hidden=true" alone is a usual way, and so is an empty file). A command of the user's whose program is not there
+// now is still the user's
 bool onlyTurnsOff(const Entry &users)
 {
     ConfigFile file(users.path);
-    if (users.on) {
+    if (users.on || users.problem == "nothing"_L1) {
         return users.problem == "nothing"_L1;
     }
-    return !users.problem.isEmpty() || (file.load() && yes(file, OnlyOff)) || textAt(users.path) == turnedOff(users.base, false);
+    return (file.load() && yes(file, OnlyOff)) || textAt(users.path) == turnedOff(users.base, false);
 }
 
-bool change(const QString &path, Shape after, Steps &done)
+// "seen": how the file was when it was read, as what is written comes from that
+bool change(const QString &path, Shape after, Steps &done, const Shape *seen = nullptr)
 {
     Step step{.path = path, .before = shapeOf(path), .after = {}};
-    if (step.before.kind == Shape::Other) {
+    if (step.before.kind == Shape::Other || (seen && !step.before.same(*seen))) {
         return false;
     }
     if (step.before.kind == Shape::File && after.kind == Shape::File && after.permissions == Shape().permissions) {
@@ -271,12 +279,16 @@ bool change(const QString &path, Shape after, Steps &done)
     return true;
 }
 
-bool writeText(const QString &path, const QByteArray &text, Steps &done)
+// "from": the file it is a copy of; who may not read that one may not read this one either
+bool writeText(const QString &path, const QByteArray &text, Steps &done, const Shape *seen = nullptr, const QString &from = {})
 {
     Shape shape;
     shape.kind = Shape::File;
     shape.bytes = text;
-    return change(path, shape, done);
+    if (const Shape its = from.isEmpty() ? Shape() : rightsOf(from); its.kind == Shape::Rights) {
+        shape.permissions = (shape.permissions & its.permissions) | QFile::ReadOwner | QFile::WriteOwner;
+    }
+    return change(path, shape, done, seen);
 }
 
 QString freeName(const QString &wanted)
@@ -402,23 +414,28 @@ bool turn(const Entry &entry, bool on, Steps &done)
     if (!entry.own() && entry.path == entry.base) {
         // (the system's file stays: a copy that says "off" holds in its place)
         const QByteArray text = turnedOff(entry.base, true);
-        return on || (!text.isEmpty() && writeText(users, text, done));
+        const Shape none;
+        return on || (!text.isEmpty() && writeText(users, text, done, &none, entry.base));
     }
     if (entry.onlyOff) {
         return !on || change(users, {}, done);
     }
+    const QString to = writtenAt(entry.path);
+    const Shape seen = shapeOf(to);
     ConfigFile file(entry.path);
     if (!file.load() || file.isImmutable(Main, Hidden)) {
         return false;
     }
     file.setValue(Main, Hidden, on ? Value() : plain(u"true"_s));
-    return writeText(writtenAt(entry.path), file.text(), done);
+    return writeText(to, file.text(), done, &seen, seen.kind == Shape::Link ? entry.path : QString());
 }
 
 bool setWait(const Entry &entry, int seconds, Steps &done)
 {
+    const QString to = writtenAt(entry.path);
+    const Shape seen = shapeOf(to);
     ConfigFile file(entry.path);
-    if (!entry.own() || !file.load() || file.isImmutable(Main, Exec)) {
+    if (!entry.own() || !file.load() || file.isImmutable(Main, Exec) || (seconds > 0 && !canWait(entry.exec))) {
         return false;
     }
     const Value before = entry.wait > 0 ? file.value(Main, Kept) : file.value(Main, Exec);
@@ -435,7 +452,7 @@ bool setWait(const Entry &entry, int seconds, Steps &done)
         file.setValue(Main, Kept, {});
         file.setValue(Main, Wait, {});
     }
-    return writeText(writtenAt(entry.path), file.text(), done);
+    return writeText(to, file.text(), done, &seen, seen.kind == Shape::Link ? entry.path : QString());
 }
 
 bool remove(const Entry &entry, Steps &done)
@@ -468,7 +485,7 @@ bool addLauncher(const QString &launcher, QString &id, Steps &done)
     }
     file.setValue(Main, Hidden, {});
     id = freeName(QFileInfo(launcher).completeBaseName());
-    return writeText(folder() + u'/' + id + ".desktop"_L1, file.text(), done);
+    return writeText(folder() + u'/' + id + ".desktop"_L1, file.text(), done, nullptr, launcher);
 }
 
 bool addCommand(const QString &name, const QString &exec, const QString &script, QString &id, Steps &done)

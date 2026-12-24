@@ -40,6 +40,8 @@ enum class Runs {
 };
 Runs runs(const QString &path);
 
+// it is told what its launcher says (its name, its icon, its file): Plasma puts them in, systemd leaves them out
+bool saysOfItself(const QString &exec);
 // The same command some seconds later. Nothing: it cannot be said in a line that all read alike
 std::optional<QString> delayed(const QString &exec, int seconds);
 

@@ -10,6 +10,8 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <algorithm>
+
 using namespace Qt::StringLiterals;
 using namespace NgSounds;
 
@@ -57,10 +59,23 @@ private Q_SLOTS:
         put(u"XDG_DATA_HOME/sounds/mine/index.theme"_s, "[Sound Theme]\nComment=No name\n");
         const QList<Theme> all = themes();
         QCOMPARE(all.size(), 3);
-        QCOMPARE(all.at(0).id, u"mine"_s);
-        QCOMPARE(all.at(0).name, u"mine"_s);
-        QCOMPARE(all.at(1).example, u"hoof"_s);
+        const auto of = [&all](const QString &id) {
+            const auto found = std::ranges::find(all, id, &Theme::id);
+            return found != all.cend() ? *found : Theme();
+        };
+        QCOMPARE(of(u"mine"_s).name, u"mine"_s);
+        QCOMPARE(of(u"zebra"_s).example, u"hoof"_s);
+        // (the plain one last, whatever the language; how names are ordered hangs on it)
         QCOMPARE(all.at(2).id, u"freedesktop"_s);
+    }
+    void onTopOfTheSystems()
+    {
+        put(u"XDG_DATA_HOME/sounds/zebra/index.theme"_s, "[Sound Theme]\nName=My zebra\n");
+        const QList<Theme> all = themes();
+        const auto zebra = std::ranges::find(all, u"zebra"_s, &Theme::id);
+        QVERIFY(zebra != all.cend());
+        QCOMPARE(zebra->name, u"My zebra"_s);
+        QCOMPARE(zebra->example, u"hoof"_s);
     }
     void writing()
     {

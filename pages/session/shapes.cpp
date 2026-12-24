@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <sys/stat.h>
 #include <unistd.h>
 
 using namespace Qt::StringLiterals;
@@ -20,7 +21,7 @@ namespace NgSession
 bool Shape::same(const Shape &other) const
 {
     return kind == other.kind && (kind != File || (bytes == other.bytes && permissions == other.permissions)) && (kind != Link || target == other.target)
-        && (kind != Rights || permissions == other.permissions);
+        && (kind != Rights || (permissions == other.permissions && device == other.device && inode == other.inode));
 }
 
 namespace
@@ -35,7 +36,10 @@ QFile::Permissions permissionsOf(const QFileInfo &info)
 Shape rightsOf(const QString &path)
 {
     Shape shape;
-    if (const QFileInfo info(path); info.isFile()) {
+    struct stat its;
+    if (const QFileInfo info(path); info.isFile() && ::stat(QFile::encodeName(path).constData(), &its) == 0) {
+        shape.device = its.st_dev;
+        shape.inode = its.st_ino;
         shape.kind = Shape::Rights;
         shape.permissions = permissionsOf(info);
     }
@@ -120,10 +124,22 @@ QString writtenAt(const QString &path)
         return path;
     }
     const QStringList launchers = QStandardPaths::standardLocations(QStandardPaths::ApplicationsLocation);
-    const bool launcher = std::ranges::any_of(launchers, [&file](const QString &folder) {
-        const QString its = QFileInfo(folder).canonicalFilePath();
-        return !its.isEmpty() && file.startsWith(its + u'/');
-    });
-    return launcher ? path : file;
+    const auto isLauncher = [&launchers](const QString &one) {
+        // (its folder, and not where it leads if it is a link itself)
+        const QString place = QFileInfo(QFileInfo(one).absolutePath()).canonicalFilePath() + u'/';
+        return std::ranges::any_of(launchers, [&place](const QString &folder) {
+            const QString its = QFileInfo(folder).canonicalFilePath();
+            return !its.isEmpty() && place.startsWith(its + u'/');
+        });
+    };
+    // (a launcher may be a link too: each step counts)
+    QString step = path;
+    for (int n = 0; n < 40 && QFileInfo(step).isSymLink(); ++n) {
+        step = QDir(QFileInfo(QFileInfo(step).absolutePath()).canonicalFilePath()).absoluteFilePath(QFileInfo(step).readSymLink());
+        if (isLauncher(step)) {
+            return path;
+        }
+    }
+    return isLauncher(file) ? path : file;
 }
 }

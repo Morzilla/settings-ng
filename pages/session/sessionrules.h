@@ -9,6 +9,8 @@
 #include <QString>
 #include <QStringList>
 
+#include <functional>
+
 // What opens again at login and what is asked before leaving: ksmserverrc, as KDE's page writes it. On Wayland Plasma
 // writes down which apps have a window open when one leaves (or when one saves the session), and starts them at login.
 namespace NgSession
@@ -35,6 +37,14 @@ struct KeyStep {
 bool setMode(const QString &mode, KeyStep &done);
 bool setAsk(bool ask, KeyStep &done);
 bool setNever(const QStringList &apps, KeyStep &done);
+// Two read that list when one leaves: one looks for the launcher ("org.kde.kate.desktop"), the other for the program
+// ("kate"). Both are written, and either is enough for the app to be in it
+using ProgramOf = std::function<QString(const QString &app)>;
+bool isNever(const QStringList &list, const QString &app, const ProgramOf &programOf);
+QStringList withNever(QStringList list, const QString &app, const ProgramOf &programOf);
+QStringList withoutNever(QStringList list, const QString &app, const ProgramOf &programOf);
+// without the programs of the apps that are in it
+QStringList appsIn(const QStringList &list, const ProgramOf &programOf);
 bool undo(const KeyStep &step);
 bool stands(const KeyStep &step);
 

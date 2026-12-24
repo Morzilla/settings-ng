@@ -185,8 +185,10 @@ Program programOf(const QString &exec)
     // ("env VAR=value program")
     if (!words.isEmpty() && QFileInfo(words.constFirst()).fileName() == "env"_L1) {
         qsizetype at = 1;
+        static const QStringList withName{u"-u"_s, u"--unset"_s, u"-C"_s, u"--chdir"_s};
         while (at < words.size() && (words.at(at).contains(u'=') || words.at(at).startsWith(u'-'))) {
-            ++at;
+            // (of these, the word after is theirs)
+            at += withName.contains(words.at(at)) ? 2 : 1;
         }
         if (at < words.size()) {
             words = words.mid(at);
@@ -255,6 +257,12 @@ Runs runs(const QString &path)
     return info.isExecutable() && !start.isEmpty() ? Runs::Yes : Runs::No;
 }
 
+bool saysOfItself(const QString &exec)
+{
+    static const QRegularExpression code(u"%[cik]"_s);
+    return QString(exec).remove("%%"_L1).contains(code);
+}
+
 std::optional<QString> delayed(const QString &exec, int seconds)
 {
     const QStringList words = wordsOf(exec);
@@ -281,7 +289,8 @@ Typed fromTyped(const QString &command)
     Typed typed;
     QString text = command.trimmed();
     // (one starts it so in a terminal, to have it back: here it does not matter)
-    if (text.endsWith(u'&') && !text.endsWith("&&"_L1)) {
+    static const QRegularExpression behind(u"(?<![\\\\&])(\\\\\\\\)*&$"_s); // (not "\&": that is a letter of the command)
+    if (behind.match(text).hasMatch()) {
         text = text.chopped(1).trimmed();
     }
     if (text.isEmpty()) {

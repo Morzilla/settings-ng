@@ -26,6 +26,9 @@ struct Shape {
     QString target;
     QFile::Permissions permissions = QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther;
     QDateTime modified;
+    // (of "Rights": which file it is, as another may take its name)
+    quint64 device = 0;
+    quint64 inode = 0;
 
     // (when it was written says nothing about what it is)
     bool same(const Shape &other) const;

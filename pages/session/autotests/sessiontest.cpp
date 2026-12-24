@@ -116,6 +116,8 @@ private Q_SLOTS:
     {
         QCOMPARE(programOf(u"env A=1 -u B kate %U"_s).flatpak, QString());
         QCOMPARE(programOf(u"env A=1 kate %U"_s).name, u"kate"_s);
+        QCOMPARE(programOf(u"env -u XDG_ACTIVATION_TOKEN --chdir /tmp A=1 kate"_s).name, u"kate"_s);
+        QCOMPARE(programOf(u"env --unset=A -i kate"_s).name, u"kate"_s);
         QCOMPARE(programOf(u"\"/opt/My App/run\" -x"_s).name, u"/opt/My App/run"_s);
         QCOMPARE(programOf(u"/usr/bin/flatpak run --branch=stable --command=x org.example.App//stable @@u %U @@"_s).flatpak, u"org.example.App"_s);
         QCOMPARE(programOf(u""_s).name, QString());
@@ -167,6 +169,9 @@ private Q_SLOTS:
         QCOMPARE(fromTyped(at(u"data/photo.png"_s)).problem, u"not"_s);
         QCOMPARE(fromTyped(u"true"_s).exec, u"true"_s);
         QCOMPARE(fromTyped(u"true &"_s).exec, u"true"_s);
+        QCOMPARE(fromTyped(u"true done\\&"_s).problem, QString());
+        QCOMPARE(wordsOf(fromTyped(u"true done\\&"_s).exec), (QStringList{u"true"_s, u"done&"_s}));
+        QCOMPARE(wordsOf(fromTyped(u"true back\\\\&"_s).exec), (QStringList{u"true"_s, u"back\\"_s}));
         QCOMPARE(fromTyped(u"true 'a b' c"_s).exec, u"true \"a b\" c"_s);
         QCOMPARE(fromTyped(u"true && true"_s).exec, u"sh -c \"true && true\""_s);
         QVERIFY(fromTyped(u"true && true"_s).shell);
@@ -299,7 +304,6 @@ private Q_SLOTS:
         QTest::newRow("two lines") << QByteArray("[Desktop Entry]\nHidden=true\n");
         QTest::newRow("ours, of an older version") << QByteArray("[Desktop Entry]\nType=Application\nExec=/no/such/program\nName=Old\nHidden=true\nX-NG-Off=true\n");
         QTest::newRow("ours, that would still start") << QByteArray("[Desktop Entry]\nType=Application\nExec=true --old\nName=Old\nHidden=true\nX-NG-Off=true\n");
-        QTest::newRow("somebody's, that would not start") << QByteArray("[Desktop Entry]\nType=Application\nExec=/no/such/program\nHidden=true\n");
         QTest::newRow("empty") << QByteArray();
     }
     void onlyOff()
@@ -350,6 +354,13 @@ private Q_SLOTS:
         Steps done;
         QVERIFY(restore(of(u"part"_s), done));
         QVERIFY(of(u"part"_s).on && of(u"part"_s).problem.isEmpty());
+        // (off and on again it is still the user's)
+        own(u"part"_s, "Exec=/no/such/program --mine\nName=Part\n");
+        const QByteArray text = get(mine(u"part"_s));
+        QVERIFY(turn(of(u"part"_s), false, done));
+        QVERIFY(!of(u"part"_s).on && of(u"part"_s).changed);
+        QVERIFY(turn(of(u"part"_s), true, done));
+        QCOMPARE(get(mine(u"part"_s)), text);
     }
     void idleParts()
     {
@@ -396,6 +407,25 @@ private Q_SLOTS:
         QVERIFY(undo(done));
         QCOMPARE(QFileInfo(mine(u"app"_s)).symLinkTarget(), at(u"data/applications/app.desktop"_s));
     }
+    void linkToALauncherThatIsALink()
+    {
+        put(at(u"data/dots/app.desktop"_s), "[Desktop Entry]\nType=Application\nExec=true\nName=App\n", QFile::ReadOwner | QFile::WriteOwner);
+        QVERIFY(QDir().mkpath(at(u"config/autostart"_s)) && QDir().mkpath(at(u"data/applications"_s)));
+        QVERIFY(QFile::link(at(u"data/dots/app.desktop"_s), at(u"data/applications/app.desktop"_s)));
+        QVERIFY(QFile::link(at(u"data/applications/app.desktop"_s), mine(u"app"_s)));
+        Steps done;
+        QVERIFY(turn(of(u"app"_s), false, done));
+        QVERIFY(!of(u"app"_s).on);
+        QVERIFY(!get(at(u"data/dots/app.desktop"_s)).contains("Hidden"));
+        // (what nobody else could read stays so in its copy)
+        QVERIFY(!QFileInfo(mine(u"app"_s)).isSymLink());
+        QVERIFY(!(QFile::permissions(mine(u"app"_s)) & (QFile::ReadOther | QFile::ReadGroup)));
+        QVERIFY(undo(done));
+        QVERIFY(QFileInfo(mine(u"app"_s)).isSymLink());
+        QString id;
+        QVERIFY(addLauncher(at(u"data/dots/app.desktop"_s), id, done));
+        QVERIFY(!(QFile::permissions(mine(id)) & QFile::ReadOther));
+    }
     void linkToMyFiles()
     {
         put(at(u"data/dots/app.desktop"_s), "[Desktop Entry]\nType=Application\nExec=true\nName=App\n");
@@ -428,6 +458,17 @@ private Q_SLOTS:
         QCOMPARE(of(u"one"_s).exec, u"true other"_s);
     }
 
+    void waitWithItsName()
+    {
+        own(u"one"_s, "Name=One\nExec=true --title %c\n");
+        put(at(u"config/startkderc"_s), "[General]\nsystemdBoot=false\n");
+        Steps done;
+        QVERIFY(!of(u"one"_s).waits);
+        QVERIFY(!setWait(of(u"one"_s), 10, done));
+        own(u"one"_s, "Name=One\nExec=true 100%%c %U\n");
+        QVERIFY(of(u"one"_s).waits);
+    }
+
     void add()
     {
         put(at(u"data/applications/app.desktop"_s), "[Desktop Entry]\nType=Application\nExec=true\nName=App\nHidden=false\n");
@@ -457,6 +498,21 @@ private Q_SLOTS:
         QCOMPARE(of(u"run"_s).problem, QString());
         QVERIFY(undo(done));
         QCOMPARE(of(u"run"_s).problem, u"permission"_s);
+    }
+    void allowedAndReplaced()
+    {
+        constexpr auto Mine = QFile::ReadOwner | QFile::WriteOwner;
+        put(at(u"data/run.sh"_s), "#!/bin/sh\ntrue\n", Mine);
+        Steps done;
+        QVERIFY(allow(at(u"data/run.sh"_s), done));
+        QVERIFY(stands(done.constFirst()));
+        // (another file with the same name and the same rights)
+        put(at(u"data/other.sh"_s), "#!/bin/sh\nfalse\n", Mine | QFile::ExeOwner);
+        QVERIFY(QFile::rename(at(u"data/run.sh"_s), at(u"data/old.sh"_s)));
+        QVERIFY(QFile::rename(at(u"data/other.sh"_s), at(u"data/run.sh"_s)));
+        QVERIFY(!stands(done.constFirst()));
+        QVERIFY(!undo(done));
+        QVERIFY(QFileInfo(at(u"data/run.sh"_s)).isExecutable());
     }
     void allowedThroughALink()
     {
@@ -529,6 +585,22 @@ private Q_SLOTS:
         QVERIFY(rules().ask);
         QVERIFY(!get(at(u"config/ksmserverrc"_s)).contains("loginMode"));
         QVERIFY(!setMode(u"other"_s, mode));
+    }
+    void neverByBothNames()
+    {
+        const ProgramOf program = [](const QString &app) {
+            return app == "org.kde.kate.desktop"_L1 || app == "kate-new.desktop"_L1 ? u"kate"_s : QString();
+        };
+        const QString kate = u"org.kde.kate.desktop"_s;
+        const QStringList list = withNever({u"x.desktop"_s}, kate, program);
+        QCOMPARE(list, (QStringList{u"x.desktop"_s, kate, u"kate"_s}));
+        QCOMPARE(appsIn(list, program), (QStringList{u"x.desktop"_s, kate}));
+        QVERIFY(isNever(list, kate, program) && isNever({u"Kate"_s}, kate, program) && !isNever({u"x.desktop"_s}, kate, program));
+        QCOMPARE(withoutNever(list, kate, program), QStringList{u"x.desktop"_s});
+        // (another app of the list has the same program)
+        QCOMPARE(withoutNever(withNever(list, u"kate-new.desktop"_s, program), kate, program), (QStringList{u"x.desktop"_s, u"kate"_s, u"kate-new.desktop"_s}));
+        QCOMPARE(withNever({}, u"flat.desktop"_s, program), QStringList{u"flat.desktop"_s});
+        QCOMPARE(appsIn({u"kate"_s}, program), QStringList{u"kate"_s});
     }
     void sessionLocked()
     {

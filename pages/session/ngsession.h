@@ -36,7 +36,7 @@ class NgSessionPage : public KQuickConfigModule
     // what would open again: "apps" (as above), "when"; "kept": the names of the apps that do not, whatever is chosen,
     // because they are in the list and turned off
     Q_PROPERTY(QVariantMap saved READ saved NOTIFY changed)
-    // the last change that can be undone: "what", "name", "place" (as for the errors), "count"; empty: none
+    // the last change that can be undone: "number", "what", "name", "place" (as for the errors), "count"; empty: none
     Q_PROPERTY(QVariantMap undoable READ undoable NOTIFY changed)
     // "place" ("add", "mode", "ask", "never", "undo", or "entry/" and the id) and "what" ("write")
     Q_PROPERTY(QVariantMap error READ error NOTIFY changed)
@@ -73,7 +73,8 @@ public:
     Q_INVOKABLE void setAsk(bool ask);
     Q_INVOKABLE void setNever(const QString &app, bool never);
 
-    Q_INVOKABLE void undo();
+    // "number": of the change one was shown; if it is not the last any more, nothing is done
+    Q_INVOKABLE void undo(int number);
     Q_INVOKABLE void dismissError();
     Q_INVOKABLE void copy(const QString &text) const;
     Q_INVOKABLE void openPage(const QString &pluginId) const;
@@ -93,6 +94,7 @@ private:
         QString place; // where it was made
         NgSession::Steps files;
         std::optional<NgSession::KeyStep> key;
+        int number = 0;
     };
 
     void listen();
@@ -119,6 +121,7 @@ private:
     // the oldest first. (They outlive the page, which goes when one looks at another: a command taken off by mistake cannot
     // be put together again)
     static inline QList<Change> s_changes;
+    static inline int s_number = 0;
     QTimer m_soon;
     QTimer m_openTimer;
 };

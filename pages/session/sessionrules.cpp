@@ -11,6 +11,8 @@
 #include <QRegularExpression>
 #include <QStandardPaths>
 
+#include <algorithm>
+
 using namespace Qt::StringLiterals;
 
 namespace NgSession
@@ -104,6 +106,53 @@ bool setAsk(bool ask, KeyStep &done)
 bool setNever(const QStringList &apps, KeyStep &done)
 {
     return write(Never, apps.join(u','), done);
+}
+
+bool isNever(const QStringList &list, const QString &app, const ProgramOf &programOf)
+{
+    const QString program = programOf(app);
+    return list.contains(app) || (!program.isEmpty() && list.contains(program, Qt::CaseInsensitive));
+}
+
+QStringList withNever(QStringList list, const QString &app, const ProgramOf &programOf)
+{
+    for (const QString &one : {app, programOf(app)}) {
+        // (what parts the list cannot be in a word of it)
+        if (!one.isEmpty() && !one.contains(u',') && !one.contains(u':') && !list.contains(one, Qt::CaseInsensitive)) {
+            list.append(one);
+        }
+    }
+    return list;
+}
+
+QStringList withoutNever(QStringList list, const QString &app, const ProgramOf &programOf)
+{
+    list.removeAll(app);
+    const QString program = programOf(app);
+    const bool others = std::ranges::any_of(list, [&](const QString &other) {
+        return programOf(other).compare(program, Qt::CaseInsensitive) == 0;
+    });
+    if (!program.isEmpty() && !others) {
+        list.removeIf([&program](const QString &one) {
+            return one.compare(program, Qt::CaseInsensitive) == 0;
+        });
+    }
+    return list;
+}
+
+QStringList appsIn(const QStringList &list, const ProgramOf &programOf)
+{
+    QStringList programs;
+    for (const QString &one : list) {
+        if (const QString program = programOf(one); program.compare(one, Qt::CaseInsensitive) != 0) {
+            programs.append(program);
+        }
+    }
+    QStringList apps = list;
+    apps.removeIf([&programs](const QString &one) {
+        return programs.contains(one, Qt::CaseInsensitive);
+    });
+    return apps;
 }
 
 bool stands(const KeyStep &step)

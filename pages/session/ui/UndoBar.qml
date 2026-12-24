@@ -68,7 +68,7 @@ Item {
             onClicked: {
                 const place = bar.last.place ?? "";
                 const keyboard = visualFocus;
-                kcm.undo();
+                kcm.undo(bar.last.number);
                 if (keyboard && !bar.visible) {
                     bar.leaving(place);
                 }

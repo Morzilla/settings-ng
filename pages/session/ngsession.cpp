@@ -23,6 +23,7 @@
 #include <QGuiApplication>
 #include <QLocale>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QSet>
 #include <QStandardPaths>
 
@@ -49,6 +50,16 @@ QString folded(const QString &text)
         }
     }
     return plain;
+}
+
+// The program of an app, as the session knows it. Empty: it would say something of other apps too
+QString sessionProgram(const QString &launcher)
+{
+    static const QRegularExpression shared(u"^(env|flatpak|snap|electron\\d*|java|perl|ruby|node|bash|sh|python[\\d.]*)$"_s);
+    const KService::Ptr app = KService::serviceByStorageId(launcher);
+    const Program program = app ? programOf(app->exec()) : Program();
+    const QString name = QFileInfo(program.name).fileName();
+    return !program.flatpak.isEmpty() || shared.match(name).hasMatch() ? QString() : name;
 }
 }
 
@@ -189,7 +200,8 @@ void NgSessionPage::refresh()
 
     const Rules now = NgSession::rules();
     QVariantList never;
-    for (const QString &app : now.never) {
+    const QStringList neverApps = appsIn(now.never, sessionProgram);
+    for (const QString &app : neverApps) {
         never.append(appMap(app));
     }
     const QVariantMap rules{{u"mode"_s, now.mode}, {u"ask"_s, now.ask}, {u"never"_s, never}, {u"modeLocked"_s, now.modeLocked}, {u"askLocked"_s, now.askLocked}, {u"neverLocked"_s, now.neverLocked}};
@@ -210,7 +222,7 @@ void NgSessionPage::refresh()
             continue;
         }
         const KService::Ptr service = KService::serviceByStorageId(entry.id + Launcher);
-        if (service && !service->noDisplay() && service->desktopEntryName() == entry.id && !now.never.contains(service->storageId())) {
+        if (service && !service->noDisplay() && service->desktopEntryName() == entry.id && !isNever(now.never, service->storageId(), sessionProgram)) {
             kept.append(entry.name);
         }
     }
@@ -260,6 +272,7 @@ void NgSessionPage::forget()
 void NgSessionPage::done(const Change &change)
 {
     s_changes.append(change);
+    s_changes.last().number = ++s_number;
     if (s_changes.size() > MostChanges) {
         s_changes.removeFirst();
     }
@@ -378,7 +391,7 @@ QVariantList NgSessionPage::find(const QString &text)
         map.insert(u"line"_s, twins.value(app->name()) < 2 ? line : (flatpak ? u"Flatpak"_s : app->storageId().chopped(app->storageId().endsWith(Launcher) ? Launcher.size() : 0)));
         map.insert(u"starts"_s, starts && starts->on);
         map.insert(u"terminal"_s, app->terminal() && systemd);
-        map.insert(u"never"_s, now.never.contains(app->storageId()));
+        map.insert(u"never"_s, isNever(now.never, app->storageId(), sessionProgram));
         list.append(map);
     }
     return list;
@@ -440,8 +453,11 @@ QString NgSessionPage::addCommand(const QString &name, const QString &command)
     const QString called = name.trimmed().isEmpty() ? checked.value(u"name"_s).toString() : name.simplified();
     Change change{.what = u"added"_s, .name = called, .place = u"add"_s, .files = {}, .key = {}};
     QString id;
-    if ((problem == "permission"_L1 && !NgSession::allow(typed.file, change.files)) || !NgSession::addCommand(called, typed.exec, typed.file, id, change.files)) {
-        NgSession::undo(change.files);
+    // (the entry first: were it to stop there, the page says that its script may not run, and offers to allow it)
+    if (!NgSession::addCommand(called, typed.exec, typed.file, id, change.files) || (problem == "permission"_L1 && !NgSession::allow(typed.file, change.files))) {
+        if (!change.files.isEmpty() && !NgSession::undo(change.files)) {
+            done(change); // (it is there: it can still be taken back)
+        }
         failed(u"add"_s);
         return {};
     }
@@ -476,22 +492,19 @@ void NgSessionPage::setNever(const QString &app, bool never)
 {
     refresh();
     QStringList apps = NgSession::rules().never;
-    if (apps.contains(app) == never) {
+    if (isNever(apps, app, sessionProgram) == never) {
         return;
     }
-    if (never) {
-        apps.append(app);
-    } else {
-        apps.removeAll(app);
-    }
+    apps = never ? withNever(apps, app, sessionProgram) : withoutNever(apps, app, sessionProgram);
     Change change{.what = never ? u"never"_s : u"again"_s, .name = appMap(app).value(u"name"_s).toString(), .place = u"never"_s, .files = {}, .key = KeyStep()};
     NgSession::setNever(apps, *change.key) ? done(change) : failed(u"never"_s);
 }
 
-void NgSessionPage::undo()
+void NgSessionPage::undo(int number)
 {
     forget();
-    if (s_changes.isEmpty()) {
+    if (s_changes.isEmpty() || s_changes.constLast().number != number) {
+        refresh(); // (the one asked for is no longer the last: another is not to be taken back in its place)
         return;
     }
     const Change last = s_changes.constLast();
@@ -547,7 +560,7 @@ QVariantMap NgSessionPage::undoable() const
     if (s_changes.isEmpty()) {
         return {};
     }
-    return {{u"what"_s, s_changes.constLast().what}, {u"name"_s, s_changes.constLast().name}, {u"place"_s, s_changes.constLast().place}, {u"count"_s, int(s_changes.size())}};
+    return {{u"number"_s, s_changes.constLast().number}, {u"what"_s, s_changes.constLast().what}, {u"name"_s, s_changes.constLast().name}, {u"place"_s, s_changes.constLast().place}, {u"count"_s, int(s_changes.size())}};
 }
 
 QVariantMap NgSessionPage::error() const
