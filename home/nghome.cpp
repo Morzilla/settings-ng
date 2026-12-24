@@ -237,7 +237,7 @@ void NgHome::readFrequent()
         // (KDE's pages that Settings NG has redrawn count as its own)
         if (id == QLatin1String("kcm_kscreen")) {
             id = QStringLiteral("kcm_ngscreens");
-        } else if (id == QLatin1String("kcm_pulseaudio")) {
+        } else if (id == QLatin1String("kcm_pulseaudio") || id == QLatin1String("kcm_soundtheme")) {
             id = QStringLiteral("kcm_ngsound");
         } else if (id == QLatin1String("kcm_networkmanagement")) {
             id = QStringLiteral("kcm_ngnetwork");
@@ -261,6 +261,8 @@ void NgHome::readFrequent()
             id = QStringLiteral("kcm_ngapps");
         } else if (id == QLatin1String("kcm_access")) {
             id = QStringLiteral("kcm_ngaccess");
+        } else if (id == QLatin1String("kcm_autostart") || id == QLatin1String("kcm_smserver")) {
+            id = QStringLiteral("kcm_ngsession");
         } else if (id == QLatin1String("kcm_clock")) {
             id = QStringLiteral("kcm_ngclock");
         }

@@ -6,8 +6,8 @@
         "Name": "Devices & volumes",
         "Name[it]": "Dispositivi e volumi"
     },
-    "X-KDE-Keywords": "audio,sound,volume,speakers,headphones,microphone,output,input",
-    "X-KDE-Keywords[it]": "audio,suono,volume,altoparlanti,cuffie,microfono,uscita,ingresso",
+    "X-KDE-Keywords": "audio,sound,volume,speakers,headphones,microphone,output,input,system sounds,sound theme,notification sound,bell",
+    "X-KDE-Keywords[it]": "audio,suono,volume,altoparlanti,cuffie,microfono,uscita,ingresso,suoni di sistema,tema dei suoni,suono delle notifiche,campanello",
     "X-KDE-System-Settings-Parent-Category": "audio",
     "X-KDE-Weight": 1
 }

@@ -51,14 +51,14 @@ inline const QHash<QString, Place> &pages()
             {"kcm_ngkeyboard", "kcm_keyboard", "kcm_ngpointer", "kcm_mouse", "kcm_touchpad", "kcm_printer_manager", "kcm_device_automounter", "kcm_solid_actions", "kcm_kamera",
              "kcm_tablet", "kcm_gamecontroller", "kcm_bolt", "kcm_plasmakeyboard", "kcm_virtualkeyboard", "kcm_disks"});
         add("ng-apps",
-            {"kcm_ngapps", "kcm_componentchooser", "kcm_filetypes", "kcm_keys", "kcm_autostart", "kcm_baloofile", "kcm_plasmasearch", "kcm_recentFiles",
-             "kcm_webshortcuts", "kcm_desktoppaths", "kcm_spellchecking", "kcm_kded"});
+            {"kcm_ngapps", "kcm_componentchooser", "kcm_filetypes", "kcm_ngsession", "kcm_autostart", "kcm_smserver", "kcm_keys", "kcm_baloofile", "kcm_plasmasearch",
+             "kcm_recentFiles", "kcm_webshortcuts", "kcm_desktoppaths", "kcm_spellchecking", "kcm_kded"});
         add("ng-privacy", {"kcm_nglock", "kcm_screenlocker", "kcm_app-permissions", "kcm_kwallet", "kcm_feedback", "kcm_firmware_security"});
         // (pages that Settings NG has redrawn in a page of its own, which takes their place: not listed)
         add("ng-hidden", {"kcm_kscreen"});
         add("ng-system",
             {"kcm_ngcontrol", "kcm_users", "kcm_plasmalogin", "kcm_sddm", "kcm_ngaccess", "kcm_access", "kcm_regionandlang", "kcm_ngclock", "kcm_clock", "kcm_ngpower", "kcm_powerdevilprofilesconfig", "kcm_updates",
-             "kcm_smserver", "kcm_qtquicksettings", "kcm_debugsettings"});
+             "kcm_qtquicksettings", "kcm_debugsettings"});
         // (About this system: the overview first, then Info Center's technical pages, in their own order)
         add("ng-info", {"kcm_about-distro", "kcm_energyinfo", "kcm_memory", "kcm_cpu", "kcm_disks"});
         return t;
@@ -113,7 +113,7 @@ inline QString nameOf(const QString &pluginId)
         {QStringLiteral("kcm_mouse"), {"Advanced mouse", "Mouse avanzato"}},
         {QStringLiteral("kcm_touchpad"), {"Advanced touchpad", "Touchpad avanzato"}},
         {QStringLiteral("kcm_pulseaudio"), {"Advanced audio", "Audio avanzato"}},
-        {QStringLiteral("kcm_soundtheme"), {"System sounds", "Suoni del sistema"}},
+        {QStringLiteral("kcm_soundtheme"), {"System sound themes", "Temi dei suoni di sistema"}},
         {QStringLiteral("kcm_nightlight"), {"Advanced night light", "Luce notturna avanzata"}},
         {QStringLiteral("kcm_nighttime"), {"Day and night hours", "Orari di giorno e notte"}},
         {QStringLiteral("kcm_lookandfeel"), {"Get or remove themes", "Scarica o rimuovi temi"}},
@@ -131,6 +131,8 @@ inline QString nameOf(const QString &pluginId)
         {QStringLiteral("kcm_componentchooser"), {"Advanced default apps", "App predefinite avanzate"}},
         {QStringLiteral("kcm_access"), {"Advanced accessibility", "Accessibilità avanzata"}},
         {QStringLiteral("kcm_clock"), {"Advanced date and time", "Data e ora avanzate"}},
+        {QStringLiteral("kcm_autostart"), {"Advanced autostart", "Avvio avanzato"}},
+        {QStringLiteral("kcm_smserver"), {"Advanced session", "Sessione avanzata"}},
         {QStringLiteral("kcm_kwallet"), {"Passwords", "Password"}},
         {QStringLiteral("kcm_feedback"), {"Reports to KDE", "Segnalazioni a KDE"}},
         {QStringLiteral("kcm_regionandlang"), {"Language & region", "Lingua e regione"}},

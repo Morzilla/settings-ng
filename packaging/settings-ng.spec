@@ -52,10 +52,13 @@ BuildRequires:  cmake(KF6Screen)
 BuildRequires:  cmake(PlasmaQuick)
 BuildRequires:  pkgconfig(xkbcommon) >= 1.10
 BuildRequires:  pkgconfig(xkbregistry)
+BuildRequires:  pkgconfig(libcanberra)
 BuildRequires:  pkgconfig(icu-i18n)
 BuildRequires:  systemd-rpm-macros
 # (what its pages use at run time: Plasma's audio and network modules, Bluetooth, the power data, the screens)
 Requires:       plasma-pa
+# (the system sounds that the page for the sound chooses and plays)
+Recommends:     ocean-sound-theme
 Requires:       plasma-nm
 # (the code to share a Wi-Fi network)
 Requires:       kf6-prison
@@ -64,11 +67,12 @@ Requires:       kf6-bluez-qt
 # (and KDE's pages for the night light, the hours of day and night and the notifications, one click away from ours, and
 # the panel that shows the notifications)
 Requires:       plasma-workspace
+# (its session: what starts by itself, what opens again and the question before leaving, with KDE's page for the first)
 # (the service that says when day and night come)
 Requires:       knighttime
 # (KDE's own Bluetooth page and its steps to pair, one click away from ours)
 Requires:       bluedevil
-# (KDE's pages for the keyboard, the mouse, the touchpad and the clock, one click away from ours)
+# (KDE's pages for the keyboard, the mouse, the touchpad, the clock and the session, one click away from ours)
 Requires:       plasma-desktop
 # (what enlarges the screen, inverts and corrects the colours, and takes the keys one at a time)
 Requires:       kwin
@@ -114,7 +118,8 @@ KDE's System Settings, reorganised for the NG desktop: a program of its own,
   has asked for the theme's: the page says so before).
 - New pages for sound (Devices & volumes), screens, the night light, the screen
   lock, the notifications, Bluetooth, the keyboard, mouse and touchpad, power
-  and battery, the default apps, accessibility, and date and time.
+  and battery, the default apps, accessibility, date and time, and what starts
+  by itself or opens again at login.
 - Check-up: how the computer is doing, and a history of the settings that
   changed, each with an undo. The history is off until it is switched on there.
 - A plainer sidebar, shorter names, and a way back to the page shown before.
