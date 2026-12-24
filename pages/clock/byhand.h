@@ -42,4 +42,9 @@ struct Move {
 // What is not given stays as it is: the hour goes on with its seconds, and one that is given begins its minute. An hour
 // without a date is the one nearest to now: around midnight it may be yesterday's or tomorrow's.
 Move move(const std::optional<QDate> &date, const std::optional<QTime> &time, const QDateTime &now, const QTimeZone &zone);
+// more than a day of real time, however far the wall goes: it is asked about first
+bool isFar(const Move &move);
+// Whether a move is still the one that was asked about, so many milliseconds ago. Towards an hour that was typed ("fixed")
+// there is less to go as time goes by.
+bool isSame(const Move &asked, const Move &now, qint64 ago, bool fixed);
 }

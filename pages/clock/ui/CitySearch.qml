@@ -23,7 +23,8 @@ ColumnLayout {
     // one that was pressed and changes nothing, since its hour is the computer's already
     property string told
     readonly property string text: field.text.trim()
-    readonly property var found: text.length > 0 ? kcm.find(text) : []
+    // (looked for by its hour, "UTC+1", a city may come or go when the clocks change)
+    readonly property var found: text.length > 0 ? (kcm.minute, kcm.find(text)) : []
 
     function t(en, it) {
         return page.t(en, it);

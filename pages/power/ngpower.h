@@ -53,7 +53,8 @@ class NgPower : public KQuickConfigModule
     Q_PROPERTY(QVariantMap can READ can NOTIFY changed)
     // what keeps it awake now, see PowerSettings::inhibitions
     Q_PROPERTY(QVariantList awake READ awake NOTIFY changed)
-    // "" or "write" (the settings could not be written) or "service" (written, but PowerDevil did not answer)
+    // "" or "write" (the settings could not be written), "service" (written, but PowerDevil did not answer) or
+    // "back" (written, but the mode or a brightness of before could not be put back)
     Q_PROPERTY(QString error READ error NOTIFY changed)
 
 public:

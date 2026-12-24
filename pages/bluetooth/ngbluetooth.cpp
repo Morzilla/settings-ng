@@ -541,6 +541,31 @@ void NgBluetooth::power(int tries)
     }
 }
 
+namespace
+{
+// (of the program, whichever page began them)
+int searches = 0;
+
+// Refused, it is asked once more: the radio would go on searching as long as the program is open. The page may be gone by
+// then, and a search begun meanwhile is not the one to stop.
+void stopDiscovery(const QString &adapter, bool again = true)
+{
+    auto question = QDBusMessage::createMethodCall(Bluez, adapter, Adapter, u"StopDiscovery"_s);
+    question.setAutoStartService(false);
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(question, Quick), qApp);
+    QObject::connect(watcher, &QDBusPendingCallWatcher::finished, qApp, [watcher, adapter, again, search = searches] {
+        watcher->deleteLater();
+        if (watcher->isError() && again) {
+            QTimer::singleShot(700, qApp, [adapter, search] {
+                if (searches == search) {
+                    stopDiscovery(adapter, false);
+                }
+            });
+        }
+    });
+}
+}
+
 void NgBluetooth::search()
 {
     if (m_searching || !m_on) {
@@ -552,6 +577,7 @@ void NgBluetooth::search()
     m_searched = true;
     m_searchEnd.clear();
     m_searchTime.start();
+    ++searches;
     call(m_searchAdapter, Adapter, u"StartDiscovery"_s, {}, Quick, [this](const QDBusError &error) {
         // (in progress: it was searching already)
         if (error.isValid() && BluetoothDevice::reasonOf(error.name(), error.message()) != "busy"_L1) {
@@ -565,7 +591,7 @@ void NgBluetooth::search()
 void NgBluetooth::stopSearch()
 {
     if (m_searching) {
-        call(m_searchAdapter, Adapter, u"StopDiscovery"_s, {}, Quick);
+        stopDiscovery(m_searchAdapter);
         endSearch(u"done"_s);
     }
 }

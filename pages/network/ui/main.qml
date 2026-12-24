@@ -22,6 +22,8 @@ NgPage {
     property string failure
     // the network whose attempt could not be undone
     property string stuck
+    // the network whose old password could not be read, and so is not back
+    property string unread
     // the active connection that a code to share has been asked for
     property string sharing
     // what NetworkManager did not let one do: a port's device, or the active connection that stays on
@@ -84,6 +86,7 @@ NgPage {
         failed = "";
         failure = "";
         stuck = "";
+        unread = "";
         if (network.known) {
             kcm.joinSaved(network.name, network.connection, network.device, network.accessPoint, password);
         } else {
@@ -111,6 +114,9 @@ NgPage {
         }
         function onNotUndone(name) {
             root.stuck = name;
+        }
+        function onNotPutBack(name) {
+            root.unread = name;
         }
         function onRefused(what) {
             root.refused = what;
@@ -248,6 +254,13 @@ NgPage {
                 text: root.t("The attempt with “%1” could not be undone completely: the system did not allow it. You can put it right from the advanced connections.",
                              "Il tentativo con «%1» non si è potuto annullare del tutto: il sistema non lo ha permesso. Puoi sistemare dalle connessioni avanzate.").arg(root.stuck)
                 QQC2.Button { text: root.t("Close", "Chiudi"); onClicked: root.stuck = "" }
+            }
+            Notice {
+                visible: root.unread.length > 0 && kcm.running
+                tint: root.look.bad
+                text: root.t("The password that was saved for “%1” could not be read, so it could not be put back: to connect, type the right one.",
+                             "La password salvata per «%1» non si è potuta leggere, quindi non si è potuta rimettere: per collegarti scrivi quella giusta.").arg(root.unread)
+                QQC2.Button { text: root.t("Close", "Chiudi"); onClicked: root.unread = "" }
             }
             ColumnLayout {
                 id: nets

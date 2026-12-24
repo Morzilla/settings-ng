@@ -30,12 +30,14 @@ public:
     // the mode to show for the one just read: not the one of an instant, that is about to be put back
     QString modeToShow(const QString &read) const;
     // why what was written does not hold yet: "" (it does), "hold" (a program keeps a mode, which a reload would take
-    // away from it) or "lid" (it is closed, and a reload would do at once what is set for closing it)
+    // away from it), "lid" (it is closed, and a reload would do at once what is set for closing it) or
+    // "unread" (nobody says whether the lid is closed: it is asked again)
     QString waiting() const;
 
 Q_SIGNALS:
-    // done, or put off; "answered": PowerDevil did, or it is not there (it reads the settings when it starts)
-    void told(bool answered);
+    // done, or put off. What went wrong: "" (nothing; also when PowerDevil is not there: it reads the settings when it
+    // starts), "service" (it did not answer) or "back" (the mode or a brightness of before could not be put back)
+    void told(const QString &error);
     // (inside)
     void idle();
 
@@ -54,6 +56,7 @@ private:
         std::function<QString(const QDBusMessage &)> value;
         std::function<QDBusMessage(const QString &)> put;
         bool done = false;
+        bool refused = false; // (the last time it was put back)
         bool pending() const
         {
             return !done && !before.isEmpty() && before != set;
@@ -66,11 +69,12 @@ private:
     void rememberKeyboard(int percent);
     void reload();
     void watch();
-    void end(bool answered);
+    void end(const QString &error);
     void part(const QDBusMessage &message, const std::function<void(const QDBusMessage &)> &then);
 
     QTimer m_start;
     QTimer m_watch;
+    QTimer m_askAgain;
     QStringList m_written;
     bool m_running = false;
     QString m_waiting;

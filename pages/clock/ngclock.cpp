@@ -4,7 +4,6 @@
 */
 #include "ngclock.h"
 
-#include "byhand.h"
 #include "zones.h"
 
 #include <KDirWatch>
@@ -331,8 +330,9 @@ void NgClockPage::serviceChanged()
     const QString id = QString::fromLatin1(m_service.state().zone);
     if (!id.isEmpty() && id != m_place.value(u"id"_s).toString()) {
         // (somebody else has changed it: what there was before that is not for this page to put back)
-        if (m_busy != Zone && id != m_left) {
+        if (id != (m_busy == Zone ? m_wanted : m_left)) {
             m_before.clear();
+            m_from.clear();
         }
         readZone();
         Q_EMIT minuteChanged();
@@ -407,7 +407,9 @@ void NgClockPage::ended(const QString &error)
             why = u"failed"_s;
         } else if (what == Zone) {
             if (m_undoing) {
-                m_before.removeLast();
+                if (!m_before.isEmpty()) {
+                    m_before.removeLast();
+                }
             } else if (QTimeZone(m_from.toLatin1()).isValid()) {
                 m_before.append(m_from);
             }
@@ -428,7 +430,8 @@ void NgClockPage::ended(const QString &error)
         Q_EMIT timeSet();
     }
     Q_EMIT changed();
-    if (what == Zone && why.isEmpty()) {
+    // (or somebody else has changed it once more already)
+    if (what == Zone && why.isEmpty() && cameTrue(what)) {
         Q_EMIT zoneSet();
     }
 }
@@ -516,18 +519,26 @@ QVariantMap NgClockPage::weigh(const QString &date, const QString &time) const
         {u"time"_s, shortTime(it.move.wall.time())},
         {u"date"_s, NgByHand::shown(it.move.wall.date(), QLocale())},
         {u"seconds"_s, it.move.wallSeconds},
+        {u"far"_s, NgByHand::isFar(it.move)},
     };
 }
 
-bool NgClockPage::setTime(const QString &date, const QString &time)
+bool NgClockPage::setTime(const QString &date, const QString &time, bool sure)
 {
     const Weighed it = weighed(date, time, zone(), words());
     if (!m_busy.isEmpty() || !it.move.problem.isEmpty()) {
         return false;
     }
+    // (what is asked about is the very step that is sent: the clock or the city may have changed since)
+    const auto asked = std::exchange(m_asked, {});
+    if (NgByHand::isFar(it.move) && !(sure && asked && NgByHand::isSame(*asked, it.move, m_askedSince.elapsed(), !time.isEmpty()))) {
+        m_asked = it.move;
+        m_askedSince.start();
+        return true;
+    }
     begin(Time);
     m_service.moveClock(it.move.milliseconds);
-    return true;
+    return false;
 }
 
 // --- what is written elsewhere

@@ -3,6 +3,7 @@
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 #include "ngnetwork.h"
+#include "unproven.h"
 
 #include <KPluginFactory>
 
@@ -31,6 +32,8 @@
 #include <QGuiApplication>
 #include <QMimeData>
 #include <QProcess>
+
+#include <memory>
 
 namespace NM = NetworkManager;
 using namespace Qt::StringLiterals;
@@ -256,7 +259,38 @@ NgNetwork::NgNetwork(QObject *parent, const KPluginMetaData &data)
     connect(notifier, &NM::Notifier::primaryConnectionChanged, this, &NgNetwork::later);
     connect(NM::settingsNotifier(), &NM::SettingsNotifier::connectionAdded, this, &NgNetwork::savedAdded);
     connect(NM::settingsNotifier(), &NM::SettingsNotifier::connectionRemoved, this, &NgNetwork::later);
+    // (first of all, for it to be told of the end of the program too)
+    Unproven::self();
+    connect(qApp, &QCoreApplication::aboutToQuit, this, [this] {
+        handOver();
+        Unproven::self()->finish();
+    });
     read();
+}
+
+NgNetwork::~NgNetwork()
+{
+    handOver();
+}
+
+void NgNetwork::handOver()
+{
+    m_leaving = true;
+    for (auto it = m_previous.cbegin(); it != m_previous.cend(); ++it) {
+        const bool current = m_attempt.newPassword && m_attempt.connection == it.key();
+        Unproven::self()->keep({.uuid = it->uuid, .previous = it->previous, .tried = current && m_attempt.asked, .active = current ? m_attempt.active : QString()});
+    }
+    for (const Attempt &left : std::as_const(m_leftovers)) {
+        if (!left.isNew) {
+            Unproven::self()->keep({.uuid = left.uuid, .previous = left.previous});
+        }
+    }
+    m_previous.clear();
+    m_leftovers.clear();
+    if (m_attempt.newPassword) {
+        m_attempt = {};
+        m_patience.stop();
+    }
 }
 
 void NgNetwork::later()
@@ -634,6 +668,7 @@ void NgNetwork::deviceState(NM::Device::State now, NM::Device::State, NM::Device
         // (an address is asked for only with the right password: the old one is not needed any more)
         if (m_attempt.newPassword && now >= NM::Device::ConfiguringIp) {
             m_previous.remove(m_attempt.connection);
+            m_unread.remove(m_attempt.uuid);
         }
         if (now == NM::Device::Activated) {
             endAttempt({});
@@ -680,6 +715,7 @@ void NgNetwork::endAttempt(const QString &reason)
     }
     if (reason.isEmpty()) {
         m_previous.remove(attempt.connection);
+        m_unread.remove(attempt.uuid);
         Q_EMIT tryingChanged();
         read();
         Q_EMIT joined(attempt.name);
@@ -691,6 +727,9 @@ void NgNetwork::endAttempt(const QString &reason)
     }
     Q_EMIT tryingChanged();
     undo(attempt, reason != "address"_L1);
+    if (attempt.newPassword && m_unread.contains(attempt.uuid)) {
+        Q_EMIT notPutBack(attempt.name);
+    }
     read();
 }
 
@@ -816,20 +855,36 @@ void NgNetwork::joinSaved(const QString &name, const QString &connection, const 
     const bool wep = saved && wifiSetting(saved->settings()) && NM::securityTypeFromConnectionSetting(saved->settings()) == NM::StaticWep;
     const QString key = wep ? u"wep-key0"_s : u"psk"_s;
     m_attempt.newPassword = true;
-    const auto change = [this, attempt = m_attempt, key, password](NMVariantMapMap &settings, const QVariantMap &before) {
+    // (left with the page while it was being tried)
+    if (const QVariantMap kept = Unproven::self()->take(m_attempt.uuid); !kept.isEmpty()) {
+        m_previous[connection] = {.name = name, .uuid = m_attempt.uuid, .previous = kept};
+    }
+    const auto unread = std::make_shared<bool>(false);
+    const auto change = [this, attempt = m_attempt, key, password, unread](NMVariantMapMap &settings, const QVariantMap &before) {
         if (m_attempt.id != attempt.id) {
             return false; // (given up meanwhile)
         }
         const QString old = before.value(key).toString();
         // (that of an attempt given up just now is not the old one)
-        if (!old.isEmpty() && old != password && !m_previous.contains(attempt.connection)) {
+        if (m_previous.contains(attempt.connection) || m_unread.contains(attempt.uuid)) {
+            // (it is known already, or lost)
+        } else if (old.isEmpty()) {
+            *unread = true;
+        } else if (old != password) {
             m_previous[attempt.connection] = {.name = attempt.name, .uuid = attempt.uuid, .previous = {{key, old}}};
         }
         settings[WifiSecurity][key] = password;
         return true;
     };
-    amend(connection, change, Secrets::Replaced, [this, id = m_attempt.id, accessPoint](bool done) {
+    amend(connection, change, Secrets::Replaced, [this, id = m_attempt.id, uuid = m_attempt.uuid, accessPoint, name, unread](bool done) {
+        if (done && *unread) {
+            m_unread.insert(uuid);
+        }
         if (m_attempt.id != id) {
+            // (given up while it was being written; one more attempt with it says so at its end)
+            if (done && *unread && m_attempt.uuid != uuid) {
+                Q_EMIT notPutBack(name);
+            }
             return;
         }
         if (done) {
@@ -846,10 +901,11 @@ void NgNetwork::activate(const QString &accessPoint)
     // (one that is no longer there would be refused: NetworkManager finds another)
     const QString point = wifi && wifi->findAccessPoint(accessPoint) ? accessPoint : u"/"_s;
     m_patience.start(8000);
+    m_attempt.asked = true;
     whenAnswered(NM::activateConnection(m_attempt.connection, m_attempt.device, point), [this, id = m_attempt.id, name = m_attempt.name](const QDBusPendingCall &call) {
         const QDBusPendingReply<QDBusObjectPath> reply = call;
         if (m_attempt.id != id) {
-            if (!reply.isError()) {
+            if (!reply.isError() && !m_leaving) {
                 leave(reply.value().path(), name);
             }
             return;

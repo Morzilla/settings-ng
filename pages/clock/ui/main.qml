@@ -37,7 +37,9 @@ NgPage {
         const h = Math.floor(Math.abs(hour.minutes) / 60), m = Math.abs(hour.minutes) % 60;
         const much = [h > 0 ? h + " h" : "", m > 0 ? m + " min" : ""].filter(part => part).join(" ");
         const words = hour.minutes === 0 ? t("same time", "stessa ora") : (hour.minutes > 0 ? t("%1 ahead", "%1 avanti") : t("%1 behind", "%1 indietro")).arg(much);
-        return hour.day === 0 ? words : (hour.day > 0 ? t("tomorrow", "domani") : t("yesterday", "ieri")) + " · " + words;
+        // (two days: from one side of the date line to the other)
+        const day = { "-2": t("the day before yesterday", "l'altro ieri"), "-1": t("yesterday", "ieri"), "1": t("tomorrow", "domani"), "2": t("the day after tomorrow", "dopodomani") }[hour.day];
+        return day ? day + " · " + words : words;
     }
     function clockGoes(seconds) {
         const far = Math.abs(seconds);

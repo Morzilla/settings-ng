@@ -97,9 +97,10 @@ NgPage {
 
         // (beside what was being changed, or it could be out of view)
         Notice {
-            visible: kcm.error === "write" || kcm.error === "service" && kcm.service
+            visible: kcm.error === "write" || kcm.error === "back" || kcm.error === "service" && kcm.service
             tint: root.look.bad
             text: kcm.error === "write" ? root.t("It could not be saved: the settings file cannot be written.", "Non si è potuto salvare: il file delle impostazioni non si può scrivere.")
+                : kcm.error === "back" ? root.t("It is saved, but the mode or the brightness you had could not be put back: choose it again.", "È salvato, ma la modalità o la luminosità che avevi non si è potuta rimettere: sceglila di nuovo.")
                                         : root.t("It is saved, but the power service did not answer: it may take a new login to act.", "È salvato, ma il servizio energia non ha risposto: potrebbe valere dal prossimo accesso.")
             CloseButton { page: root; onClicked: kcm.dismissError() }
         }
