@@ -9,11 +9,11 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 
-QQC2.AbstractButton {
+OneOfMany {
     id: tab
     required property var page
     property var its: ({})
-    readonly property bool chosen: its.name === kcm.chosen
+    chosen: its.name === kcm.chosen
     // (two of the same model are told apart by their plug)
     readonly property string how: [its.apart ?? "", page.stateOf(its)].filter(part => part).join(" · ")
 
@@ -24,11 +24,8 @@ QQC2.AbstractButton {
     rightPadding: 10
     hoverEnabled: true
     text: page.titleOf(its)
-    Accessible.role: Accessible.RadioButton
     Accessible.name: page.t("Screen %1: %2", "Schermo %1: %2").arg(its.number ?? 0).arg(text)
     Accessible.description: how
-    Accessible.checkable: true
-    Accessible.checked: chosen
     Keys.onRightPressed: nextItemInFocusChain(true)?.forceActiveFocus(Qt.TabFocusReason)
     Keys.onLeftPressed: nextItemInFocusChain(false)?.forceActiveFocus(Qt.BacktabFocusReason)
     Keys.onReturnPressed: click()

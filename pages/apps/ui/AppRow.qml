@@ -9,13 +9,12 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 
-QQC2.AbstractButton {
+OneOfMany {
     id: row
     // something never disabled: a disabled item's own colours are too faint to read on a dark card
     required property NgPage page
     property string note
     property string symbol
-    property bool chosen
     property bool locked
 
     implicitHeight: Math.max(50, inner.implicitHeight + 14)
@@ -23,11 +22,7 @@ QQC2.AbstractButton {
     rightPadding: 12
     hoverEnabled: true
     enabled: !locked
-    Accessible.role: Accessible.RadioButton
-    Accessible.name: text
     Accessible.description: note
-    Accessible.checkable: true
-    Accessible.checked: chosen
     Keys.onReturnPressed: click()
     Keys.onEnterPressed: click()
 

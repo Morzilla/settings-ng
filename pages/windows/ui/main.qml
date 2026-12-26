@@ -177,7 +177,7 @@ NgPage {
                 columns: 3
                 uniformCellWidths: true
                 columnSpacing: 10
-                Pick {
+                Choice {
                     id: one
                     around: root
                     ratio: Math.min(0.42, 150 / Math.max(1, width))
@@ -189,7 +189,7 @@ NgPage {
                     onClicked: kcm.set("oneClick", true)
                     ClickPicture { around: root; clicks: 1; anchors.fill: parent }
                 }
-                Pick {
+                Choice {
                     id: two
                     around: root
                     ratio: one.ratio
@@ -539,7 +539,7 @@ NgPage {
                     id: lists
                     property Item holder
                     model: kcm.layouts.length
-                    delegate: Pick {
+                    delegate: Choice {
                         id: list
                         required property int index
                         readonly property var its: kcm.layouts[index] ?? {}

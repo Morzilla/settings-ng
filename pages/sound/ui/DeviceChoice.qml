@@ -9,14 +9,14 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 
-QQC2.AbstractButton {
+OneOfMany {
     id: device
     required property var model
     required property var page
     property string fallbackIcon
     property color tint: "#d9772f"
     property bool alone
-    readonly property bool chosen: device.model.Default ?? false
+    chosen: device.model.Default ?? false
     readonly property string plug: {
         const pulse = device.model.PulseObject;
         const port = pulse && pulse.ports && pulse.activePortIndex >= 0 ? pulse.ports[pulse.activePortIndex] : null;
@@ -31,10 +31,8 @@ QQC2.AbstractButton {
     hoverEnabled: !alone
     activeFocusOnTab: !alone
     Accessible.role: alone ? Accessible.StaticText : Accessible.RadioButton
-    Accessible.name: text
     Accessible.description: plug
-    Accessible.checkable: !alone
-    Accessible.checked: chosen
+    choosable: !alone
     Keys.onRightPressed: nextItemInFocusChain(true)?.forceActiveFocus(Qt.TabFocusReason)
     Keys.onLeftPressed: nextItemInFocusChain(false)?.forceActiveFocus(Qt.BacktabFocusReason)
     Keys.onReturnPressed: click()

@@ -34,11 +34,11 @@ GridLayout {
     Repeater {
         id: all
         model: grid.options.length
-        delegate: QQC2.AbstractButton {
+        delegate: OneOfMany {
             id: chip
             required property int index
             readonly property var its: grid.options[index] ?? {}
-            readonly property bool chosen: index === grid.current
+            chosen: index === grid.current
             readonly property bool faded: !enabled && !chosen
             function go(by) {
                 let next = index + by;
@@ -57,23 +57,14 @@ GridLayout {
             text: its.text ?? ""
             activeFocusOnTab: grid.holder ? grid.holder === chip : index === Math.max(0, grid.current)
             onActiveFocusChanged: grid.holder = activeFocus ? chip : grid.holder === chip ? null : grid.holder
-            Accessible.role: Accessible.RadioButton
             Accessible.name: grid.name + ": " + text
-            // (see PictureSwitch)
-            checkable: true
-            checked: chosen
             Keys.onRightPressed: go(1)
             Keys.onLeftPressed: go(-1)
             Keys.onDownPressed: go(grid.columns)
             Keys.onUpPressed: go(-grid.columns)
             Keys.onReturnPressed: click()
             Keys.onEnterPressed: click()
-            onClicked: {
-                checked = Qt.binding(() => chosen);
-                if (!chosen) {
-                    grid.picked(its.id);
-                }
-            }
+            onClicked: if (!chosen) grid.picked(its.id)
 
             background: Rectangle {
                 radius: 10

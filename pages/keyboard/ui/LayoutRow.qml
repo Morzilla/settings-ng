@@ -57,19 +57,16 @@ Item {
         }
     }
 
-    QQC2.AbstractButton {
+    OneOfMany {
         id: use
+        chosen: row.chosen
         anchors.fill: parent
         leftPadding: 10
         rightPadding: 10 + (tools.visible ? tools.width : 0)
         hoverEnabled: true
         enabled: row.usable && kcm.state === "here" && kcm.instead.length === 0
         text: row.its.name ?? ""
-        Accessible.role: Accessible.RadioButton
-        Accessible.name: text
         Accessible.description: note.text
-        Accessible.checkable: true
-        Accessible.checked: row.chosen
         Keys.onReturnPressed: click()
         Keys.onEnterPressed: click()
         // (not to the next thing that takes the keyboard: that is the handle, where the arrows move the language)

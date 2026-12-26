@@ -94,11 +94,11 @@ Item {
     Repeater {
         id: all
         model: desk.shown.length
-        delegate: QQC2.AbstractButton {
+        delegate: OneOfMany {
             id: screen
             required property int index
             readonly property var its: desk.shown[index] ?? ({ x: 0, y: 0, width: 1, height: 1, copies: [], name: "", number: 0, rotation: 1, sizes: [] })
-            readonly property bool chosen: its.name === kcm.chosen
+            chosen: its.name === kcm.chosen
             readonly property bool held: desk.moving && desk.carried === its.name
             readonly property string title: desk.page.titleOf(its)
             readonly property bool numbered: kcm.screens.length > 1
@@ -117,12 +117,9 @@ Item {
             Behavior on y { enabled: !screen.held && desk.page.settled; NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
 
             text: title
-            Accessible.role: Accessible.RadioButton
             Accessible.name: desk.page.t("Screen %1: %2", "Schermo %1: %2").arg(its.number).arg(title)
             Accessible.description: (its.main ? desk.page.t("The main one. ", "Il principale. ") : "")
                 + (desk.shown.length > 1 ? desk.page.t("Shift and the arrows move it beside the others.", "Maiusc e le frecce lo spostano accanto agli altri.") : "")
-            Accessible.checkable: true
-            Accessible.checked: chosen
             onClicked: kcm.choose(its.name)
             Keys.onReturnPressed: click()
             Keys.onEnterPressed: click()

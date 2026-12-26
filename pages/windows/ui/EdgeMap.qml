@@ -34,13 +34,13 @@ MiniScreen {
     Repeater {
         id: all
         model: 8
-        delegate: QQC2.AbstractButton {
+        delegate: OneOfMany {
             id: spot
             required property int index
             readonly property int place: map.order[index]
             readonly property var its: map.corners[place] ?? {}
             readonly property bool used: (its.action ?? "none") !== "none"
-            readonly property bool chosen: map.picked === place
+            chosen: map.picked === place
             readonly property bool corner: place % 2 === 1
             readonly property bool upright: place === 2 || place === 6
             function go(by) {
@@ -55,11 +55,6 @@ MiniScreen {
             text: map.names[place] ?? ""
             activeFocusOnTab: map.holder ? map.holder === spot : chosen
             onActiveFocusChanged: map.holder = activeFocus ? spot : map.holder === spot ? null : map.holder
-            Accessible.role: Accessible.RadioButton
-            // (see PictureSwitch)
-            checkable: true
-            checked: chosen
-            Accessible.name: text
             Accessible.description: map.words(its.action ?? "none")
             Keys.onRightPressed: go(1)
             Keys.onDownPressed: go(1)
@@ -67,10 +62,7 @@ MiniScreen {
             Keys.onUpPressed: go(-1)
             Keys.onReturnPressed: click()
             Keys.onEnterPressed: click()
-            onClicked: {
-                map.asked(place);
-                checked = Qt.binding(() => chosen);
-            }
+            onClicked: map.asked(place)
             QQC2.ToolTip.text: text + ": " + map.words(its.action ?? "none")
             QQC2.ToolTip.visible: hovered
             QQC2.ToolTip.delay: 600

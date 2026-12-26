@@ -9,19 +9,16 @@ import QtQuick.Controls as QQC2
 import QtQuick.Shapes
 import org.kde.kirigami as Kirigami
 
-QQC2.AbstractButton {
+OneOfMany {
     id: swatch
     property color colour
-    property bool chosen
     property bool wheel
     implicitWidth: 36
     implicitHeight: 36
     padding: 0
     hoverEnabled: true
     Accessible.role: wheel ? Accessible.Button : Accessible.RadioButton
-    Accessible.name: text
-    Accessible.checkable: !wheel
-    Accessible.checked: chosen
+    choosable: !wheel
     QQC2.ToolTip.text: text
     QQC2.ToolTip.visible: hovered || visualFocus
     QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay

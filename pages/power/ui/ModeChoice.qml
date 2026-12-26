@@ -9,13 +9,12 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 
-QQC2.AbstractButton {
+OneOfMany {
     id: choice
     required property NgPage page
     property string note
     property color tint
     property string glyph
-    property bool chosen
     property bool busy
     // it cannot be had now, and "note" says so: not disabled, or it would be too faint to read and the keyboard would skip it
     property bool barred
@@ -26,11 +25,7 @@ QQC2.AbstractButton {
     Layout.preferredWidth: 1
     padding: 12
     hoverEnabled: true
-    Accessible.role: Accessible.RadioButton
-    Accessible.name: text
     Accessible.description: note
-    Accessible.checkable: true
-    Accessible.checked: chosen
     signal stepped(int by)
     Keys.onRightPressed: stepped(1)
     Keys.onLeftPressed: stepped(-1)

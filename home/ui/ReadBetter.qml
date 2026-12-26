@@ -86,16 +86,13 @@ KCM.SimpleKCM {
     bottomPadding: Kirigami.Units.gridUnit
 
     // a choice as a card: accent outline when chosen
-    component Choice: QQC2.AbstractButton {
+    component Choice: OneOfMany {
         id: choice
-        property bool chosen
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.preferredWidth: 1
         padding: 14
         hoverEnabled: true
-        Accessible.role: Accessible.RadioButton
-        Accessible.checked: chosen
         background: Rectangle {
             radius: 14
             color: choice.chosen || choice.hovered ? Qt.alpha(path.dark ? Qt.lighter(path.cardColor, 1.2) : "white", path.dark ? 0.12 : 0.5) : path.cardColor

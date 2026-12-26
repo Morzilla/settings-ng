@@ -9,11 +9,10 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 
-QQC2.AbstractButton {
+OneOfMany {
     id: choice
     default property alias picture: frame.data
     property string note
-    property bool chosen
     // something never disabled: a disabled item's own colours are too faint to read on a dark card
     required property Item around
     property bool busy
@@ -31,11 +30,7 @@ QQC2.AbstractButton {
     padding: 6
     bottomPadding: 3
     hoverEnabled: true
-    Accessible.role: Accessible.RadioButton
-    Accessible.name: text
     Accessible.description: note
-    Accessible.checkable: true
-    Accessible.checked: chosen
     Keys.onRightPressed: step ? step(1) : nextItemInFocusChain(true)?.forceActiveFocus(Qt.TabFocusReason)
     Keys.onLeftPressed: step ? step(-1) : nextItemInFocusChain(false)?.forceActiveFocus(Qt.BacktabFocusReason)
     Keys.onReturnPressed: click()
