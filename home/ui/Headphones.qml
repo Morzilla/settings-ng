@@ -560,9 +560,9 @@ GuidedPath {
                     visible: path.connected
                     ok: path.own !== null
                     good: path.t("The computer sees them as a sound output", "Il computer le vede come uscita audio")
-                    bad: path.t("They are not among the sound outputs: turn them off and on again. If that is not enough, find their name in Advanced audio (it can be at the bottom, among the inactive cards) and in the box Profile choose the entry with A2DP, high fidelity.", "Non sono fra le uscite audio: spegnile e riaccendile. Se non basta, in Audio avanzato cerca il loro nome (può essere in fondo, fra le schede inattive) e nella casella Profilo scegli la voce con A2DP, alta fedeltà.")
-                    fix: path.t("Advanced audio", "Audio avanzato")
-                    onFixed: kcm.open("kcm_pulseaudio")
+                    bad: path.t("They are not among the sound outputs: turn them off and on again. If that is not enough, on the page Devices & volumes open “For those who need more”, look for their name among the sound cards that are off, and choose the entry with A2DP, high fidelity.", "Non sono fra le uscite audio: spegnile e riaccendile. Se non basta, nella pagina Dispositivi e volumi apri «Per chi ha bisogno di altro», cerca il loro nome fra le schede audio spente e scegli la voce con A2DP, alta fedeltà.")
+                    fix: path.t("Devices & volumes", "Dispositivi e volumi")
+                    onFixed: kcm.open("kcm_ngsound")
                 }
                 Check {
                     visible: path.own !== null

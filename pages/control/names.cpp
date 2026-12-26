@@ -130,6 +130,8 @@ constexpr Name table[] = {
     {"kxkbrc", "Layout", "SwitchMode", "Where a language of the keyboard holds", "Dove vale la lingua della tastiera", "kcm_ngkeyboard", Words, "Global"},
     {"kxkbrc", "Layout", "*", "Keyboard layouts", "Lingue della tastiera", "kcm_ngkeyboard"},
     {"plasmarc", "Theme", "name", "Style of the panel", "Stile del pannello", "kcm_desktoptheme", PanelStyle},
+    {"kwinrc", "Compositing", "AllowTearing", "Fastest answer in full screen", "Risposta più pronta a schermo intero", "kcm_ngscreens", Switch, "true"},
+    {"kdeglobals", "KScreen", "XwaylandClientsScale", "Older programs (X11) grow by themselves", "I programmi più vecchi (X11) si ingrandiscono da soli", "kcm_ngscreens", Switch, "true"},
     {"kwinrc", "org.kde.kdecoration2", "theme", "Window frames", "Cornici delle finestre", "kcm_kwindecoration", Unsaid},
     {"kwinrc", "org.kde.kdecoration2", "library", "Window frames", "Cornici delle finestre", "kcm_kwindecoration", Unsaid},
     {"kwinrc", "org.kde.kdecoration2", "BorderSize", "Borders of the windows", "Bordi delle finestre", "kcm_kwindecoration", Words, "Normal"},

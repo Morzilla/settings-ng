@@ -6,8 +6,8 @@
         "Name": "Devices & volumes",
         "Name[it]": "Dispositivi e volumi"
     },
-    "X-KDE-Keywords": "audio,sound,volume,speakers,headphones,microphone,output,input,system sounds,sound theme,notification sound,bell",
-    "X-KDE-Keywords[it]": "audio,suono,volume,altoparlanti,cuffie,microfono,uscita,ingresso,suoni di sistema,tema dei suoni,suono delle notifiche,campanello",
+    "X-KDE-Keywords": "audio,sound,volume,speakers,headphones,microphone,output,input,system sounds,sound theme,notification sound,bell,mute,app volume,volume of an app,move an app to another output,louder,over 100%,150%,balance,left and right,channels,surround,profile,port,plug,sound card,hdmi audio,bluetooth audio,headset,test the speakers,test the microphone,hear yourself,volume keys,volume step,on-screen message",
+    "X-KDE-Keywords[it]": "audio,suono,volume,altoparlanti,cuffie,microfono,uscita,ingresso,suoni di sistema,tema dei suoni,suono delle notifiche,campanello,muto,silenziare,volume di un'app,volume delle app,spostare un'app su un'altra uscita,più forte,oltre 100%,150%,bilanciamento,sinistra e destra,canali,surround,profilo,porta,presa,scheda audio,audio hdmi,audio bluetooth,auricolari,casse,provare le casse,provare il microfono,riascoltarsi,tasti del volume,avviso sullo schermo",
     "X-KDE-System-Settings-Parent-Category": "audio",
     "X-KDE-Weight": 1
 }

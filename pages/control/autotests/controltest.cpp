@@ -322,6 +322,13 @@ private Q_SLOTS:
         QCOMPARE(wallpaper[u"to"_s].toString(), u"sì"_s);
     }
 
+    // (what the page "Screens" writes in KDE's files)
+    void ofTheScreens()
+    {
+        QCOMPARE(words(u"kwinrc"_s, u"Compositing"_s, u"AllowTearing"_s, Value(), value(u"false"_s))[u"page"_s].toString(), u"kcm_ngscreens"_s);
+        QCOMPARE(words(u"kdeglobals"_s, u"KScreen"_s, u"XwaylandClientsScale"_s, Value(), value(u"false"_s))[u"page"_s].toString(), u"kcm_ngscreens"_s);
+    }
+
     // (the same effect has corners, on our page, and things of its own, on KDE's)
     void cornersOfAnEffect()
     {
