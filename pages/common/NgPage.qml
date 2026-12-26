@@ -24,17 +24,13 @@ KCM.SimpleKCM {
 
     // only what the keyboard goes to is brought into view: for a page where that would move what is being clicked
     property bool followsKeyboardOnly: false
-    // (what has the focus went elsewhere on the page by itself)
+    // (what has the focus went elsewhere on the page by itself, or the page has changed around it)
     function showFocused() {
         follow.restart();
     }
     // the keyboard never goes where one cannot see (nor out of sight of what it is in, if that says "shownWhole")
     readonly property Item focused: Window.activeFocusItem
     onFocusedChanged: follow.restart()
-    // the same, when it is the page that has changed around it
-    function keepInSight() {
-        follow.restart();
-    }
     Timer {
         id: follow
         // (what has just been opened takes a moment to be laid out)

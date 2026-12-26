@@ -24,7 +24,7 @@ Card {
         title: true
         text: card.page.t("System sounds", "Suoni di sistema")
         hint: card.its.onLocked ? card.page.t("Set by who manages this computer", "Fissato da chi gestisce questo computer")
-            : card.page.t("For notifications, errors, the battery. Music and videos have nothing to do with them.", "Per notifiche, errori, batteria. Musica e video non c'entrano.")
+            : card.page.t("For notifications, errors, things plugged in. Music and videos have nothing to do with them.", "Per notifiche, errori, cose che colleghi. Musica e video non c'entrano.")
         on: card.its.on
         switchEnabled: !card.its.onLocked
         onToggled: on => { card.its.turn(on); settle(); }

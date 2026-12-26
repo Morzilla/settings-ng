@@ -69,9 +69,10 @@ Card {
     spacing: 16
 
     Light { visible: card.on; page: card.page }
-    LinkRow {
+    GoRow {
         visible: card.on
-        steady: true
+        page: card.page
+        symbol: "weather-clear-night-symbolic"
         hint: card.several ? card.page.t("Warmer colours in the evening, on every screen", "Colori più caldi la sera, su tutti gli schermi") : card.page.t("Warmer colours in the evening, to rest the eyes", "Colori più caldi la sera, per riposare gli occhi")
         text: card.page.t("Night light", "Luce notturna")
         onClicked: kcm.openPage("kcm_ngnight")

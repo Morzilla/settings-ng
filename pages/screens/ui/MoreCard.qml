@@ -295,12 +295,16 @@ Card {
             note: kcm.xwaylandScales ? card.page.t("Sharp; the few that cannot do it stay small.", "Nitidi; i pochi che non lo sanno fare restano piccoli.") : card.page.t("All of the right size, a little blurred.", "Tutti della misura giusta, un po' sfocati.")
             onPicked: value => kcm.xwaylandScales = value === 1
         }
-        LinkRow {
+        GoRow {
+            page: card.page
+            symbol: "input-touchscreen-symbolic"
             hint: card.page.t("Which screen answers to the fingers", "Quale schermo risponde alle dita")
             text: card.page.t("Touch screen", "Schermo a tocco")
             onClicked: kcm.openPage("kcm_touchscreen")
         }
-        LinkRow {
+        GoRow {
+            page: card.page
+            symbol: "input-tablet-symbolic"
             hint: card.page.t("Which screen a drawing tablet is on, and its pen", "Su quale schermo sta la tavoletta grafica, e la sua penna")
             text: card.page.t("Drawing tablet", "Tavoletta grafica")
             onClicked: kcm.openPage("kcm_tablet")

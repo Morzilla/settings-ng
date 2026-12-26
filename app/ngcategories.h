@@ -45,6 +45,9 @@ inline bool isAdvanced(const QString &pluginId)
         QStringLiteral("kcm_lookandfeel"), QStringLiteral("kcm_notifications"), QStringLiteral("kcm_keyboard"), QStringLiteral("kcm_mouse"),
         QStringLiteral("kcm_touchpad"), QStringLiteral("kcm_componentchooser"), QStringLiteral("kcm_autostart"), QStringLiteral("kcm_smserver"),
         QStringLiteral("kcm_screenlocker"), QStringLiteral("kcm_access"), QStringLiteral("kcm_clock"), QStringLiteral("kcm_powerdevilprofilesconfig"),
+        // (those that the page "Using windows" shows the plain part of)
+        QStringLiteral("kcm_kwinoptions"), QStringLiteral("kcm_kwin_virtualdesktops"), QStringLiteral("kcm_kwinscreenedges"), QStringLiteral("kcm_kwintabbox"),
+        QStringLiteral("kcm_kwin_effects"),
         // (and those for who writes programs)
         QStringLiteral("kcm_qtquicksettings"), QStringLiteral("kcm_debugsettings"), QStringLiteral("kcm_kded"),
     };

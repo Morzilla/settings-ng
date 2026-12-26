@@ -231,15 +231,15 @@ NgPage {
         MoreCard { page: root; config: settings }
 
         Card {
-            LinkRow {
-                steady: true
+            GoRow {
+                page: root
                 hint: root.t("The names of the devices, and all of KDE's page", "I nomi dei dispositivi, e tutta la pagina di KDE")
                 text: root.t("Advanced audio", "Audio avanzato")
                 onClicked: kcm.openPage("kcm_pulseaudio")
             }
-            Divider {}
-            LinkRow {
-                steady: true
+            GoRow {
+                page: root
+                symbol: "preferences-desktop-notification-bell"
                 hint: root.t("Install other sounds for notifications and errors", "Installa altri suoni per notifiche ed errori")
                 text: root.t("System sound themes", "Temi dei suoni di sistema")
                 onClicked: kcm.openPage("kcm_soundtheme")

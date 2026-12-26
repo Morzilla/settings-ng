@@ -112,7 +112,7 @@ NgPage {
     function stayInSight(lost) {
         const y = focused && flickable ? focused.mapToItem(flickable, 0, 0).y : -1;
         if (y >= 0 && y < room + lost) {
-            keepInSight();
+            showFocused();
         }
     }
     onRoomChanged: {
@@ -687,11 +687,11 @@ NgPage {
                             { page: "kcm_kwin_effects", text: root.t("All the effects", "Tutti gli effetti"), hint: root.t("How windows open and close, and the details of each effect", "Come le finestre si aprono e si chiudono, i dettagli di ogni effetto") },
                         ] },
                         { title: root.t("Something else", "Altre cose"), pages: [
-                            { page: "kcm_kwinrules", text: root.t("Window rules", "Regole delle finestre"), hint: root.t("For one window or one program: always here, always this large", "Per una finestra o un programma: sempre qui, sempre grande così") },
-                            { page: "kcm_kwin_scripts", text: root.t("Window scripts", "Script per le finestre"), hint: root.t("Small additions that move or arrange them", "Piccole aggiunte che le spostano o le sistemano") },
-                            { page: "kcm_activities", text: root.t("Activities", "Attività"), hint: root.t("Different windows for different things to do", "Finestre diverse per cose diverse da fare") },
-                            { page: "kcm_keys", text: root.t("Keyboard shortcuts", "Scorciatoie da tastiera"), hint: root.t("The keys for windows and desktops", "I tasti per finestre e scrivanie") },
-                            { page: "kcm_workspace", text: root.t("Clicks and scrolling", "Clic e scorrimento"), hint: root.t("Clicks in the scroll bar, middle click, small hints", "Clic nella barra di scorrimento, tasto centrale, suggerimenti") },
+                            { page: "kcm_kwinrules", symbol: "window-symbolic", text: root.t("Window rules", "Regole delle finestre"), hint: root.t("For one window or one program: always here, always this large", "Per una finestra o un programma: sempre qui, sempre grande così") },
+                            { page: "kcm_kwin_scripts", symbol: "system-run-symbolic", text: root.t("Window scripts", "Script per le finestre"), hint: root.t("Small additions that move or arrange them", "Piccole aggiunte che le spostano o le sistemano") },
+                            { page: "kcm_activities", glyph: "activities", text: root.t("Activities", "Attività"), hint: root.t("Different windows for different things to do", "Finestre diverse per cose diverse da fare") },
+                            { page: "kcm_keys", symbol: "input-keyboard-symbolic", text: root.t("Keyboard shortcuts", "Scorciatoie da tastiera"), hint: root.t("The keys for windows and desktops", "I tasti per finestre e scrivanie") },
+                            { page: "kcm_workspace", symbol: "input-mouse-symbolic", text: root.t("Clicks and scrolling", "Clic e scorrimento"), hint: root.t("Clicks in the scroll bar, middle click, small hints", "Clic nella barra di scorrimento, tasto centrale, suggerimenti") },
                         ] },
                     ]
                     delegate: ColumnLayout {
@@ -703,11 +703,12 @@ NgPage {
                         QQC2.Label { Layout.fillWidth: true; text: group.modelData.title; wrapMode: Text.Wrap }
                         Repeater {
                             model: group.modelData.pages
-                            delegate: LinkRow {
+                            delegate: GoRow {
                                 required property var modelData
-                                steady: true
+                                page: root
+                                symbol: modelData.symbol ?? ""
+                                glyph: modelData.glyph ?? ""
                                 hint: modelData.hint
-                                hintColor: root.look.hint
                                 text: modelData.text
                                 onClicked: kcm.openPage(modelData.page)
                             }

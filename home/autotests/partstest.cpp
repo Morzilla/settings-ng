@@ -162,7 +162,8 @@ private Q_SLOTS:
             QVERIFY2(highest[it.key()][0] < it.value()[2], qPrintable(it.key()));
         }
         // every twin is somewhere: put in order, not taken away
-        for (const QString &id : {u"kcm_access"_s, u"kcm_clock"_s, u"kcm_keyboard"_s, u"kcm_notifications"_s, u"kcm_mouse"_s, u"kcm_touchpad"_s, u"kcm_bluetooth"_s, u"kcm_kded"_s}) {
+        for (const QString &id : {u"kcm_access"_s, u"kcm_clock"_s, u"kcm_keyboard"_s, u"kcm_notifications"_s, u"kcm_mouse"_s, u"kcm_touchpad"_s, u"kcm_bluetooth"_s, u"kcm_kded"_s,
+                                  u"kcm_kwinoptions"_s, u"kcm_kwin_virtualdesktops"_s, u"kcm_kwinscreenedges"_s, u"kcm_kwintabbox"_s, u"kcm_kwin_effects"_s, u"kcm_pulseaudio"_s}) {
             QVERIFY2(pages.contains(id) && NgCategories::isAdvanced(id), qPrintable(id));
         }
     }
