@@ -140,6 +140,7 @@ test -f %{buildroot}%{ngplugins}/plasma/kcms/systemsettings/kcm_ngsettingshome.s
 grep -qF 'ExecStart="%{_libexecdir}/ng-settings-history"' %{buildroot}%{_userunitdir}/ng-settings-history.service
 test -x %{buildroot}%{_libexecdir}/ng-settings-pointer-guard
 test -x %{buildroot}%{_libexecdir}/ng-settings-access-guard
+test -x %{buildroot}%{_libexecdir}/ng-settings-screens-guard
 # (the launchers KDE's build makes for each page would open them in the system's System Settings)
 rm -f %{buildroot}%{_datadir}/applications/kcm_ng*.desktop
 
@@ -162,6 +163,7 @@ rm -f %{buildroot}%{_datadir}/applications/kcm_ng*.desktop
 %{_libexecdir}/ng-settings-history
 %{_libexecdir}/ng-settings-pointer-guard
 %{_libexecdir}/ng-settings-access-guard
+%{_libexecdir}/ng-settings-screens-guard
 %{_userunitdir}/ng-settings-history.service
 
 %changelog

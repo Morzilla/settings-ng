@@ -1,582 +1,161 @@
 /*
-    SPDX-FileCopyrightText: 2019 Roman Gilg <subdiff@gmail.com>
-    SPDX-FileCopyrightText: 2025 Oliver Beard <olib141@outlook.com>
-
+    SPDX-FileCopyrightText: 2026 Morzilla
     SPDX-License-Identifier: GPL-2.0-or-later
 */
+// Settings NG, Screens: where they stand and how they are used together, then the chosen one, and the rest folded.
+// What is chosen acts at once; what may leave one without a picture asks "is it all right?" and goes back by itself.
+
 import QtQuick
-import QtQuick.Layouts
 import QtQuick.Controls as QQC2
+import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
-import org.kde.kirigami.delegates as KD
-import org.kde.kitemmodels
 
-import org.kde.kcmutils as KCM
-import org.kde.private.kcm.kscreen as KScreen
-
-KCM.AbstractKCM {
+NgPage {
     id: root
 
-    // This will be overridden on selection, but ensures we start with an
-    // enabled display as the initial selection
-    property int selectedOutput: firstEnabledDisplayIndex()
+    // (what the home's sliders are painted with)
+    readonly property HomeLook paint: HomeLook { around: root }
+    readonly property bool narrow: width < Kirigami.Units.gridUnit * 36
+    readonly property var its: screenOf(kcm.chosen)
+    readonly property bool several: kcm.screens.length > 1
+    // (nothing glides into place while the page opens)
+    property bool settled
+    Timer { running: kcm.state === "ready"; interval: 400; onTriggered: root.settled = true }
 
-    function firstEnabledDisplayIndex() {
-        if (!(kcm.outputModel && kcm.backendReady)) return -1; // Wait for model
-
-        for (let i = 0; i < kcm.outputModel.rowCount(); ++i) {
-            // Return index of first enabled display
-            if (kcm.outputModel.data(kcm.outputModel.index(i, 0), KScreen.OutputModel.EnabledRole)) {
-                return i;
-            }
-        }
-
-        return 0; // Otherwise, select the first display
+    // from the left to the right, as they stood when they were last side by side
+    property var order: []
+    readonly property var beside: kcm.screens.filter(one => one.on && !one.copyOf).sort((one, other) => one.x - other.x || one.y - other.y).map(one => one.name)
+    onBesideChanged: if (beside.length > 1) order = beside
+    readonly property var standing: {
+        const place = one => order.includes(one.name) ? order.indexOf(one.name) : 100 + one.number;
+        return [...kcm.screens].sort((one, other) => place(one) - place(other));
     }
 
-    property int revertCountdown: 15
-
-    implicitWidth: Kirigami.Units.gridUnit * 32
-    implicitHeight: Kirigami.Units.gridUnit * 30
-
-    actions: Kirigami.Action {
-        text: i18ndc("kcm_kscreen", "@action:button Briefly show the display name in a popup label on each screen", "Identify Screens")
-        icon.name: "documentinfo-symbolic"
-        visible: kcm.multipleScreensAvailable
-        onTriggered: kcm.identifyOutputs()
+    function screenOf(name) {
+        return kcm.screens.find(one => one.name === name) ?? {};
+    }
+    function numberOf(name) {
+        return screenOf(name).number ?? 0;
+    }
+    function titleOf(one) {
+        if (!one.name) {
+            return "";
+        }
+        return nameOf(one) + (one.twin ? " (" + apartOf(one) + ")" : "");
+    }
+    function nameOf(one) {
+        if (one.internal) {
+            return t("Built-in screen", "Schermo integrato");
+        }
+        const inches = one.inches > 0 ? t("%1-inch", "%1 pollici").arg(one.inches) : "";
+        return one.brand ? one.brand + (inches ? " " + inches : one.model ? " " + one.model : "") : inches ? t("%1-inch screen", "Schermo da %1 pollici").arg(one.inches) : t("External screen", "Schermo esterno");
+    }
+    // what tells it from another of the same name
+    function apartOf(one) {
+        return !one.twinModel && one.model && !nameOf(one).includes(one.model) ? one.model : one.plug ? one.plug + (one.plugNumber > 0 ? " " + one.plugNumber : "") : (one.name ?? "");
+    }
+    function factsOf(one) {
+        const title = titleOf(one);
+        return [one.model && !one.internal && !title.includes(one.model) ? one.model : "", one.plug && !title.includes("(" + one.plug) ? one.plug : ""].filter(part => part).join(" · ");
+    }
+    function stateOf(one) {
+        return !one.on ? (one.internal && kcm.lidClosed ? t("Closed", "Chiuso") : t("Off", "Spento")) : one.copyOf ? t("Shows the same as %1", "Mostra lo stesso di %1").arg(numberOf(one.copyOf))
+            : one.main ? t("The main one", "Il principale") : t("On", "Acceso");
     }
 
-    topPadding: 0
-    leftPadding: 0
-    rightPadding: 0
-    bottomPadding: 0
-
-    Kirigami.PromptDialog {
-        id: confirmMsg
-        title: i18nd("kcm_kscreen", "Keep display configuration?")
-        // Force user interaction to accept; don't auto-close and accept on random clicks
-        closePolicy: QQC2.Popup.NoAutoClose
-        onVisibleChanged: {
-            if (visible) {
-                revertButton.forceActiveFocus()
-            } else {
-                revertTimer.stop();
-            }
-        }
-        showCloseButton: false
-        subtitle: i18ndp("kcm_kscreen", "Will revert to previous configuration in %1 second.",
-                        "Will revert to previous configuration in %1 seconds.",
-                        revertCountdown);
-
-        parent: root.parent?.contentItem ?? root.parent
-
-        footer: QQC2.DialogButtonBox {
-            id: confirmDialogButtonBox
-            QQC2.Button {
-                QQC2.DialogButtonBox.buttonRole: QQC2.DialogButtonBox.AcceptRole
-                Keys.onPressed: event => {
-                    if (event.key === Qt.Key_Enter || event.key === Qt.Key_Return) {
-                        event.accepted = true;
-                        clicked();
-                    }
-                }
-                icon.name: "dialog-ok"
-                text: i18nd("kcm_kscreen", "&Keep")
-            }
-            QQC2.Button {
-                id: revertButton
-                QQC2.DialogButtonBox.buttonRole: QQC2.DialogButtonBox.RejectRole
-                Keys.onPressed: event => {
-                    if (event.key === Qt.Key_Enter || event.key === Qt.Key_Return) {
-                        event.accepted = true;
-                        clicked();
-                    }
-                }
-                action: QQC2.Action {
-                    icon.name: "edit-undo"
-                    text: i18nd("kcm_kscreen", "&Revert")
-                    shortcut: "Escape"
-                    enabled: confirmMsg.visible
-                }
-            }
-            onAccepted: {
-                confirmMsg.close();
-            }
-            onRejected: {
-                revertTimer.stop();
-                kcm.setStopUpdatesFromBackend(false);
-                kcm.revertSettings();
+    // what appears over the page does not push it: what one was looking at stays there
+    header: Ask {
+        page: root
+        property real before
+        onHeightChanged: {
+            const by = height - before;
+            before = height;
+            if (root.flickable) {
+                const last = Math.max(0, root.flickable.contentHeight + root.flickable.bottomMargin - root.flickable.height);
+                root.flickable.contentY = Math.max(0, Math.min(last, root.flickable.contentY + by));
             }
         }
     }
-
-    Connections {
-        target: kcm
-        function onInvalidConfig(reason) {
-            if (reason === KScreen.KCMKScreen.NoEnabledOutputs) {
-                invalidConfigMsg.text = i18ndc("kcm_kscreen", "@info", "All displays are disabled. Enable at least one.")
-            } else if (reason === KScreen.KCMKScreen.ConfigHasGaps) {
-                invalidConfigMsg.text = i18ndc("kcm_kscreen", "@info", "Gaps between displays are not supported. Make sure all displays are touching.")
-            }
-            invalidConfigMsg.visible = true;
-        }
-        function onErrorOnSave(reason) {
-            errSaveMsg.text = i18ndc("kcm_kscreen", "The argument contains the reason for the failure", "Couldn’t apply display configuration: %1", reason)
-            errSaveMsg.visible = true;
-        }
-        function onOutputConnect(connected) {
-            root.selectedOutput = Qt.binding(firstEnabledDisplayIndex);
-            if (connected) {
-                connectMsg.text = i18nd("kcm_kscreen", "A new output has been added. Settings have been reloaded.");
-            } else {
-                connectMsg.text = i18nd("kcm_kscreen", "An output has been removed. Settings have been reloaded.");
-            }
-            connectMsg.visible = true;
-        }
-        function onBackendError() {
-            errBackendMsg.visible = true;
-        }
-        function onSettingsReverted() {
-            confirmMsg.close();
-            revertMsg.visible = true;
-        }
-        function onShowRevertWarning() {
-            revertCountdown = 15;
-            confirmMsg.open();
-            revertTimer.restart();
-        }
-        function onChanged() {
-            invalidConfigMsg.visible = false;
-            errSaveMsg.visible = false;
-            revertMsg.visible = false;
-        }
-    }
-
-    Timer {
-        id: revertTimer
-        interval: 1000
-        running: false
-        repeat: true
-
-        onTriggered: {
-            revertCountdown -= 1;
-            if (revertCountdown < 1) {
-                confirmDialogButtonBox.rejected();
-            }
-        }
-    }
-
-    headerPaddingEnabled: false // Let the InlineMessage touch the edges
-    header: ColumnLayout {
-        spacing: 0
-
-        Kirigami.InlineMessage {
-            id: invalidConfigMsg
-            Layout.fillWidth: true
-            position: Kirigami.InlineMessage.Position.Header
-            type: Kirigami.MessageType.Error
-            showCloseButton: true
-        }
-        Kirigami.InlineMessage {
-            id: errBackendMsg
-            Layout.fillWidth: true
-            position: Kirigami.InlineMessage.Position.Header
-            type: Kirigami.MessageType.Error
-            text: i18nd("kcm_kscreen", "No KScreen backend found. Please check your KScreen installation.")
-            visible: false
-            showCloseButton: false
-        }
-        Kirigami.InlineMessage {
-            id: errSaveMsg
-            Layout.fillWidth: true
-            position: Kirigami.InlineMessage.Position.Header
-            type: Kirigami.MessageType.Error
-            text: i18nd("kcm_kscreen", "Outputs could not be saved due to error.")
-            visible: false
-            showCloseButton: true
-        }
-        Kirigami.InlineMessage {
-            id: connectMsg
-            Layout.fillWidth: true
-            position: Kirigami.InlineMessage.Position.Header
-            type: Kirigami.MessageType.Information
-            visible: false
-            showCloseButton: true
-        }
-        Kirigami.InlineMessage {
-            id: revertMsg
-            Layout.fillWidth: true
-            position: Kirigami.InlineMessage.Position.Header
-            type: Kirigami.MessageType.Information
-            text: i18nd("kcm_kscreen", "Display configuration reverted.")
-            visible: false
-            showCloseButton: true
-        }
-    }
+    footer: UndoBar { page: root }
 
     ColumnLayout {
-        anchors.fill: parent
+        spacing: Kirigami.Units.largeSpacing
 
-        spacing: 0
-
-        Kirigami.Dialog {
-            id: reorderDialog
-
-            title: i18ndc("kcm_kscreen", "@title:window", "Change Priorities")
-            showCloseButton: true
-            standardButtons: Kirigami.Dialog.Ok
-            padding: 0
-
-            contentItem: Item {
-                id: reorderView
-
-                implicitWidth: Math.min(root.width * 0.75, Kirigami.Units.gridUnit * 32)
-                implicitHeight: rowHeight * enabledOutputsModel.count
-
-                readonly property real rowHeight: rowMetrics.implicitHeight
-                readonly property real numberColumnWidth: badgeMetrics.implicitWidth + Kirigami.Units.largeSpacing * 2
-
-                KSortFilterProxyModel {
-                    id: enabledOutputsModel
-                    sourceModel: kcm.outputModel
-                    filterRoleName: "enabled"
-                    filterString: "true"
+        Card {
+            visible: kcm.state !== "ready"
+            Empty {
+                busy: kcm.state === "loading"
+                icon: "video-display-symbolic"
+                text: kcm.state === "loading" ? root.t("Looking at your screens…", "Guardo i tuoi schermi…") : kcm.state === "none" ? root.t("No screen is found", "Non si trova nessuno schermo")
+                                                                                                          : root.t("The screens do not answer", "Gli schermi non rispondono")
+                hint: kcm.state === "broken" ? root.t("It may take a moment after the computer wakes up.", "Può volerci un momento dopo che il computer si è risvegliato.") : ""
+                QQC2.Button {
+                    visible: kcm.state === "broken"
+                    text: root.t("Try again", "Riprova")
+                    onClicked: kcm.retry()
                 }
+            }
+        }
 
-                OutputNumberBadge {
-                    id: badgeMetrics
-                    visible: false
-                    number: 1
-                }
-                QQC2.ItemDelegate {
-                    id: rowMetrics
-                    visible: false
-                    contentItem: RowLayout {
-                        spacing: Kirigami.Units.largeSpacing
-                        Kirigami.TitleSubtitle {
-                            title: "Metrics"
-                            subtitle: "Primary"
-                            reserveSpaceForSubtitle: true
-                            Layout.fillWidth: true
-                        }
-                        QQC2.ToolButton {
-                            icon.name: "arrow-up"
-                            text: i18nd("kcm_kscreen", "Raise priority")
-                            display: QQC2.AbstractButton.IconOnly
-
-                            QQC2.ToolTip.visible: hovered || activeFocus
-                            QQC2.ToolTip.text: text
-                            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                        }
-                        QQC2.ToolButton {
-                            icon.name: "arrow-down"
-                            text: i18nd("kcm_kscreen", "Lower priority")
-                            display: QQC2.AbstractButton.IconOnly
-
-                            QQC2.ToolTip.visible: hovered || activeFocus
-                            QQC2.ToolTip.text: text
-                            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                        }
-                    }
-                }
-
+        Card {
+            visible: kcm.state === "ready"
+            title: root.several ? root.t("Your screens", "I tuoi schermi") : root.t("Your screen", "Il tuo schermo")
+            spacing: 12
+            corner: QQC2.Button {
+                visible: root.several
+                icon.name: "view-visible-symbolic"
+                text: root.t("Show the numbers", "Mostra i numeri")
+                Accessible.description: root.t("Each screen shows its number for a few seconds", "Ogni schermo mostra il suo numero per qualche secondo")
+                Keys.onReturnPressed: click()
+                Keys.onEnterPressed: click()
+                onClicked: kcm.identify()
+            }
+            Desk { id: desk; page: root }
+            Hint {
+                visible: root.several
+                horizontalAlignment: Text.AlignHCenter
+                text: desk.withKeys && desk.shown.length > 1 ? root.t("Shift and the arrows move this screen, Enter chooses it.", "Maiusc e le frecce spostano questo schermo, Invio lo sceglie.")
+                    : desk.shown.length > 1
+                      ? root.t("Drag them as they are on your desk: the pointer goes from one to the other where they touch.", "Trascinali come sono sulla scrivania: il puntatore passa da uno all'altro dove si toccano.")
+                      : root.t("Only the screens with a desktop of their own are drawn here.", "Qui vedi solo gli schermi che hanno un desktop loro.")
+            }
+            GridLayout {
+                // (all of them are drawn above, with their names: there is nothing to add)
+                visible: root.several && (desk.shown.length < kcm.screens.length || desk.nameless)
+                columns: root.narrow ? Math.min(2, kcm.screens.length) : Math.min(3, kcm.screens.length)
+                columnSpacing: 8
+                rowSpacing: 8
+                uniformCellWidths: true
                 Repeater {
-                    model: enabledOutputsModel.count
-                    delegate: QQC2.ItemDelegate {
-                        x: 0
-                        y: index * reorderView.rowHeight
-                        width: reorderView.numberColumnWidth
-                        height: reorderView.rowHeight
-                        hoverEnabled: false
-
-                        contentItem: Item {
-                            OutputNumberBadge {
-                                anchors.centerIn: parent
-                                number: index + 1
-                            }
-                        }
-                    }
-                }
-
-                Repeater {
-                    model: enabledOutputsModel
-
-                    delegate: QQC2.ItemDelegate {
-                        id: delegate
-
-                        property var output: model
-
-                        x: reorderView.numberColumnWidth
-                        width: reorderView.width - reorderView.numberColumnWidth
-                        height: reorderView.rowHeight
-                        hoverEnabled: true
-
-                        y: (output.priority - 1) * reorderView.rowHeight
-                        Behavior on y {
-                            NumberAnimation {
-                                duration: Kirigami.Units.longDuration
-                                easing.type: Easing.InOutQuad
-                            }
-                        }
-
-                        contentItem: RowLayout {
-                            spacing: Kirigami.Units.largeSpacing
-                            Kirigami.TitleSubtitle {
-                                title: delegate.output.display
-                                subtitle: (delegate.output.priority === 1) ? i18nd("kcm_kscreen", "Primary") : ""
-                                reserveSpaceForSubtitle: true
-                                Layout.fillWidth: true
-                            }
-                            QQC2.ToolButton {
-                                icon.name: "arrow-up"
-                                text: i18nd("kcm_kscreen", "Raise priority")
-                                display: QQC2.AbstractButton.IconOnly
-                                enabled: delegate.output.priority > 1
-                                onClicked: delegate.output.priority -= 1
-
-                                QQC2.ToolTip.visible: hovered || activeFocus
-                                QQC2.ToolTip.text: text
-                                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                            }
-                            QQC2.ToolButton {
-                                icon.name: "arrow-down"
-                                text: i18nd("kcm_kscreen", "Lower priority")
-                                display: QQC2.AbstractButton.IconOnly
-                                enabled: delegate.output.priority < enabledOutputsModel.count
-                                onClicked: delegate.output.priority += 1
-
-                                QQC2.ToolTip.visible: hovered || activeFocus
-                                QQC2.ToolTip.text: text
-                                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                            }
-                        }
+                    model: kcm.screens.length
+                    delegate: ScreenTab {
+                        required property int index
+                        page: root
+                        its: kcm.screens[index] ?? {}
                     }
                 }
             }
-        }
-
-        QQC2.ScrollView {
-            id: navigationScrollView
-            Layout.fillWidth: true
-
-            visible: kcm.multipleScreensAvailable
-
-            RowLayout {
-                spacing: 0
-
-                width: Math.max(implicitWidth, navigationScrollView.width)
-                enabled: kcm.outputModel && kcm.backendReady
-
-                // Surrounding items around layout provide centering when
-                // excessive free space is available, without taking extra
-                // space when not available due to uniformCellSizes.
-
-                Item {
-                    Layout.fillWidth: true
-                }
-
-                RowLayout {
-                    spacing: 0
-                    uniformCellSizes: true
-
-                    Repeater {
-                        model: kcm.outputModel
-                        delegate: Kirigami.NavigationTabButton {
-                            Layout.alignment: Qt.AlignHCenter
-                            Layout.minimumWidth: Kirigami.Units.gridUnit * 8
-                            Layout.maximumWidth: Kirigami.Units.gridUnit * 12
-                            Layout.fillWidth: true
-
-                            contentItem: ColumnLayout {
-                                spacing: Kirigami.Units.smallSpacing
-
-                                OutputNumberBadge {
-                                    Layout.alignment: Qt.AlignHCenter
-                                    Layout.topMargin: Kirigami.Units.smallSpacing / 2
-                                    number: model.numberByConnector
-                                }
-
-                                QQC2.Label {
-                                    Layout.fillWidth: true
-                                    horizontalAlignment: Text.AlignHCenter
-                                    text: model.display
-                                    elide: Text.ElideRight
-                                    wrapMode: Text.Wrap
-                                    maximumLineCount: 2
-                                }
-                            }
-
-                            Binding {
-                                target: contentItem
-                                when: !model.enabled
-                                property: "opacity"
-                                value: 0.6
-                            }
-
-                            checked: root.selectedOutput === model.index
-                            onClicked: root.selectedOutput = model.index
-                        }
-                    }
-                }
-
-                Item {
-                    Layout.fillWidth: true
+            Hint {
+                visible: !root.several
+                horizontalAlignment: Text.AlignHCenter
+                text: root.t("Plug in another one, and here you choose how to use them together.", "Se ne colleghi un altro, qui scegli come usarli insieme.")
+            }
+            Notice {
+                visible: kcm.lost.length > 0
+                icon: "network-disconnect-symbolic"
+                tint: root.look.accent
+                text: root.t("The screen you were looking at was unplugged.", "Lo schermo che stavi guardando è stato scollegato.")
+                QQC2.Button {
+                    text: root.t("All right", "Va bene")
+                    Keys.onReturnPressed: click()
+                    Keys.onEnterPressed: click()
+                    onClicked: kcm.choose(kcm.chosen)
                 }
             }
         }
 
-        Kirigami.Separator {
-            Layout.fillWidth: true
-
-            visible: navigationScrollView.visible
-        }
-
-        Rectangle {
-            id: screenContainer
-            Layout.preferredHeight: Math.floor(Math.max(root.height * 0.4, Kirigami.Units.gridUnit * 14) * heightMultiplier)
-            Layout.fillWidth: true
-            Kirigami.Theme.inherit: false
-            Kirigami.Theme.colorSet: Kirigami.Theme.View
-
-            color: Qt.alpha(Kirigami.Theme.backgroundColor, 0.35)
-
-            // Animating height directly would occur during window resize
-            property real heightMultiplier: screen.interactive ? 1 : 0.5
-            Behavior on heightMultiplier {
-                PropertyAnimation {
-                    easing.type: Easing.InOutQuad
-                    duration: Kirigami.Units.shortDuration
-                }
-            }
-
-            visible: kcm.multipleScreensAvailable
-
-            ScreenView {
-                id: screen
-                anchors.fill: parent
-
-                enabled: kcm.outputModel && kcm.backendReady
-                outputs: kcm.outputModel
-
-                interactive: false
-            }
-
-            QQC2.ToolButton {
-                id: screenEdit
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                anchors.margins: Kirigami.Units.smallSpacing
-
-                enabled: kcm.outputModel && kcm.backendReady
-
-                Accessible.description: text
-                text: screen.interactive ? i18ndc("kcm_kscreen", "@action:button Shrink the height of a view", "Collapse")
-                                         : i18ndc("kcm_kscreen", "@action:button Edit the arrangement of display outputs", "Edit Arrangement")
-
-                icon.name: screen.interactive ? "collapse-symbolic"
-                                              : "edit-symbolic"
-
-                onClicked: screen.interactive = !screen.interactive
-            }
-        }
-
-        Kirigami.Separator {
-            Layout.fillWidth: true
-
-            visible: screenContainer.visible
-        }
-
-        // Settings NG: with one screen KDE shows no picture of it; a card says which screen it is (mock-up of
-        // 2026-12-21)
-        Repeater {
-            model: kcm.multipleScreensAvailable ? 0 : kcm.outputModel
-            delegate: Rectangle {
-                id: single
-                required property var model
-                Layout.fillWidth: true
-                // (lined up with the cards of the settings under it: 12 px from the page's edge, and on the right the
-                // room of their scroll bar too; 8 px between them)
-                Layout.leftMargin: 12
-                Layout.rightMargin: 12 + (panelScrollView.QQC2.ScrollBar.vertical.visible ? panelScrollView.QQC2.ScrollBar.vertical.width + 4 : 0)
-                Layout.topMargin: Kirigami.Units.largeSpacing
-                Layout.bottomMargin: 4
-                implicitHeight: singleRow.implicitHeight + Kirigami.Units.gridUnit * 1.5
-                radius: 14
-                readonly property bool dark: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
-                color: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(1, 1, 1, 0.34)
-                border.color: dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.55)
-                RowLayout {
-                    id: singleRow
-                    anchors.fill: parent
-                    anchors.margins: Kirigami.Units.gridUnit * 0.75
-                    spacing: Kirigami.Units.gridUnit
-                    Rectangle {
-                        implicitWidth: Kirigami.Units.gridUnit * 7
-                        implicitHeight: Math.round(implicitWidth * (single.model.size.height > 0 ? single.model.size.height / single.model.size.width : 0.5625))
-                        radius: 6
-                        border.width: 3
-                        readonly property color accent: single.dark ? Kirigami.Theme.activeTextColor : Kirigami.Theme.highlightColor
-                        border.color: accent
-                        gradient: Gradient {
-                            GradientStop { position: 0; color: Qt.lighter(Kirigami.Theme.highlightColor, 1.9) }
-                            GradientStop { position: 1; color: Qt.lighter(Kirigami.Theme.highlightColor, 1.5) }
-                        }
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 2
-                        Kirigami.Heading {
-                            level: 4
-                            text: single.model.internal ? (Qt.locale().name.startsWith("it") ? "Schermo integrato" : "Built-in screen") : single.model.display
-                        }
-                        QQC2.Label {
-                            Layout.fillWidth: true
-                            elide: Text.ElideRight
-                            opacity: 0.7
-                            text: {
-                                const r = single.model.resolution;
-                                const rates = single.model.refreshRates;
-                                // (already a text, "60,01 Hz")
-                                const rate = rates && single.model.refreshRateIndex >= 0 ? rates[single.model.refreshRateIndex] : "";
-                                const name = single.model.internal && single.model.display !== (Qt.locale().name.startsWith("it") ? "Schermo integrato" : "Built-in screen") ? single.model.display : "";
-                                return [name, r ? r.width + " × " + r.height : "", rate ? String(rate) : ""].filter(x => x.length > 0).join(" · ");
-                            }
-                        }
-                    }
-                    QQC2.Label {
-                        Layout.maximumWidth: Kirigami.Units.gridUnit * 13
-                        wrapMode: Text.Wrap
-                        opacity: 0.7
-                        font: Kirigami.Theme.smallFont
-                        text: Qt.locale().name.startsWith("it") ? "Collega un altro schermo: comparirà qui accanto, e potrai spostarlo trascinandolo." : "Plug in another screen: it will show up here, and you can drag it into place."
-                    }
-                }
-            }
-        }
-
-        QQC2.ScrollView {
-            id: panelScrollView
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-
-            contentHeight: panel.height + Kirigami.Units.smallSpacing * 2
-
-            Item {
-                anchors.fill: parent
-                anchors.margins: Kirigami.Units.smallSpacing
-
-                Panel {
-                    id: panel
-                    anchors.top: parent.top
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-
-                    enabled: kcm.outputModel && kcm.backendReady
-                    enabledOutputs: enabledOutputsModel
-                    selectedOutput: root.selectedOutput
-                    onReorder: reorderDialog.open()
-                }
-            }
-        }
+        UseCard { visible: kcm.state === "ready" && root.several; page: root }
+        ScreenCard { visible: kcm.state === "ready"; page: root }
+        MoreCard { visible: kcm.state === "ready"; page: root }
     }
 }
