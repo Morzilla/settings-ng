@@ -101,6 +101,19 @@ pages themselves are KDE's own settings modules; Settings NG decides where each 
   given nothing changes and what was typed stays. The way dates are written and the other cities of the panel's clock
   are only shown, with where they are changed: programs follow the region, and Plasma keeps the panel's settings in
   memory. The map of the time zones stays on KDE's page, listed as "Advanced date and time". See `pages/clock/`.
+- **Using windows**: one click or two to open things, with a folder to try it on; what a window does when it is brought to
+  an edge or double clicked on its title, where new ones open, and how one chooses the one to type in; the desktops as
+  small screens, to add, name and remove (KWin says where the windows go; one that comes back with "Undo" is a new one for
+  it, so tiles arranged by hand on it and window rules that name it are not kept); a drawing of the screen to choose what
+  each corner and edge does; the lists of Alt+Tab as pictures, with KDE's own sample to try them, and whether minimised
+  windows and those of the other desktops are in them; the speed of the animations, windows that wobble, darker ones
+  behind, the blur behind the glass. The blur is one switch whatever does it: KDE's effect or one made from it (Better
+  Blur DX, Better Blur, Glass, any other with "blur" in its name). It is on when any of them is; it turns off the one at work and brings back the
+  one that was on last, and never leaves two of them on. Everything acts at once and has its undo, one key at a time; a
+  desktop is asked of KWin, never written in its file. Their order is changed by dragging them in KWin's own view, whose
+  keys are shown: there is no way to do it from outside. The rest stays on KDE's pages, linked at the foot: "Advanced
+  windows", "Advanced desktops", "Advanced corners", "Advanced Alt+Tab", "All the effects", the rules, the scripts, the
+  activities, the shortcuts and "Clicks and scrolling". See `pages/windows/`.
 - **Sidebar**: each category is a row with a coloured icon; only the open one shows its pages.
 - **Shorter names** for some pages (Screens, Devices & volumes, Language & region…).
 

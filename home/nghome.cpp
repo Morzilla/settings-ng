@@ -265,6 +265,9 @@ void NgHome::readFrequent()
             id = QStringLiteral("kcm_ngsession");
         } else if (id == QLatin1String("kcm_clock")) {
             id = QStringLiteral("kcm_ngclock");
+        } else if (id == QLatin1String("kcm_workspace") || id == QLatin1String("kcm_kwinoptions") || id == QLatin1String("kcm_kwin_virtualdesktops")
+                   || id == QLatin1String("kcm_kwinscreenedges") || id == QLatin1String("kcm_kwintabbox")) {
+            id = QStringLiteral("kcm_ngwindows");
         }
         bool known = false;
         for (const QVariant &page : std::as_const(m_pages)) {

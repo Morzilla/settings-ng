@@ -25,6 +25,10 @@ KCM.SimpleKCM {
     // the keyboard never goes where one cannot see (nor out of sight of what it is in, if that says "shownWhole")
     readonly property Item focused: Window.activeFocusItem
     onFocusedChanged: follow.restart()
+    // the same, when it is the page that has changed around it
+    function keepInSight() {
+        follow.restart();
+    }
     Timer {
         id: follow
         // (what has just been opened takes a moment to be laid out)
