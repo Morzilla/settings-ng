@@ -10,9 +10,9 @@
 #include "globalscalesettings.h"
 #include "kcm_screen_debug.h"
 #include "kwincompositing_setting.h"
-#include "names.h"
 #include "output_model.h"
 #include "places.h"
+#include "screennames.h"
 #include "uses.h"
 #include "wayback.h"
 
@@ -31,6 +31,7 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QDBusVariant>
+#include <QLocale>
 #include <QStandardPaths>
 
 #include <algorithm>
@@ -44,6 +45,17 @@ namespace
 {
 constexpr int TrySeconds = 15;
 const QString Guard = u"ng-settings-screens-guard"_s;
+
+// what a screen says of who made it, and its model: KWin's word, that the home goes by too; or else its own
+std::pair<QString, QString> makerOf(const KScreen::OutputPtr &output)
+{
+    if (!output) {
+        return {};
+    }
+    const KScreen::Edid *edid = output->edid();
+    const bool known = edid && edid->isValid();
+    return {output->vendor().isEmpty() && known ? edid->vendor() : output->vendor(), output->model().isEmpty() && known ? edid->name() : output->model()};
+}
 
 // the settings that are only a role of the model
 int roleOf(const QString &setting)
@@ -267,25 +279,20 @@ void KCMKScreen::publish()
         std::stable_sort(m_screens.begin(), m_screens.end(), [](const QVariant &a, const QVariant &b) {
             return a.toMap().value(u"number"_s).toInt() < b.toMap().value(u"number"_s).toInt();
         });
-        // two that would have the same name
-        const auto same = [](const QVariantMap &a, const QVariantMap &b) {
-            return !a.value(u"internal"_s).toBool() && !b.value(u"internal"_s).toBool() && a.value(u"brand"_s) == b.value(u"brand"_s)
-                && (a.value(u"brand"_s).toString().isEmpty() || a.value(u"inches"_s) == b.value(u"inches"_s));
-        };
-        QVariantList named;
+        // what they are called: as in the home (see screennames.h)
+        QList<NgScreenNames::Screen> known;
         for (const QVariant &screen : std::as_const(m_screens)) {
-            QVariantMap map = screen.toMap();
-            bool twin = false;
-            bool twinModel = false;
-            for (const QVariant &other : std::as_const(m_screens)) {
-                const QVariantMap others = other.toMap();
-                if (others.value(u"name"_s) != map.value(u"name"_s) && same(map, others)) {
-                    twin = true;
-                    twinModel = twinModel || others.value(u"model"_s) == map.value(u"model"_s);
-                }
-            }
-            map.insert(u"twin"_s, twin);
-            map.insert(u"twinModel"_s, twinModel);
+            const auto one = output(screen.toMap().value(u"name"_s).toString());
+            const auto [vendor, model] = makerOf(one);
+            known.append({one ? one->name() : QString(), vendor, model, one ? one->sizeMm() : QSize(), screen.toMap().value(u"internal"_s).toBool()});
+        }
+        const QList<NgScreenNames::Name> names = NgScreenNames::partsOf(known, QLocale().language() == QLocale::Italian);
+        QVariantList named;
+        for (qsizetype i = 0; i < m_screens.size(); ++i) {
+            QVariantMap map = m_screens[i].toMap();
+            map.insert(u"title"_s, names[i].whole());
+            map.insert(u"plain"_s, names[i].plain);
+            map.insert(u"apart"_s, names[i].apart);
             named.append(map);
         }
         m_screens = named;
@@ -308,11 +315,8 @@ QVariantMap KCMKScreen::describe(int row) const
     const auto has = [&output](Capability capability) {
         return output->capabilities().testFlag(capability);
     };
-    const KScreen::Edid *edid = output->edid();
-    const bool known = edid && edid->isValid();
-    const QString vendor = known && !edid->vendor().isEmpty() ? edid->vendor() : output->vendor();
-    const QString modelName = known && !edid->name().isEmpty() ? edid->name() : output->model();
-    const NgScreens::Plug plug = NgScreens::plugOf(output->name());
+    const auto [vendor, modelName] = makerOf(output);
+    const NgScreenNames::Plug plug = NgScreenNames::plugOf(output->name());
     const QSize size = config->logicalSizeForOutputInt(*output);
 
     QVariantList sizes;
@@ -324,7 +328,7 @@ QVariantMap KCMKScreen::describe(int row) const
             {u"index"_s, i},
             {u"width"_s, one.width()},
             {u"height"_s, one.height()},
-            {u"shape"_s, NgScreens::shapeOf(one)},
+            {u"shape"_s, NgScreenNames::shapeOf(one)},
             {u"best"_s, preferred && preferred->size() == one},
         });
     }
@@ -346,11 +350,8 @@ QVariantMap KCMKScreen::describe(int row) const
     return {
         {u"name"_s, output->name()},
         {u"number"_s, get(OutputModel::NumberByConnectorRole)},
-        {u"brand"_s, NgScreens::brandOf(vendor)},
-        {u"model"_s, NgScreens::modelOf(modelName, vendor)},
-        {u"inches"_s, NgScreens::inchesOf(output->sizeMm())},
+        {u"model"_s, NgScreenNames::modelOf(modelName, vendor)},
         {u"plug"_s, plug.kind},
-        {u"plugNumber"_s, plug.number},
         {u"internal"_s, get(OutputModel::InternalRole)},
         {u"on"_s, output->isEnabled()},
         {u"main"_s, main == output},

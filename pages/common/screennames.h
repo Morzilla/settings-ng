@@ -11,7 +11,7 @@
 
 // The screens in the words one would use for them: "Philips 24 pollici", "Schermo da 16 pollici". What a screen says of
 // itself is for machines ("Invalid Vendor Codename - RTK"), and is told only where nothing else sets two of them apart.
-// (The page "Screens" has the same rules.)
+// The home, its guided path and the page "Screens" all ask here, so that a screen has the same name everywhere.
 namespace NgScreenNames
 {
 struct Screen {
@@ -27,10 +27,25 @@ struct Screen {
 QString brandOf(const QString &vendor);
 // across the corner, 0 when it is not told, or cannot be true
 int inchesOf(const QSize &millimetres);
-// "HDMI 1", "DisplayPort 2"; empty: it is not one that has a plug
-QString plugOf(const QString &output);
+// the model without the maker's name in front
+QString modelOf(const QString &model, const QString &vendor);
+// "16:9"; empty: none that has a name
+QString shapeOf(const QSize &size);
 
+struct Plug {
+    QString kind; // as it is written beside it: "HDMI", "DisplayPort"...
+    int number = 0;
+};
+// of "HDMI-A-1", "DP-3"; no kind: it is not one that has a plug
+Plug plugOf(const QString &output);
+
+struct Name {
+    QString plain; // "Philips 24 pollici"
+    QString apart; // what tells it from another with that name: "DisplayPort 2"; empty: there is no other
+    QString whole() const;
+};
 // one name for each, no two alike
+QList<Name> partsOf(const QList<Screen> &screens, bool italian);
 QStringList namesOf(const QList<Screen> &screens, bool italian);
 
 // which of the screens PowerDevil's label is about ("Dell Inc. U2720Q", as KWin makes it from the maker, the model and

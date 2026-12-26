@@ -388,6 +388,12 @@ private Q_SLOTS:
         for (const QString &name : Brightness::namesOf({upper, lower}, {}, true)) {
             QVERIFY2(!name.isEmpty() && !name.contains(u"Invalid"_s) && !name.contains(u"Company"_s), qPrintable(name));
         }
+        // (the twin whose brightness cannot be set still tells them apart)
+        auto twins = seen;
+        twins.append(seen.first());
+        twins.last().plug = u"DP-3"_s;
+        twins.last().model = u"PHL 246E1"_s;
+        QCOMPARE(Brightness::namesOf({lower}, twins, true), QStringList{u"Philips 24 pollici (PHL 245E1)"_s});
         const Brightness::Screen own{.id = u"c"_s, .label = u"BOE 0x0A1B"_s, .internal = true, .now = 1, .most = 10};
         QCOMPARE(Brightness::namesOf({own, lower}, seen, true).first(), u"Schermo integrato"_s);
     }

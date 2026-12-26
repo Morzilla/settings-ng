@@ -12,13 +12,13 @@ target_sources(kcm_ngscreens PRIVATE
     config_handler.cpp config_handler.h
     kcm.cpp kcm.h
     output_model.cpp output_model.h
-    names.cpp names.h
     places.cpp places.h
     state.cpp state.h
     uses.cpp uses.h
     wayback.cpp wayback.h
 )
 ng_use_common_qml(kcm_ngscreens)
+ng_use_screen_names(kcm_ngscreens)
 # (a choice among pictures as on the page "Look"; the chips of the page "Screen lock")
 qt_add_resources(kcm_ngscreens "nglook_kcm_ngscreens" PREFIX "/kcm/kcm_ngscreens" BASE "${CMAKE_SOURCE_DIR}/pages/look/ui"
     FILES "${CMAKE_SOURCE_DIR}/pages/look/ui/Choice.qml" "${CMAKE_SOURCE_DIR}/pages/look/ui/Tones.qml")

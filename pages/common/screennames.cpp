@@ -75,18 +75,52 @@ int inchesOf(const QSize &millimetres)
     return millimetres.isEmpty() || shape || inches < 6 || inches > 130 ? 0 : qRound(inches);
 }
 
-QString plugOf(const QString &output)
+QString modelOf(const QString &model, const QString &vendor)
+{
+    QString name = model.simplified();
+    const QString brand = brandOf(vendor);
+    if (!brand.isEmpty() && name.size() > brand.size() && name.startsWith(brand + u' ', Qt::CaseInsensitive)) {
+        name = name.mid(brand.size() + 1);
+    }
+    return name;
+}
+
+QString shapeOf(const QSize &size)
+{
+    static constexpr struct {
+        int width;
+        int height;
+        double ratio;
+    } Shapes[] = {{16, 9, 16 / 9.0}, {16, 10, 1.6}, {21, 9, 2.37}, {32, 9, 32 / 9.0}, {4, 3, 4 / 3.0}, {5, 4, 1.25}, {3, 2, 1.5}};
+    if (!size.isEmpty()) {
+        const double ratio = double(size.width()) / size.height();
+        for (const auto &shape : Shapes) {
+            // (1366 by 768 is 16:9 too, and 3440 by 1440 is 21:9)
+            if (std::abs(ratio / shape.ratio - 1) < 0.02) {
+                return u"%1:%2"_s.arg(shape.width).arg(shape.height);
+            }
+        }
+    }
+    return {};
+}
+
+Plug plugOf(const QString &name)
 {
     static const QRegularExpression plug(u"^(HDMI|DP|DVI|VGA|USB)(?:-[A-Z]+)?-(\\d+)(?:-\\d+)*$"_s);
-    const auto found = plug.match(output);
+    const auto found = plug.match(name);
     if (!found.hasMatch()) {
         return {};
     }
     const QString kind = found.captured(1);
-    return (kind == "DP"_L1 ? u"DisplayPort"_s : kind == "USB"_L1 ? u"USB-C"_s : kind) + u' ' + found.captured(2);
+    return {kind == "DP"_L1 ? u"DisplayPort"_s : kind == "USB"_L1 ? u"USB-C"_s : kind, found.captured(2).toInt()};
 }
 
-QStringList namesOf(const QList<Screen> &screens, bool italian)
+QString Name::whole() const
+{
+    return apart.isEmpty() ? plain : QString(plain + u" ("_s + apart + u')');
+}
+
+QList<Name> partsOf(const QList<Screen> &screens, bool italian)
 {
     const auto t = [italian](const char *en, const char *it) {
         return QString::fromUtf8(italian ? it : en);
@@ -97,14 +131,14 @@ QStringList namesOf(const QList<Screen> &screens, bool italian)
         const QString brand = brandOf(screen.vendor);
         const QString across = inches > 0 ? t("%1-inch", "%1 pollici").arg(inches) : QString();
         plain << (screen.internal ? t("Built-in screen", "Schermo integrato")
-                      : !brand.isEmpty() ? QString(brand + u' ' + (across.isEmpty() ? screen.model.simplified() : across)).trimmed()
+                      : !brand.isEmpty() ? QString(brand + u' ' + (across.isEmpty() ? modelOf(screen.model, screen.vendor) : across)).trimmed()
                       : inches > 0 ? t("%1-inch screen", "Schermo da %1 pollici").arg(inches)
                                    : t("External screen", "Schermo esterno"));
     }
-    QStringList names;
+    QList<Name> names;
     for (qsizetype i = 0; i < screens.size(); ++i) {
         if (plain.count(plain[i]) < 2) {
-            names << plain[i];
+            names << Name{plain[i], {}};
             continue;
         }
         // two of the same: the model, if only one of them has it, or the plug, or a number
@@ -117,12 +151,34 @@ QStringList namesOf(const QList<Screen> &screens, bool italian)
             return mine.isEmpty() || same > 1 ? QString() : mine;
         };
         const QString model = brandOf(screens[i].vendor).isEmpty() ? QString() : alone([](const Screen &screen) {
-            return screen.model.simplified();
+            return modelOf(screen.model, screen.vendor);
         });
         const QString plug = alone([](const Screen &screen) {
-            return plugOf(screen.plug);
+            const Plug its = plugOf(screen.plug);
+            return its.kind.isEmpty() ? QString() : QString(its.kind + u' ' + QString::number(its.number));
         });
-        names << (!model.isEmpty() && !plain[i].contains(model) ? QString(plain[i] + u" ("_s + model + u')') : !plug.isEmpty() ? QString(plain[i] + u" ("_s + plug + u')') : t("Screen %1", "Schermo %1").arg(i + 1));
+        if (!model.isEmpty() && !plain[i].contains(model)) {
+            names << Name{plain[i], model};
+        } else if (!plug.isEmpty()) {
+            names << Name{plain[i], plug};
+        } else {
+            // (by what KWin calls them, so that it is the same number whoever asks, in whatever order)
+            qsizetype before = 0;
+            for (qsizetype j = 0; j < screens.size(); ++j) {
+                before += screens[j].plug < screens[i].plug || (screens[j].plug == screens[i].plug && j < i);
+            }
+            names << Name{t("Screen %1", "Schermo %1").arg(before + 1), {}};
+        }
+    }
+    return names;
+}
+
+QStringList namesOf(const QList<Screen> &screens, bool italian)
+{
+    QStringList names;
+    const QList<Name> parts = partsOf(screens, italian);
+    for (const Name &name : parts) {
+        names << name.whole();
     }
     return names;
 }

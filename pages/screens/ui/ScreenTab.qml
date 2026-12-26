@@ -15,7 +15,7 @@ QQC2.AbstractButton {
     property var its: ({})
     readonly property bool chosen: its.name === kcm.chosen
     // (two of the same model are told apart by their plug)
-    readonly property string how: [its.twin ? page.apartOf(its) : "", page.stateOf(its)].filter(part => part).join(" · ")
+    readonly property string how: [its.apart ?? "", page.stateOf(its)].filter(part => part).join(" · ")
 
     Layout.fillWidth: true
     Layout.preferredWidth: 1
@@ -58,7 +58,7 @@ QQC2.AbstractButton {
             spacing: 0
             QQC2.Label {
                 Layout.fillWidth: true
-                text: tab.page.nameOf(tab.its)
+                text: tab.its.plain ?? ""
                 textFormat: Text.PlainText
                 color: look.text
                 font.weight: tab.chosen ? Font.DemiBold : Font.Normal

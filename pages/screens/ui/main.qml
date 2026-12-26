@@ -38,21 +38,7 @@ NgPage {
         return screenOf(name).number ?? 0;
     }
     function titleOf(one) {
-        if (!one.name) {
-            return "";
-        }
-        return nameOf(one) + (one.twin ? " (" + apartOf(one) + ")" : "");
-    }
-    function nameOf(one) {
-        if (one.internal) {
-            return t("Built-in screen", "Schermo integrato");
-        }
-        const inches = one.inches > 0 ? t("%1-inch", "%1 pollici").arg(one.inches) : "";
-        return one.brand ? one.brand + (inches ? " " + inches : one.model ? " " + one.model : "") : inches ? t("%1-inch screen", "Schermo da %1 pollici").arg(one.inches) : t("External screen", "Schermo esterno");
-    }
-    // what tells it from another of the same name
-    function apartOf(one) {
-        return !one.twinModel && one.model && !nameOf(one).includes(one.model) ? one.model : one.plug ? one.plug + (one.plugNumber > 0 ? " " + one.plugNumber : "") : (one.name ?? "");
+        return one.title ?? "";
     }
     function factsOf(one) {
         const title = titleOf(one);

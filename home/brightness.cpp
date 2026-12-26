@@ -279,15 +279,28 @@ bool Brightness::internal() const
 
 QStringList Brightness::namesOf(const QList<Screen> &screens, const QList<NgScreenNames::Screen> &seen, bool italian)
 {
-    QList<NgScreenNames::Screen> all;
-    for (const Screen &screen : screens) {
-        const qsizetype at = NgScreenNames::labelled(screen.label, seen);
-        // (not found: the label has the maker in front at least)
-        NgScreenNames::Screen one = at < 0 ? NgScreenNames::Screen{.plug = {}, .vendor = screen.label, .model = {}, .millimetres = {}} : seen[at];
-        one.internal = screen.internal;
-        all.append(one);
+    // (all that are seen, also one whose brightness cannot be set: two of the same are told apart here as on the page "Screens")
+    QList<NgScreenNames::Screen> all = seen;
+    for (NgScreenNames::Screen &one : all) {
+        one.internal = one.plug.startsWith("eDP"_L1) || one.plug.startsWith("LVDS"_L1) || one.plug.startsWith("DSI"_L1);
     }
-    return NgScreenNames::namesOf(all, italian);
+    QList<qsizetype> places;
+    for (const Screen &screen : screens) {
+        qsizetype at = NgScreenNames::labelled(screen.label, seen);
+        if (at < 0 || places.contains(at)) {
+            // (not found: the label has the maker in front at least)
+            at = all.size();
+            all.append({.plug = {}, .vendor = screen.label, .model = {}, .millimetres = {}});
+        }
+        all[at].internal = screen.internal;
+        places.append(at);
+    }
+    const QStringList names = NgScreenNames::namesOf(all, italian);
+    QStringList found;
+    for (const qsizetype at : std::as_const(places)) {
+        found.append(names[at]);
+    }
+    return found;
 }
 
 QVariantList Brightness::screens() const

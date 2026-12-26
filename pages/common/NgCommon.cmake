@@ -7,6 +7,12 @@ function(ng_use_common_qml target)
     qt_add_resources(${target} "ngcommon_${target}" PREFIX "/kcm/${target}" BASE "${NG_COMMON_QML_DIR}" FILES ${files})
 endfunction()
 
+# What a screen is called (see screennames.h).
+function(ng_use_screen_names target)
+    target_sources(${target} PRIVATE ${NG_COMMON_QML_DIR}/screennames.cpp ${NG_COMMON_QML_DIR}/screennames.h)
+    target_include_directories(${target} PRIVATE ${NG_COMMON_QML_DIR})
+endfunction()
+
 # What the computer has (a battery, a touchpad, a Wi-Fi card…): for a page that speaks of them only where they are there.
 function(ng_use_computer_parts target)
     find_package(Qt6 CONFIG REQUIRED COMPONENTS DBus)

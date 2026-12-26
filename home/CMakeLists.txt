@@ -10,7 +10,6 @@ kcmutils_add_qml_kcm(kcm_ngsettingshome SOURCES nghome.cpp nghome.h reading.cpp 
     secondscreen.cpp secondscreen.h batterysaver.cpp batterysaver.h
     computer.cpp computer.h netlink.cpp netlink.h brightness.cpp brightness.h nightlight.cpp nightlight.h attention.cpp attention.h
     recentchanges.cpp recentchanges.h toppages.cpp toppages.h pagevalues.cpp pagevalues.h
-    screennames.cpp screennames.h
     # (PowerDevil's settings: the same reading and writing as the page "Power & battery")
     ${CMAKE_SOURCE_DIR}/pages/power/powersettings.cpp ${CMAKE_SOURCE_DIR}/pages/power/powersettings.h
     # (and what UPower says of the batteries)
@@ -31,6 +30,7 @@ kcmutils_add_qml_kcm(kcm_ngsettingshome SOURCES nghome.cpp nghome.h reading.cpp 
     ${CMAKE_SOURCE_DIR}/pages/look/lookundo.cpp ${CMAKE_SOURCE_DIR}/pages/look/lookundo.h)
 ng_use_common_qml(kcm_ngsettingshome)
 ng_use_computer_parts(kcm_ngsettingshome)
+ng_use_screen_names(kcm_ngsettingshome)
 # (what a Bluetooth device is, to the eye: the page "Bluetooth" has it already, with its tests)
 qt_add_resources(kcm_ngsettingshome "kinds_kcm_ngsettingshome" PREFIX "/kcm/kcm_ngsettingshome" BASE "${CMAKE_SOURCE_DIR}/pages/bluetooth/ui"
     FILES "${CMAKE_SOURCE_DIR}/pages/bluetooth/ui/kinds.mjs")

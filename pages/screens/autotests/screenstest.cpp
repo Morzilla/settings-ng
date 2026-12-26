@@ -4,8 +4,8 @@
 */
 // Where the screens may stand, how they are remembered and put back, what they are called
 
-#include "names.h"
 #include "places.h"
+#include "screennames.h"
 #include "state.h"
 #include "uses.h"
 #include "wayback.h"
@@ -21,6 +21,7 @@
 
 using namespace Qt::StringLiterals;
 using namespace NgScreens;
+using namespace NgScreenNames;
 
 namespace
 {

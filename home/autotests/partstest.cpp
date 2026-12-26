@@ -220,6 +220,27 @@ private Q_SLOTS:
         }
     }
 
+    // whoever asks, and in whatever order, a screen has the same name
+    void sameNames()
+    {
+        const Screen one{.plug = u"DP-2"_s, .vendor = u"Dell Inc."_s, .model = u"DELL U2723QE"_s, .millimetres = {597, 336}};
+        Screen other = one;
+        other.plug = u"HDMI-A-1"_s;
+        QCOMPARE(NgScreenNames::namesOf({one, other}, false), (QStringList{u"Dell 27-inch (DisplayPort 2)"_s, u"Dell 27-inch (HDMI 1)"_s}));
+        QCOMPARE(NgScreenNames::namesOf({other, one}, false), (QStringList{u"Dell 27-inch (HDMI 1)"_s, u"Dell 27-inch (DisplayPort 2)"_s}));
+        other.model = u"DELL U2724D"_s;
+        const auto parts = NgScreenNames::partsOf({one, other}, false);
+        QCOMPARE(parts[1].plain, u"Dell 27-inch"_s);
+        QCOMPARE(parts[1].apart, u"U2724D"_s);
+        QCOMPARE(parts[1].whole(), u"Dell 27-inch (U2724D)"_s);
+        const Screen first{.plug = u"Virtual-1"_s};
+        const Screen second{.plug = u"Virtual-2"_s};
+        QCOMPARE(NgScreenNames::namesOf({second, first}, false), (QStringList{u"Screen 2"_s, u"Screen 1"_s}));
+        // (nothing at all to tell them apart: still no two alike)
+        const Screen bare{.plug = {}, .vendor = u"Dell Inc. DELL U2723QE"_s};
+        QCOMPARE(NgScreenNames::namesOf({bare, bare}, false), (QStringList{u"Screen 1"_s, u"Screen 2"_s}));
+    }
+
     // PowerDevil has only a label for each: whose it is
     void labels()
     {
