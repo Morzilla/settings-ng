@@ -77,7 +77,7 @@ inline const QHash<QString, Place> &pages()
             {"kcm_nglook", "kcm_lookandfeel", "kcm_colors", "kcm_wallpaper", "kcm_fonts", "kcm_fontinst", "kcm_icons", "kcm_cursortheme", "kcm_style",
              "kcm_desktoptheme", "kcm_kwindecoration", "kcm_splashscreen", "kcm_animations", "kcm_gtk"});
         add("ng-windows",
-            {"kcm_workspace", "kcm_kwinoptions", "kcm_kwin_virtualdesktops", "kcm_activities", "kcm_kwinscreenedges", "kcm_kwintabbox",
+            {"kcm_ngwindows", "kcm_workspace", "kcm_kwinoptions", "kcm_kwin_virtualdesktops", "kcm_activities", "kcm_kwinscreenedges", "kcm_kwintabbox",
              "kcm_kwin_effects", "kcm_kwinrules", "kcm_kwin_scripts", "kcm_ngnotifications", "kcm_notifications", "kcm_kwinxwayland"});
         add("ng-devices",
             {"kcm_ngkeyboard", "kcm_keyboard", "kcm_ngpointer", "kcm_mouse", "kcm_touchpad", "kcm_printer_manager", "kcm_device_automounter", "kcm_solid_actions", "kcm_kamera",
@@ -161,6 +161,13 @@ inline QString nameOf(const QString &pluginId, const Has &has = {})
         {QStringLiteral("kcm_kwindecoration"), {"Window frames", "Cornici delle finestre"}},
         {QStringLiteral("kcm_desktoptheme"), {"Panel style", "Stile del pannello"}},
         {QStringLiteral("kcm_splashscreen"), {"Start picture", "Schermata di avvio"}},
+        {QStringLiteral("kcm_workspace"), {"Clicks and scrolling", "Clic e scorrimento"}},
+        {QStringLiteral("kcm_kwinoptions"), {"Advanced windows", "Finestre avanzate"}},
+        {QStringLiteral("kcm_kwin_virtualdesktops"), {"Advanced desktops", "Scrivanie avanzate"}},
+        {QStringLiteral("kcm_kwinscreenedges"), {"Advanced corners", "Angoli avanzati"}},
+        {QStringLiteral("kcm_kwintabbox"), {"Advanced Alt+Tab", "Alt+Tab avanzato"}},
+        {QStringLiteral("kcm_kwin_effects"), {"All the effects", "Tutti gli effetti"}},
+        {QStringLiteral("kcm_kwin_scripts"), {"Window scripts", "Script per le finestre"}},
         {QStringLiteral("kcm_powerdevilprofilesconfig"), {"Advanced power", "Energia avanzata"}},
         {QStringLiteral("kcm_screenlocker"), {"Lock: look and keys", "Blocco: aspetto e tasti"}},
         {QStringLiteral("kcm_notifications"), {"Advanced notifications", "Notifiche avanzate"}},

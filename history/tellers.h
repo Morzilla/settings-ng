@@ -15,6 +15,8 @@ std::optional<QList<Holder>> shortcutHolders(const QList<Change> &changes);
 // keys away from who has them now. False: it refused, or some are of other
 // actions and they are not to be taken; nothing has changed
 bool askForShortcuts(const QList<Change> &changes, bool take);
+// the effects of KWin's whose own settings are among these: it does not read those again by itself
+QStringList effectsOf(const QList<Change> &changes);
 // everything else, after the files are written
 bool tellPrograms(const QList<Change> &changes);
 }

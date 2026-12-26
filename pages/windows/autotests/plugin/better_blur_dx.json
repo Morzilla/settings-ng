@@ -1,0 +1,6 @@
+{
+    "KPlugin": {
+        "EnabledByDefault": false,
+        "Name": "Only its name, for the test"
+    }
+}

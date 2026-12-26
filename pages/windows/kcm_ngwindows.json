@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Description": "One click or two, windows at the edges, desktops, corners of the screen, Alt+Tab, animations and effects",
+        "Description[it]": "Un clic o due, finestre ai bordi, scrivanie, angoli dello schermo, Alt+Tab, animazioni ed effetti",
+        "Icon": "preferences-system-windows",
+        "Name": "Using windows",
+        "Name[it]": "Usare le finestre"
+    },
+    "X-KDE-Keywords": "windows,window behaviour,window behavior,single click,double click,open with one click,maximise,maximize,snap,tile,half screen,title bar,new windows,placement,focus,focus follows mouse,virtual desktops,desktops,workspaces,add a desktop,rename desktop,hot corners,corners,edges,screen edges,overview,show desktop,alt tab,alt+tab,task switcher,switch windows,animations,animation speed,effects,wobbly windows,blur,transparency,dim inactive",
+    "X-KDE-Keywords[it]": "finestre,comportamento delle finestre,clic singolo,un clic,doppio clic,due clic,aprire con un clic,ingrandire,massimizzare,affiancare,metà schermo,barra del titolo,nuove finestre,fuoco,attivare una finestra,scrivanie,scrivania,desktop virtuali,aggiungere una scrivania,spazi di lavoro,angoli,angoli attivi,bordi,bordi dello schermo,panoramica,mostrare il desktop,alt tab,alt+tab,cambiare finestra,passare da una finestra all'altra,animazioni,velocità delle animazioni,effetti,finestre tremolanti,sfocatura,trasparenza,vetro,scurire",
+    "X-KDE-System-Settings-Parent-Category": "windowmanagement",
+    "X-KDE-Weight": 1
+}

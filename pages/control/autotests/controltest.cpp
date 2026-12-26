@@ -322,6 +322,18 @@ private Q_SLOTS:
         QCOMPARE(wallpaper[u"to"_s].toString(), u"sì"_s);
     }
 
+    // (the same effect has corners, on our page, and things of its own, on KDE's)
+    void cornersOfAnEffect()
+    {
+        const auto its = [this](const QString &key) {
+            return words(u"kwinrc"_s, u"Effect-overview"_s, key, Value(), value(u"3"_s));
+        };
+        QCOMPARE(its(u"BorderActivate"_s)[u"page"_s].toString(), u"kcm_ngwindows"_s);
+        QCOMPARE(its(u"GridBorderActivate"_s)[u"title"_s].toString(), u"Angoli e bordi dello schermo"_s);
+        QCOMPARE(its(u"IgnoreMinimized"_s)[u"page"_s].toString(), u"kcm_kwin_effects"_s);
+        QVERIFY(its(u"IgnoreMinimized"_s)[u"title"_s].toString().contains("IgnoreMinimized"_L1));
+    }
+
     // nothing a file holds can make an entry pages long, or is turned into something else
     void longAndMarkedUp()
     {

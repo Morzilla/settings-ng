@@ -19,6 +19,7 @@ ColumnLayout {
     property int value
     property bool locked
     property alias note: words.text
+    property alias noteColor: words.color
     // the name in sight, not only for who hears it
     property bool titled: true
     signal picked(int value)

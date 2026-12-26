@@ -66,6 +66,8 @@ NgPage {
         { name: t("Work faster", "Lavorare più veloce"), goals: [
             goal("Keyboard shortcuts", "Scorciatoie da tastiera", "learn and change them", "impararle e cambiarle", "#7085b0", "input-keyboard-symbolic", "kcm_keys",
                  "shortcut keys keyboard combination scorciatoie tasti combinazione tastiera"),
+            goal("Handle windows and desktops", "Gestire finestre e scrivanie", "one click, corners, Alt+Tab", "un clic, angoli, Alt+Tab", "#4a55c9", "window-symbolic", "kcm_ngwindows",
+                 "single click double click virtual desktop workspace hot corner edge snap half screen maximise alt tab switch windows focus animation effect blur clic singolo doppio clic scrivania desktop virtuale angolo angoli bordo metà schermo affiancare ingrandire cambiare finestra animazioni effetti ondeggiano sfocatura"),
             goal("Find my programs open already", "Trovare i programmi già aperti", "what starts by itself, what opens again", "cosa parte da solo, cosa si riapre", "#6a5ad8", "system-run-symbolic", "kcm_ngsession",
                  "autostart startup start by itself login items log in log out session restore open again reopen slow start script avvio automatico parte partono da solo da soli si apre all'avvio accensione accesso sessione riaprire riapre uscire spegnere chiede conferma avvio lento script"),
             goal("Open files with the right app", "Aprire i file con l'app giusta", "photos, PDF, music, links", "foto, PDF, musica, link", "#2f9e6a", "document-open-symbolic", "kcm_ngapps",
