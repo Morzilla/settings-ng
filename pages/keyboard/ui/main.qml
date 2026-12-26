@@ -762,7 +762,7 @@ NgPage {
                 page: root
                 symbol: "zoom-in-symbolic"
                 hint: root.t("Keys one at a time, slower, or that do not repeat by mistake", "Tasti uno alla volta, più lenti, o che non si ripetono per sbaglio")
-                text: root.t("Easier to use", "Accessibilità")
+                text: root.t("Accessibility", "Accessibilità")
                 onClicked: kcm.openPage("kcm_ngaccess")
             }
             GoRow {
