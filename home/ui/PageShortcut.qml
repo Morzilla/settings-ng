@@ -29,11 +29,11 @@ QQC2.AbstractButton {
     Keys.onReturnPressed: click()
     Keys.onEnterPressed: click()
     background: Rectangle {
-        radius: 15
+        radius: 14
         color: shortcut.hovered || shortcut.down ? shortcut.look.hover : shortcut.framed ? shortcut.look.panel : "transparent"
         border.width: shortcut.framed ? 1 : 0
         border.color: shortcut.hovered ? Qt.alpha(shortcut.look.link, 0.45) : shortcut.look.edge
-        FocusRing { shown: shortcut.visualFocus; around: 15; gap: 0 }
+        FocusRing { shown: shortcut.visualFocus; around: 14; gap: 0 }
     }
     contentItem: RowLayout {
         id: row

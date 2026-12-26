@@ -3,6 +3,7 @@
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 #include "secondscreen.h"
+#include "screennames.h"
 
 #include <KScreen/ConfigMonitor>
 #include <KScreen/GetConfigOperation>
@@ -13,6 +14,8 @@
 #include <QCoreApplication>
 #include <QDebug>
 #include <QFile>
+#include <QHash>
+#include <QLocale>
 #include <QProcess>
 #include <QRect>
 #include <QStandardPaths>
@@ -95,13 +98,14 @@ bool allReached(const KScreen::ConfigPtr &config)
     return left.isEmpty();
 }
 
-// the screens in one row without holes, in the order they have, with the given one at an end if it is not a copy
-void inARow(const KScreen::ConfigPtr &config, const KScreen::OutputPtr &atTheEnd, bool right)
+// the screens in one row without holes, in the order they have, with the given one at an end if it is not a copy; "besides":
+// one that is not in the row
+void inARow(const KScreen::ConfigPtr &config, const KScreen::OutputPtr &atTheEnd, bool right, const KScreen::OutputPtr &besides = {})
 {
     QList<KScreen::OutputPtr> row;
     const auto outputs = plugged(config);
-    std::copy_if(outputs.cbegin(), outputs.cend(), std::back_inserter(row), [](const auto &output) {
-        return output->isPositionable();
+    std::copy_if(outputs.cbegin(), outputs.cend(), std::back_inserter(row), [&besides](const auto &output) {
+        return output != besides && output->isPositionable();
     });
     std::stable_sort(row.begin(), row.end(), [&](const auto &a, const auto &b) {
         if ((a == atTheEnd) != (b == atTheEnd)) {
@@ -114,6 +118,23 @@ void inARow(const KScreen::ConfigPtr &config, const KScreen::OutputPtr &atTheEnd
         output->setPos(QPoint(x, 0));
         x += config->logicalSizeForOutputInt(*output).width();
     }
+}
+
+// over the first, or under it, in the middle: beyond all the screens that are in that column, so that a third is not covered
+void placeInColumn(const KScreen::ConfigPtr &config, const KScreen::OutputPtr &first, const KScreen::OutputPtr &second, bool above)
+{
+    const QSize size = config->logicalSizeForOutputInt(*second);
+    const QRect center = placeOf(config, first);
+    const int x = center.x() + (center.width() - size.width()) / 2;
+    QRect column;
+    const auto outputs = plugged(config);
+    for (const auto &output : outputs) {
+        const QRect place = placeOf(config, output);
+        if (output != second && output->isPositionable() && place.x() < x + size.width() && place.x() + place.width() > x) {
+            column |= place;
+        }
+    }
+    second->setPos(QPoint(x, above ? column.y() - size.height() : column.y() + column.height()));
 }
 
 // (a screen that was off may have no resolution yet, and is refused without one)
@@ -189,11 +210,24 @@ QStringList namesOf(const QString &layout)
     return names;
 }
 
-QString titleOf(const KScreen::OutputPtr &output)
+// what to call each screen that is plugged in
+QHash<QString, QString> titlesOf(const KScreen::ConfigPtr &config)
 {
-    const QString vendor = output->vendor();
-    const QString model = output->model();
-    return model.startsWith(vendor, Qt::CaseInsensitive) ? model : QString(vendor + u' ' + model).trimmed();
+    QList<NgScreenNames::Screen> screens;
+    auto outputs = plugged(config);
+    // (always in the same order, or two that are alike would swap their numbers when one goes off)
+    std::sort(outputs.begin(), outputs.end(), [](const auto &a, const auto &b) {
+        return a->name() < b->name();
+    });
+    for (const auto &output : std::as_const(outputs)) {
+        screens.append({output->name(), output->vendor(), output->model(), output->sizeMm(), output->type() == KScreen::Output::Panel});
+    }
+    const QStringList names = NgScreenNames::namesOf(screens, QLocale().language() == QLocale::Italian);
+    QHash<QString, QString> titles;
+    for (qsizetype i = 0; i < screens.size(); ++i) {
+        titles.insert(screens[i].plug, names[i]);
+    }
+    return titles;
 }
 }
 
@@ -228,8 +262,7 @@ QString SecondScreen::first() const
 
 QString SecondScreen::firstTitle() const
 {
-    const auto output = named(m_config, m_first);
-    return output ? titleOf(output) : QString();
+    return titlesOf(m_config).value(m_first);
 }
 
 bool SecondScreen::firstIsPanel() const
@@ -242,9 +275,10 @@ QVariantList SecondScreen::others() const
 {
     QVariantList found;
     const auto outputs = plugged(m_config);
+    const auto titles = titlesOf(m_config);
     for (const auto &output : outputs) {
         if (output->name() != m_first) {
-            found.append(QVariantMap{{u"name"_s, output->name()}, {u"title"_s, titleOf(output)}, {u"size"_s, output->enforcedModeSize()}});
+            found.append(QVariantMap{{u"name"_s, output->name()}, {u"title"_s, titles.value(output->name())}, {u"size"_s, output->enforcedModeSize()}});
         }
     }
     return found;
@@ -415,7 +449,15 @@ QString SecondScreen::useOf(const KScreen::ConfigPtr &config, const QString &fir
     }
     const QRect a = placeOf(config, first);
     const QRect b = placeOf(config, second);
-    return b.x() >= a.x() + a.width() ? u"right"_s : a.x() >= b.x() + b.width() ? u"left"_s : u"other"_s;
+    // (one dot is lost in rounding a scale)
+    const auto after = [](int start, int before, int size) {
+        return start >= before + size - 1;
+    };
+    return after(b.x(), a.x(), a.width()) ? u"right"_s
+        : after(a.x(), b.x(), b.width())  ? u"left"_s
+        : after(a.y(), b.y(), b.height()) ? u"above"_s
+        : after(b.y(), a.y(), a.height()) ? u"below"_s
+                                          : u"other"_s;
 }
 
 bool SecondScreen::arrange(const KScreen::ConfigPtr &config, const QString &firstName, const QString &secondName, const QString &use)
@@ -440,7 +482,9 @@ bool SecondScreen::arrange(const KScreen::ConfigPtr &config, const QString &firs
         normalize(config);
         return useOf(config, firstName, secondName) == use; // (there are screens that cannot be turned off)
     }
-    if (use != "same"_L1 && use != "right"_L1 && use != "left"_L1) {
+    const bool above = use == "above"_L1;
+    const bool stacked = above || use == "below"_L1;
+    if (use != "same"_L1 && use != "right"_L1 && use != "left"_L1 && !stacked) {
         return false;
     }
     if (!turnOn(first)) {
@@ -458,7 +502,9 @@ bool SecondScreen::arrange(const KScreen::ConfigPtr &config, const QString &firs
     if (!firstWasOn) {
         first->setPos(others.isEmpty() ? QPoint() : QPoint(others.x() + others.width(), others.y()));
     }
-    if (!same) {
+    if (stacked) {
+        placeInColumn(config, first, second, above);
+    } else if (!same) {
         // beside all those it would meet on its way, so that a third screen is not covered
         const QSize size = config->logicalSizeForOutputInt(*second);
         QRect row;
@@ -470,8 +516,11 @@ bool SecondScreen::arrange(const KScreen::ConfigPtr &config, const QString &firs
         }
         second->setPos(QPoint(use == "right"_L1 ? row.x() + row.width() : row.x() - size.width(), first->pos().y()));
     }
-    if (!allReached(config)) {
-        inARow(config, second, use != "left"_L1); // (the second has left a hole behind)
+    if (!allReached(config)) { // (the second has left a hole behind)
+        inARow(config, second, use != "left"_L1, stacked ? second : KScreen::OutputPtr());
+        if (stacked) {
+            placeInColumn(config, first, second, above);
+        }
     }
     // the panel stays where it was; it is on the first screen again if the second had been the only one
     if (!firstWasOn && others.isEmpty()) {

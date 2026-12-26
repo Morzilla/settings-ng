@@ -241,8 +241,9 @@ Kirigami.ScrollablePage {
             }
         }
 
-        delegate: CategoryItem {
-            id: delegate
+        // (the row is inside, under the words that some of them have above: where its style wants it, and as high)
+        delegate: FocusScope {
+            id: place
 
             required property int index
             required property var model
@@ -250,43 +251,24 @@ Kirigami.ScrollablePage {
             required property int depth
             required property bool isKCM
             required property string iconName
+            required property bool showDefaultIndicator
+            required property QtObject auxiliaryAction
 
-            text: model.display
-            icon.name: iconName
+            // Settings NG: the pages for those who want more come last in their category, under a word that says so
+            // (the count: what comes before a row changes with the devices, that come and go)
+            readonly property bool advanced: Boolean(model.advanced)
+            readonly property bool firstAdvanced: categoryView.count > 0 && !mainColumn.searchMode && advanced && categoryView.model.startsAdvanced(index)
 
             // Settings NG: a page of a closed category takes no room; the pages of the open one are indented
-            readonly property bool ngShown: mainColumn.searchMode || !mainColumn.isNgCategory(ListView.section)
-                                           || ListView.section === mainColumn.openSection
+            readonly property string section: ListView.section
+            readonly property bool ngShown: mainColumn.searchMode || !mainColumn.isNgCategory(section) || section === mainColumn.openSection
+            readonly property bool highlighted: ListView.isCurrentItem
+            width: ListView.view?.width ?? 0
             visible: ngShown
-            height: ngShown ? implicitHeight : 0
-            onHighlightedChanged: if (highlighted && !mainColumn.searchMode) mainColumn.openSection = ListView.section
-            Component.onCompleted: if (highlighted && !mainColumn.searchMode) mainColumn.openSection = ListView.section
+            height: ngShown ? delegate.y + delegate.implicitHeight : 0
+            onHighlightedChanged: if (highlighted && !mainColumn.searchMode) mainColumn.openSection = section
+            Component.onCompleted: if (highlighted && !mainColumn.searchMode) mainColumn.openSection = section
 
-            showArrow: {
-                if (!isCategory) {
-                    return false;
-                }
-                const modelIndex = delegate.ListView.view.model.index(index, 0)
-                return delegate.ListView.view.model.rowCount(modelIndex) > 1
-            }
-            // Only indent subcategory icons in the search view
-            leadingPadding: (depth > 1 && searchField.text.length > 0) ? (( depth - 1 ) * Kirigami.Units.iconSizes.smallMedium) + Kirigami.Units.largeSpacing
-                          : mainColumn.isNgCategory(ListView.section) && !mainColumn.searchMode ? Kirigami.Units.gridUnit * 1.4 : 0
-
-            hoverEnabled: !isCategory || !mainColumn.searchMode
-            enabled: !isCategory || !mainColumn.searchMode
-
-            highlighted: ListView.isCurrentItem
-
-            onClicked: {
-                if (!enabled) { return; }
-                if (isKCM || mainColumn.searchMode || systemsettings.activeCategoryRow !== index) {
-                    systemsettings.loadModule(categoryView.model.index(index, 0));
-                }
-                if (!mainColumn.searchMode && root.pageStack.depth > 1) {
-                    root.pageStack.currentIndex = 1;
-                }
-            }
             onFocusChanged: {
                 if (isCategory && mainColumn.searchMode) {
                     return;
@@ -295,17 +277,73 @@ Kirigami.ScrollablePage {
                     categoryView.positionViewAtIndex(index, ListView.Contain);
                 }
             }
-            Keys.onEnterPressed: clicked();
-            Keys.onReturnPressed: clicked();
 
-            Keys.onLeftPressed: {
-                if (LayoutMirroring.enabled) {
-                    clicked();
-                }
+            QQC2.Label {
+                id: heading
+                visible: place.firstAdvanced
+                x: Kirigami.Units.largeSpacing + Kirigami.Units.gridUnit * 1.4 + Kirigami.Units.smallSpacing
+                width: parent.width - x - Kirigami.Units.largeSpacing
+                topPadding: Kirigami.Units.largeSpacing
+                bottomPadding: Kirigami.Units.smallSpacing
+                text: Qt.locale().name.startsWith("it") ? "Avanzate" : "Advanced"
+                font: Kirigami.Theme.smallFont
+                opacity: 0.8
+                elide: Text.ElideRight
+                Accessible.role: Accessible.Heading
+                Accessible.name: text
             }
-            Keys.onRightPressed: {
-                if (!LayoutMirroring.enabled) {
-                    clicked();
+
+            CategoryItem {
+                id: delegate
+
+                y: place.firstAdvanced ? heading.implicitHeight : 0
+                width: place.width
+                height: implicitHeight
+                focus: true
+                showDefaultIndicator: place.showDefaultIndicator
+                auxiliaryAction: place.auxiliaryAction
+                advanced: place.advanced
+
+                text: place.model.display
+                icon.name: place.iconName
+
+                showArrow: {
+                    if (!place.isCategory) {
+                        return false;
+                    }
+                    const modelIndex = categoryView.model.index(place.index, 0)
+                    return categoryView.model.rowCount(modelIndex) > 1
+                }
+                // Only indent subcategory icons in the search view
+                leadingPadding: (place.depth > 1 && searchField.text.length > 0) ? (( place.depth - 1 ) * Kirigami.Units.iconSizes.smallMedium) + Kirigami.Units.largeSpacing
+                              : mainColumn.isNgCategory(place.section) && !mainColumn.searchMode ? Kirigami.Units.gridUnit * 1.4 : 0
+
+                hoverEnabled: !place.isCategory || !mainColumn.searchMode
+                enabled: !place.isCategory || !mainColumn.searchMode
+
+                highlighted: place.highlighted
+
+                onClicked: {
+                    if (!enabled) { return; }
+                    if (place.isKCM || mainColumn.searchMode || systemsettings.activeCategoryRow !== place.index) {
+                        systemsettings.loadModule(categoryView.model.index(place.index, 0));
+                    }
+                    if (!mainColumn.searchMode && root.pageStack.depth > 1) {
+                        root.pageStack.currentIndex = 1;
+                    }
+                }
+                Keys.onEnterPressed: clicked();
+                Keys.onReturnPressed: clicked();
+
+                Keys.onLeftPressed: {
+                    if (LayoutMirroring.enabled) {
+                        clicked();
+                    }
+                }
+                Keys.onRightPressed: {
+                    if (!LayoutMirroring.enabled) {
+                        clicked();
+                    }
                 }
             }
         }

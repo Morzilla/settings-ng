@@ -3,6 +3,7 @@
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 #include "nghome.h"
+#include "computerparts.h"
 #include "kcmmetadatahelpers.h"
 #include "lookundo.h"
 #include "ngcategories.h"
@@ -94,21 +95,39 @@ NgHome::NgHome(QObject *parent, const KPluginMetaData &data)
         }
         QVariantMap page;
         page.insert(QStringLiteral("id"), id);
-        const QString ngName = NgCategories::nameOf(id);
-        page.insert(QStringLiteral("name"), ngName.isEmpty() ? plugin.name() : ngName);
         page.insert(QStringLiteral("description"), plugin.description());
-        // (in English and in the user's language, as in the sidebar's search)
+        // (in English and in the user's language, as in the sidebar's search; and the names KDE gives it, where we have another)
         page.insert(QStringLiteral("keywords"),
-                    QString(plugin.value(QStringLiteral("X-KDE-Keywords"), QString()) + QLatin1Char(' ')
+                    QString(plugin.name() + QLatin1Char(' ') + plugin.rawData().value(QStringLiteral("KPlugin")).toObject().value(QStringLiteral("Name")).toString() + QLatin1Char(' ')
+                            + plugin.value(QStringLiteral("X-KDE-Keywords"), QString()) + QLatin1Char(' ')
                             + KJsonUtils::readTranslatedString(plugin.rawData(), QStringLiteral("X-KDE-Keywords"))));
-        page.insert(QStringLiteral("icon"), plugin.iconName());
         page.insert(QStringLiteral("category"), names.value(place.category, place.category));
         page.insert(QStringLiteral("tint"), tintOf(place.category));
-        m_pages.append(page);
+        page.insert(QStringLiteral("advanced"), NgCategories::isAdvanced(id));
+        m_all.append({.plugin = plugin, .words = page});
     }
+    // (a battery or a touchpad that comes or goes; several pages may answer together)
+    m_gatherSoon.setSingleShot(true);
+    m_gatherSoon.setInterval(0);
+    connect(&m_gatherSoon, &QTimer::timeout, this, &NgHome::gatherPages);
+    connect(ComputerParts::self(), &ComputerParts::changed, &m_gatherSoon, qOverload<>(&QTimer::start));
+    gatherPages();
+    // (once the page is there: they are plugins to load)
+    QTimer::singleShot(0, this, [this] {
+        for (Page &page : m_all) {
+            if (page.plugin.value(QStringLiteral("X-KDE-System-Settings-Uses-ModuleData"), false)) {
+                page.data = loadModuleData(page.plugin);
+                if (page.data) {
+                    page.data->setParent(this);
+                    connect(page.data, &KCModuleData::relevantChanged, &m_gatherSoon, qOverload<>(&QTimer::start));
+                }
+            }
+        }
+        gatherPages();
+    });
     QSet<QString> ids;
-    for (const QVariant &page : std::as_const(m_pages)) {
-        ids.insert(page.toMap().value(QStringLiteral("id")).toString());
+    for (const Page &page : std::as_const(m_all)) {
+        ids.insert(page.plugin.pluginId());
     }
     m_attention = new Attention(ids, this);
     connect(m_attention, &Attention::factsChanged, this, &NgHome::factsChanged);
@@ -134,6 +153,31 @@ NgHome::NgHome(QObject *parent, const KPluginMetaData &data)
     watch->addFile(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/kdeglobals"));
     connect(watch, &KDirWatch::dirty, &m_lookSoon, qOverload<>(&QTimer::start));
     connect(watch, &KDirWatch::created, &m_lookSoon, qOverload<>(&QTimer::start));
+}
+
+void NgHome::gatherPages()
+{
+    const ComputerParts &parts = *ComputerParts::self();
+    QVariantList pages;
+    for (const Page &page : std::as_const(m_all)) {
+        const QString id = page.plugin.pluginId();
+        if ((page.data && !page.data->isRelevant()) || (id == QLatin1String("kcm_kwintouchscreen") && !parts.touchscreen())) {
+            continue;
+        }
+        QVariantMap words = page.words;
+        const QString name = NgCategories::nameOf(id, parts.has());
+        const QString icon = NgCategories::iconOf(id, parts.has());
+        words.insert(QStringLiteral("name"), name.isEmpty() ? page.plugin.name() : name);
+        words.insert(QStringLiteral("icon"), icon.isEmpty() ? page.plugin.iconName() : icon);
+        pages.append(words);
+    }
+    if (pages != m_pages) {
+        m_pages = pages;
+        if (m_topPages) {
+            m_topPages->setAll(pages);
+        }
+        Q_EMIT pagesChanged();
+    }
 }
 
 QVariantList NgHome::pages() const

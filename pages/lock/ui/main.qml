@@ -71,7 +71,7 @@ NgPage {
         const place = plug === "battery" ? t("On battery", "A batteria") : plug === "plugged" ? t("Plugged in", "Con la corrente") : "";
         return place.length > 0 ? place + ", " + sentence.charAt(0).toLowerCase() + sentence.slice(1) : sentence;
     }
-    readonly property string atOnce: set.resume ? t("After sleep, or if you lock it, it asks at once.", "Dopo la sospensione, o se lo blocchi tu, la chiede subito.") : t("If you lock it, it asks at once.", "Se lo blocchi tu, la chiede subito.")
+    readonly property string atOnce: set.resume && kcm.power.sleeps ? t("After sleep, or if you lock it, it asks at once.", "Dopo la sospensione, o se lo blocchi tu, la chiede subito.") : t("If you lock it, it asks at once.", "Se lo blocchi tu, la chiede subito.")
     function sentenceOf(outcome) {
         return outcome.how === "lock" ? t("It locks after %1 without use", "Si blocca dopo %1 senza uso").arg(lengthOf(outcome.after))
              : outcome.how === "sleep" ? t("It locks when it goes to sleep, after %1", "Si blocca quando si sospende, dopo %1").arg(lengthOf(outcome.after))
@@ -150,7 +150,7 @@ NgPage {
         Card {
             visible: kcm.ready
             spacing: 16
-            Accessible.name: root.t("When it locks", "Quando si blocca")
+            title: root.t("When it locks", "Quando si blocca")
             Chips {
                 page: root
                 name: root.t("Lock by itself after", "Si blocca da solo dopo")
@@ -179,6 +179,8 @@ NgPage {
             Divider {}
             SwitchRow {
                 id: resume
+                // (a virtual machine, often: it never sleeps, and there is nothing to choose)
+                visible: kcm.power.sleeps !== false
                 ring: true
                 text: root.t("Lock when it goes to sleep", "Blocca quando si sospende")
                 on: root.set.resume === true

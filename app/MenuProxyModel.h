@@ -101,6 +101,11 @@ public:
      */
     bool showIrrelevantModules() const;
 
+    /**
+     * Settings NG: whether the row is the first of the advanced pages of its category, that come after a quiet heading
+     */
+    Q_INVOKABLE bool startsAdvanced(int row) const;
+
 Q_SIGNALS:
     void filterRegularExpressionChanged();
 

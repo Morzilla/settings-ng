@@ -751,19 +751,22 @@ NgPage {
         }
 
         Card {
-            LinkRow {
+            GoRow {
+                page: root
+                symbol: "input-keyboard-symbolic"
                 hint: root.t("Which keys do what, everywhere and in each program", "Quali tasti fanno cosa, ovunque e in ogni programma")
                 text: root.t("Shortcuts", "Scorciatoie")
                 onClicked: kcm.openPage("kcm_keys")
             }
-            Divider {}
-            LinkRow {
+            GoRow {
+                page: root
+                symbol: "zoom-in-symbolic"
                 hint: root.t("Keys one at a time, slower, or that do not repeat by mistake", "Tasti uno alla volta, più lenti, o che non si ripetono per sbaglio")
                 text: root.t("Easier to use", "Accessibilità")
                 onClicked: kcm.openPage("kcm_ngaccess")
             }
-            Divider {}
-            LinkRow {
+            GoRow {
+                page: root
                 hint: root.t("The model of the keyboard, a shortcut for each language, all the options of the keys", "Il modello di tastiera, una scorciatoia per ogni lingua, tutte le opzioni dei tasti")
                 text: root.advancedName
                 onClicked: kcm.openPage("kcm_keyboard")

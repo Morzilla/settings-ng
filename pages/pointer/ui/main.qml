@@ -13,6 +13,8 @@ import org.kde.kirigami as Kirigami
 
 NgPage {
     id: root
+    // (the sidebar's name for it)
+    title: kcm.parts.touchpad ? t("Mouse & touchpad", "Mouse e touchpad") : t("Mouse", "Mouse")
 
     // -1 to 1, as the devices count it
     readonly property var pointerSteps: Array.from({ length: 21 }, (_, i) => (i - 10) / 10)
@@ -147,9 +149,9 @@ NgPage {
             visible: root.nothing
             Empty {
                 icon: "input-mouse-symbolic"
-                text: root.t("No mouse and no touchpad", "Nessun mouse e nessun touchpad")
-                hint: root.t("Plug one in: it shows up here by itself.", "Collegane uno: compare qui da solo.")
-                QQC2.Button { text: root.t("Connect one by Bluetooth", "Collegane uno col Bluetooth"); onClicked: kcm.openPage("kcm_ngbluetooth") }
+                text: kcm.parts.battery ? root.t("No mouse and no touchpad", "Nessun mouse e nessun touchpad") : root.t("No mouse", "Nessun mouse")
+                hint: root.t("Plug one into a USB port: it shows up here by itself.", "Attaccane uno a una presa USB: compare qui da solo.")
+                QQC2.Button { visible: kcm.parts.bluetooth; text: root.t("Connect one by Bluetooth", "Collegane uno col Bluetooth"); onClicked: kcm.openPage("kcm_ngbluetooth") }
             }
         }
         Notice {
@@ -297,19 +299,23 @@ NgPage {
         }
 
         Card {
-            LinkRow {
+            GoRow {
+                page: root
+                symbol: "input-mouse-symbolic"
                 hint: root.t("Another picture for the pointer, or a larger one", "Un'altra figura per il puntatore, o più grande")
                 text: root.t("Look and size", "Aspetto e dimensione")
                 onClicked: kcm.openPage("kcm_cursortheme")
             }
-            LinkRow {
+            GoRow {
+                page: root
                 visible: kcm.mouse.there || kcm.stick.there || root.nothing
                 hint: root.t("Acceleration, the other buttons, middle click with two", "Accelerazione, gli altri tasti, clic centrale con due")
                 text: root.t("Advanced mouse", "Mouse avanzato")
                 onClicked: kcm.openPage("kcm_mouse")
             }
-            LinkRow {
-                visible: kcm.touchpad.there || root.nothing
+            GoRow {
+                page: root
+                visible: kcm.touchpad.there
                 hint: root.t("Acceleration, where one clicks, scrolling at the edge, middle click", "Accelerazione, zone dei clic, scorrimento sul bordo, clic centrale")
                 text: root.t("Advanced touchpad", "Touchpad avanzato")
                 onClicked: kcm.openPage("kcm_touchpad")

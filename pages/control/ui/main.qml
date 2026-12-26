@@ -10,33 +10,13 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
-import org.kde.kcmutils as KCM
 import org.kde.bluezqt as BluezQt
 
-KCM.SimpleKCM {
+NgPage {
     id: root
 
-    readonly property bool italian: Qt.locale().name.startsWith("it")
-    function t(en, it) {
-        return italian ? it : en;
-    }
-
-    readonly property bool dark: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
-    readonly property color accent: dark ? Kirigami.Theme.activeTextColor : Kirigami.Theme.highlightColor
-    readonly property color cardColor: dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(1, 1, 1, 0.34)
-    readonly property color cardEdge: dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.55)
-    // (on a card already: what the two give together is the frost of a control, no more)
-    readonly property color rowColor: dark ? Qt.rgba(1, 1, 1, 0.02) : Qt.rgba(1, 1, 1, 0.20)
-    // (small text: at least 4.5:1 on the glass, measured; in the dark, where the theme's
-    // lights are, that takes a little more white than the theme's own text)
-    readonly property color strong: dark ? Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.textColor, "white", 0.4) : Kirigami.Theme.textColor
-    readonly property color hint: dark ? strong : Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.textColor, Kirigami.Theme.backgroundColor, 0.08)
     readonly property bool wide: width > Kirigami.Units.gridUnit * 48
-
-    topPadding: Kirigami.Units.gridUnit * 1.2
-    leftPadding: Kirigami.Units.gridUnit * 1.6
-    rightPadding: Kirigami.Units.gridUnit * 1.6
-    bottomPadding: Kirigami.Units.gridUnit
+    followsKeyboardOnly: true
 
     // back on the page: things may have been put right meanwhile
     onVisibleChanged: if (visible) kcm.check()
@@ -47,47 +27,8 @@ KCM.SimpleKCM {
                 kcm.check();
             }
         }
-        function onActiveFocusItemChanged() {
-            follow.restart();
-        }
     }
 
-    // The page follows the keyboard: what has the focus is brought into view. (A click is on something seen already,
-    // and moving it away from under the pointer would lose the click.)
-    Timer {
-        id: follow
-        interval: 40 // (what has just appeared takes its place first)
-        onTriggered: {
-            const item = root.Window.window ? root.Window.window.activeFocusItem : null;
-            if (item && root.visible && root.isByKeyboard(item)) {
-                root.reveal(item);
-            }
-        }
-    }
-    function isByKeyboard(item) {
-        // (what does not say how it took the focus is a link, which a click does not give it)
-        return item.focusReason === undefined || [Qt.TabFocusReason, Qt.BacktabFocusReason, Qt.ShortcutFocusReason].includes(item.focusReason);
-    }
-    function reveal(item) {
-        const content = flickable.contentItem;
-        let parent = item.parent;
-        while (parent && parent !== content) {
-            parent = parent.parent;
-        }
-        if (!parent) {
-            return;
-        }
-        const margin = Kirigami.Units.gridUnit;
-        const top = item.mapToItem(content, 0, 0).y - margin;
-        const bottom = top + item.height + margin * 2;
-        const first = flickable.originY - flickable.topMargin;
-        const last = Math.max(first, flickable.originY + flickable.contentHeight + flickable.bottomMargin - flickable.height);
-        if (top < flickable.contentY) {
-            flickable.contentY = Math.max(first, top);
-        } else if (bottom > flickable.contentY + flickable.height) {
-            flickable.contentY = Math.min(last, bottom - flickable.height);
-        }
-    }
     // a button that goes away once pressed leaves the focus to the one after it, not to the top of the page
     function passFocus(item) {
         if (!root.visible || !item.activeFocus) {
@@ -259,7 +200,7 @@ KCM.SimpleKCM {
     property string notSaved: ""
     function ignore(key, on) {
         notSaved = kcm.setIgnored(key, on) ? "" : key;
-        follow.restart(); // (its row goes elsewhere in the list)
+        root.showFocused(); // (its row goes elsewhere in the list)
     }
 
     readonly property var noCheck: ({ key: "", ok: true, ignored: false, title: "", text: "", action: "" })
@@ -318,23 +259,10 @@ KCM.SimpleKCM {
         }
         function onUndone(id, result, what) {
             root.answer = { id: id, result: result, what: what };
-            follow.restart(); // (what has come above or below may have pushed it out of sight)
+            root.showFocused(); // (what has come above or below may have pushed it out of sight)
         }
     }
 
-    component Card: Rectangle {
-        radius: 14
-        color: root.cardColor
-        border.color: root.cardEdge
-        border.width: 1
-    }
-    component Hint: QQC2.Label {
-        Layout.fillWidth: true
-        wrapMode: Text.Wrap
-        textFormat: Text.PlainText // (the values come from files: never read as rich text)
-        color: root.hint
-        font: Kirigami.Theme.smallFont
-    }
     // a colour, beside its name
     component Swatch: Rectangle {
         property var colour
@@ -346,132 +274,125 @@ KCM.SimpleKCM {
         border.color: Qt.alpha(Kirigami.Theme.textColor, 0.35)
     }
     // a question or an answer inside a card
-    component Note: Rectangle {
-        default property alias content: noteColumn.data
-        property string text
-        Layout.fillWidth: true
-        implicitHeight: noteColumn.implicitHeight + 20
-        radius: 10
-        color: Qt.alpha(root.accent, 0.12)
-        border.color: Qt.alpha(root.accent, 0.35)
-        ColumnLayout {
-            id: noteColumn
-            anchors.fill: parent
-            anchors.margins: 10
-            spacing: 8
-            QQC2.Label { Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.PlainText; text: parent.parent.text; color: root.strong }
-        }
+    component Note: Notice {
+        stacked: true
+        tint: root.look.accent
+        icon: "dialog-information-symbolic"
     }
 
     GridLayout {
         columns: root.wide ? 2 : 1
-        columnSpacing: Kirigami.Units.gridUnit
-        rowSpacing: Kirigami.Units.gridUnit
+        columnSpacing: Kirigami.Units.largeSpacing
+        rowSpacing: Kirigami.Units.largeSpacing
 
         // how the computer is doing
         Card {
-            Layout.fillWidth: true
             Layout.preferredWidth: 1
             Layout.alignment: Qt.AlignTop
-            implicitHeight: checkColumn.implicitHeight + 32
-            ColumnLayout {
-                id: checkColumn
-                anchors.fill: parent
-                anchors.margins: 16
-                spacing: 6
+            spacing: 6
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.bottomMargin: 6
-                    spacing: 14
-                    // the part that is in order, as a ring
-                    Item {
-                        implicitWidth: 60
-                        implicitHeight: 60
-                        Accessible.role: Accessible.StaticText
-                        Accessible.name: root.t("%1 of %2 in order", "%1 su %2 a posto").arg(root.good).arg(root.counted)
-                        Canvas {
-                            id: ring
-                            anchors.fill: parent
-                            readonly property real part: root.counted > 0 ? root.good / root.counted : 0
-                            readonly property color track: Qt.alpha(Kirigami.Theme.textColor, 0.14)
-                            onPartChanged: requestPaint()
-                            onTrackChanged: requestPaint()
-                            onPaint: {
-                                const context = getContext("2d");
-                                context.reset();
-                                context.lineWidth = 7;
-                                context.strokeStyle = track;
-                                context.beginPath();
-                                context.arc(30, 30, 26, 0, 2 * Math.PI);
-                                context.stroke();
-                                context.strokeStyle = "#2f9e6a";
-                                context.beginPath();
-                                context.arc(30, 30, 26, -Math.PI / 2, -Math.PI / 2 + part * 2 * Math.PI);
-                                context.stroke();
-                            }
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.bottomMargin: 6
+                spacing: 14
+                // the part that is in order, as a ring
+                Item {
+                    implicitWidth: 60
+                    implicitHeight: 60
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: root.t("%1 of %2 in order", "%1 su %2 a posto").arg(root.good).arg(root.counted)
+                    Canvas {
+                        id: ring
+                        anchors.fill: parent
+                        readonly property real part: root.counted > 0 ? root.good / root.counted : 0
+                        readonly property color track: Qt.alpha(Kirigami.Theme.textColor, 0.14)
+                        onPartChanged: requestPaint()
+                        onTrackChanged: requestPaint()
+                        onPaint: {
+                            const context = getContext("2d");
+                            context.reset();
+                            context.lineWidth = 7;
+                            context.strokeStyle = track;
+                            context.beginPath();
+                            context.arc(30, 30, 26, 0, 2 * Math.PI);
+                            context.stroke();
+                            context.strokeStyle = "#2f9e6a";
+                            context.beginPath();
+                            context.arc(30, 30, 26, -Math.PI / 2, -Math.PI / 2 + part * 2 * Math.PI);
+                            context.stroke();
                         }
-                        QQC2.Label { anchors.centerIn: parent; text: root.ready ? root.good + "/" + root.counted : "…"; font.weight: Font.Bold }
                     }
-                    ColumnLayout {
+                    QQC2.Label { anchors.centerIn: parent; text: root.ready ? root.good + "/" + root.counted : "…"; font.weight: Font.Bold }
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 1
+                    QQC2.Label {
                         Layout.fillWidth: true
-                        spacing: 1
-                        Kirigami.Heading {
-                            Layout.fillWidth: true
-                            level: 3
-                            font.weight: Font.DemiBold
-                            wrapMode: Text.Wrap
-                            text: !root.ready ? root.t("Checking…", "Controllo in corso…") : root.toLook === 0 ? root.t("All in order", "Tutto a posto") : root.toLook <= 2 && root.good > root.toLook ? root.t("Almost all in order", "Quasi tutto a posto") : root.t("A few things to look at", "Qualche cosa da guardare")
-                        }
-                        Hint {
-                            visible: root.ready
-                            text: (root.toLook === 0 ? "" : root.toLook === 1 ? root.t("One thing to look at. ", "Una cosa da guardare. ") : root.t("%1 things to look at. ", "%1 cose da guardare. ").arg(root.toLook))
-                                  + root.t("Checked at %1.", "Controllato alle %1.").arg(kcm.checkedAt.toLocaleTimeString(Qt.locale(), Locale.ShortFormat))
-                        }
+                        font.weight: Font.DemiBold
+                        wrapMode: Text.Wrap
+                        text: !root.ready ? root.t("Checking…", "Controllo in corso…") : root.toLook === 0 ? root.t("All in order", "Tutto a posto") : root.toLook <= 2 && root.good > root.toLook ? root.t("Almost all in order", "Quasi tutto a posto") : root.t("A few things to look at", "Qualche cosa da guardare")
+                    }
+                    Hint {
+                        visible: root.ready
+                        text: (root.toLook === 0 ? "" : root.toLook === 1 ? root.t("One thing to look at. ", "Una cosa da guardare. ") : root.t("%1 things to look at. ", "%1 cose da guardare. ").arg(root.toLook))
+                              + root.t("Checked at %1.", "Controllato alle %1.").arg(kcm.checkedAt.toLocaleTimeString(Qt.locale(), Locale.ShortFormat))
                     }
                 }
+            }
 
-                Repeater {
-                    model: checkRows
-                    delegate: Rectangle {
-                        id: check
-                        required property string key
-                        readonly property var modelData: root.checkOf[key] ?? root.noCheck
-                        Layout.fillWidth: true
-                        implicitHeight: checkRow.implicitHeight + 14
-                        radius: 12
-                        color: modelData.ok || modelData.ignored || root.dark ? "transparent" : Qt.rgba(0.85, 0.47, 0.18, 0.12)
-                        border.width: !modelData.ok && !modelData.ignored && root.dark ? 1 : 0
-                        border.color: Qt.rgba(0.85, 0.47, 0.18, 0.7)
+            Repeater {
+                model: checkRows
+                delegate: Rectangle {
+                    id: check
+                    required property string key
+                    readonly property var modelData: root.checkOf[key] ?? root.noCheck
+                    Layout.fillWidth: true
+                    implicitHeight: checkRow.implicitHeight + 14
+                    radius: 12
+                    color: modelData.ok || modelData.ignored || root.look.dark ? "transparent" : Qt.rgba(0.85, 0.47, 0.18, 0.12)
+                    border.width: !modelData.ok && !modelData.ignored && root.look.dark ? 1 : 0
+                    border.color: Qt.rgba(0.85, 0.47, 0.18, 0.7)
+                    GridLayout {
+                        id: checkRow
+                        // (the buttons go under the words, rather than squeeze them)
+                        readonly property bool tight: acts.implicitWidth > 0 && check.width - acts.implicitWidth < Kirigami.Units.gridUnit * 16
+                        anchors.fill: parent
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 10
+                        columns: tight ? 2 : 3
+                        columnSpacing: 12
+                        rowSpacing: 6
+                        Rectangle {
+                            implicitWidth: 24
+                            implicitHeight: 24
+                            radius: 12
+                            color: check.modelData.ignored ? "#6b7280" : check.modelData.ok ? "#2f7d58" : "#b0561a"
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: check.modelData.ignored ? root.t("Ignored", "Ignorato") : check.modelData.ok ? root.t("In order", "A posto") : root.t("To look at", "Da guardare")
+                            QQC2.Label { anchors.centerIn: parent; text: check.modelData.ignored ? "–" : check.modelData.ok ? "✓" : "!"; color: "white"; font.weight: Font.Bold }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 1
+                            QQC2.Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: check.modelData.title; font.weight: Font.Medium }
+                            Hint { text: check.modelData.ignored ? root.t("You ignore this: it is not counted, and Home does not show it.", "La stai ignorando: non viene contata, e la Home non la mostra.") : check.modelData.text }
+                            Hint {
+                                visible: root.notSaved === check.key
+                                text: root.t("This could not be saved: the settings may be locked.", "Non è stato possibile salvarlo: forse le impostazioni sono bloccate.")
+                            }
+                            Hint {
+                                visible: root.notFixed === check.key && !check.modelData.ok
+                                text: root.t("It could not be changed: the setting may be locked.", "Non è stato possibile cambiarla: forse l'impostazione è bloccata.")
+                            }
+                        }
                         RowLayout {
-                            id: checkRow
-                            anchors.fill: parent
-                            anchors.leftMargin: 10
-                            anchors.rightMargin: 10
+                            id: acts
+                            Layout.row: checkRow.tight ? 1 : 0
+                            Layout.column: checkRow.tight ? 1 : 2
+                            Layout.fillWidth: false
+                            Layout.bottomMargin: checkRow.tight ? 4 : 0
                             spacing: 12
-                            Rectangle {
-                                implicitWidth: 24
-                                implicitHeight: 24
-                                radius: 12
-                                color: check.modelData.ignored ? "#6b7280" : check.modelData.ok ? "#2f7d58" : "#b0561a"
-                                Accessible.role: Accessible.StaticText
-                                Accessible.name: check.modelData.ignored ? root.t("Ignored", "Ignorato") : check.modelData.ok ? root.t("In order", "A posto") : root.t("To look at", "Da guardare")
-                                QQC2.Label { anchors.centerIn: parent; text: check.modelData.ignored ? "–" : check.modelData.ok ? "✓" : "!"; color: "white"; font.weight: Font.Bold }
-                            }
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 1
-                                QQC2.Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: check.modelData.title; font.weight: Font.Medium; color: root.strong }
-                                Hint { text: check.modelData.ignored ? root.t("You ignore this: it is not counted, and Home does not show it.", "La stai ignorando: non viene contata, e la Home non la mostra.") : check.modelData.text }
-                                Hint {
-                                    visible: root.notSaved === check.key
-                                    text: root.t("This could not be saved: the settings may be locked.", "Non è stato possibile salvarlo: forse le impostazioni sono bloccate.")
-                                }
-                                Hint {
-                                    visible: root.notFixed === check.key && !check.modelData.ok
-                                    text: root.t("It could not be changed: the setting may be locked.", "Non è stato possibile cambiarla: forse l'impostazione è bloccata.")
-                                }
-                            }
                             QQC2.Button {
                                 visible: !check.modelData.ok
                                 onVisibleChanged: if (!visible) root.passFocus(this)
@@ -495,245 +416,239 @@ KCM.SimpleKCM {
 
         // what changed
         Card {
-            Layout.fillWidth: true
             Layout.preferredWidth: 1
             Layout.alignment: Qt.AlignTop
-            implicitHeight: historyColumn.implicitHeight + 32
-            ColumnLayout {
-                id: historyColumn
-                anchors.fill: parent
-                anchors.margins: 16
-                spacing: 10
+            title: root.t("What changed", "Cosa è cambiato")
+            spacing: 10
 
-                Kirigami.Heading { level: 3; font.weight: Font.DemiBold; text: root.t("What changed", "Cosa è cambiato") }
-
-                RowLayout {
-                    visible: kcm.history !== "unavailable"
+            RowLayout {
+                visible: kcm.history !== "unavailable"
+                Layout.fillWidth: true
+                spacing: 12
+                ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 12
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 2
-                        QQC2.Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: root.t("Keep a history of the changes", "Tieni la cronologia delle modifiche"); font.weight: Font.Medium }
-                        Hint {
-                            text: root.t("It notes which KDE settings change, what they were and when, for 90 days, in a folder of this computer that only you can read (~/.local/state/ng-settings/history).",
-                                         "Annota quali impostazioni di KDE cambiano, com'erano prima e quando, per 90 giorni, in una cartella di questo computer che puoi leggere solo tu (~/.local/state/ng-settings/history).")
-                        }
-                    }
-                    QQC2.Switch {
-                        id: keep
-                        enabled: !root.askOff // (not off while it starts: it would lose the keyboard's focus)
-                        checked: kcm.history === "on" || kcm.history === "starting"
-                        Accessible.name: root.t("Keep a history of the changes", "Tieni la cronologia delle modifiche")
-                        onToggled: {
-                            if (kcm.history === "starting") {
-                                // (a moment, and it will say how it went)
-                            } else if (checked) {
-                                kcm.turnHistoryOn();
-                            } else if (kcm.entryCount > 0 || kcm.entriesState !== "ready") { // (not read: there may be some)
-                                const reason = focusReason; // (gone with the next line, which switches this off)
-                                root.askOff = true;
-                                leaveOn.forceActiveFocus(reason);
-                            } else {
-                                kcm.turnHistoryOff(true);
-                            }
-                            // (it shows how things are, not what was clicked)
-                            checked = Qt.binding(() => kcm.history === "on" || kcm.history === "starting");
-                        }
+                    spacing: 2
+                    QQC2.Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: root.t("Keep a history of the changes", "Tieni la cronologia delle modifiche"); font.weight: Font.Medium }
+                    Hint {
+                        text: root.t("It notes which KDE settings change, what they were and when, for 90 days, in a folder of this computer that only you can read (~/.local/state/ng-settings/history).",
+                                     "Annota quali impostazioni di KDE cambiano, com'erano prima e quando, per 90 giorni, in una cartella di questo computer che puoi leggere solo tu (~/.local/state/ng-settings/history).")
                     }
                 }
-
-                Note {
-                    visible: root.askOff
-                    text: root.t("Delete what was noted so far too?", "Cancellare anche quello che è stato annotato finora?")
-                    Flow {
-                        Layout.fillWidth: true
-                        spacing: 8
-                        QQC2.Button { text: root.t("Switch off and delete", "Spegni e cancella"); onClicked: { root.askOff = false; keep.forceActiveFocus(focusReason); kcm.turnHistoryOff(true); } }
-                        QQC2.Button { text: root.t("Switch off and keep", "Spegni e conserva"); onClicked: { root.askOff = false; keep.forceActiveFocus(focusReason); kcm.turnHistoryOff(false); } }
-                        QQC2.Button { id: leaveOn; text: root.t("Leave it on", "Lascia accesa"); flat: true; onClicked: { root.askOff = false; keep.forceActiveFocus(focusReason); } }
+                QQC2.Switch {
+                    id: keep
+                    enabled: !root.askOff // (not off while it starts: it would lose the keyboard's focus)
+                    checked: kcm.history === "on" || kcm.history === "starting"
+                    Accessible.name: root.t("Keep a history of the changes", "Tieni la cronologia delle modifiche")
+                    onToggled: {
+                        if (kcm.history === "starting") {
+                            // (a moment, and it will say how it went)
+                        } else if (checked) {
+                            kcm.turnHistoryOn();
+                        } else if (kcm.entryCount > 0 || kcm.entriesState !== "ready") { // (not read: there may be some)
+                            const reason = focusReason; // (gone with the next line, which switches this off)
+                            root.askOff = true;
+                            leaveOn.forceActiveFocus(reason);
+                        } else {
+                            kcm.turnHistoryOff(true);
+                        }
+                        // (it shows how things are, not what was clicked)
+                        checked = Qt.binding(() => kcm.history === "on" || kcm.history === "starting");
                     }
                 }
-                Note {
-                    visible: kcm.historyFailed
-                    text: root.t("The history could not be switched on or off: its service did not answer, or stopped at once.", "Non è stato possibile accendere o spegnere la cronologia: il suo servizio non ha risposto, o si è fermato subito.")
-                }
-                Hint {
-                    visible: kcm.history === "unavailable"
-                    text: root.t("The history of the changes is not available here: its service is not installed, or this session cannot run it.",
-                                 "Qui la cronologia delle modifiche non è disponibile: il suo servizio non è installato, o questa sessione non può avviarlo.")
-                }
+            }
 
-                Hint {
-                    visible: kcm.history === "on" && kcm.entriesState === "ready" && kcm.entries.length === 0
-                    text: root.t("There is nothing in the list yet. When you change a setting, it shows up here after a couple of seconds.",
-                                 "Non c'è ancora nulla in elenco. Quando cambi un'impostazione, compare qui dopo un paio di secondi.")
+            Note {
+                visible: root.askOff
+                text: root.t("Delete what was noted so far too?", "Cancellare anche quello che è stato annotato finora?")
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    QQC2.Button { text: root.t("Switch off and delete", "Spegni e cancella"); onClicked: { root.askOff = false; keep.forceActiveFocus(focusReason); kcm.turnHistoryOff(true); } }
+                    QQC2.Button { text: root.t("Switch off and keep", "Spegni e conserva"); onClicked: { root.askOff = false; keep.forceActiveFocus(focusReason); kcm.turnHistoryOff(false); } }
+                    QQC2.Button { id: leaveOn; text: root.t("Leave it on", "Lascia accesa"); flat: true; onClicked: { root.askOff = false; keep.forceActiveFocus(focusReason); } }
                 }
-                Note {
-                    visible: kcm.history === "on" && kcm.entriesState === "failed"
-                    text: root.t("The list of the changes could not be read.", "Non è stato possibile leggere l'elenco delle modifiche.")
-                    QQC2.Button { text: root.t("Try again", "Riprova"); onClicked: kcm.loadEntries() }
-                }
-                Hint {
-                    visible: kcm.history === "off" && !kcm.historyKept
-                    text: root.t("While it is off nothing is noted, and there is nothing to put back.", "Finché è spenta non viene annotato nulla, e non c'è nulla da rimettere com'era.")
-                }
+            }
+            Note {
+                visible: kcm.historyFailed
+                stacked: false
+                text: root.t("The history could not be switched on or off: its service did not answer, or stopped at once.", "Non è stato possibile accendere o spegnere la cronologia: il suo servizio non ha risposto, o si è fermato subito.")
+            }
+            Hint {
+                visible: kcm.history === "unavailable"
+                text: root.t("The history of the changes is not available here: its service is not installed, or this session cannot run it.",
+                             "Qui la cronologia delle modifiche non è disponibile: il suo servizio non è installato, o questa sessione non può avviarlo.")
+            }
 
-                Repeater {
-                    model: entryRows
-                    delegate: ColumnLayout {
-                        id: entryItem
-                        required property string key
-                        required property int index
-                        readonly property var modelData: root.entryOf[key] ?? root.noEntry
-                        readonly property var main: modelData.changes[0]
-                        readonly property int others: modelData.changes.length - 1
-                        property bool open: false // (its changes are all listed)
-                        readonly property var page: kcm.pages[main.page]
-                        readonly property bool answered: root.answer.id === modelData.id && ["changed", "failed", "immutable", "partly", "unknown", "unanswered"].includes(root.answer.result)
-                        onAnsweredChanged: {
-                            if (answered && root.answer.result === "changed" && undoButton.activeFocus) {
-                                const reason = undoButton.focusReason;
-                                Qt.callLater(() => putBack.forceActiveFocus(reason)); // (once it is shown)
-                            }
+            Hint {
+                visible: kcm.history === "on" && kcm.entriesState === "ready" && kcm.entries.length === 0
+                text: root.t("There is nothing in the list yet. When you change a setting, it shows up here after a couple of seconds.",
+                             "Non c'è ancora nulla in elenco. Quando cambi un'impostazione, compare qui dopo un paio di secondi.")
+            }
+            Note {
+                visible: kcm.history === "on" && kcm.entriesState === "failed"
+                text: root.t("The list of the changes could not be read.", "Non è stato possibile leggere l'elenco delle modifiche.")
+                QQC2.Button { text: root.t("Try again", "Riprova"); onClicked: kcm.loadEntries() }
+            }
+            Hint {
+                visible: kcm.history === "off" && !kcm.historyKept
+                text: root.t("While it is off nothing is noted, and there is nothing to put back.", "Finché è spenta non viene annotato nulla, e non c'è nulla da rimettere com'era.")
+            }
+
+            Repeater {
+                model: entryRows
+                delegate: ColumnLayout {
+                    id: entryItem
+                    required property string key
+                    required property int index
+                    readonly property var modelData: root.entryOf[key] ?? root.noEntry
+                    readonly property var main: modelData.changes[0]
+                    readonly property int others: modelData.changes.length - 1
+                    property bool open: false // (its changes are all listed)
+                    readonly property var page: kcm.pages[main.page]
+                    readonly property bool answered: root.answer.id === modelData.id && ["changed", "failed", "immutable", "partly", "unknown", "unanswered"].includes(root.answer.result)
+                    onAnsweredChanged: {
+                        if (answered && root.answer.result === "changed" && undoButton.activeFocus) {
+                            const reason = undoButton.focusReason;
+                            Qt.callLater(() => putBack.forceActiveFocus(reason)); // (once it is shown)
                         }
+                    }
+                    Layout.fillWidth: true
+                    Layout.topMargin: modelData.day === "" ? -4 : 0 // (closer to the others of its day)
+                    spacing: 6
+                    QQC2.Label {
+                        visible: text !== ""
+                        text: entryItem.modelData.day.toUpperCase()
+                        font.weight: Font.DemiBold
+                        font.pointSize: Kirigami.Theme.smallFont.pointSize
+                        font.letterSpacing: 0.4
+                        color: root.look.hint
+                    }
+                    Rectangle {
                         Layout.fillWidth: true
-                        Layout.topMargin: modelData.day === "" ? -4 : 0 // (closer to the others of its day)
-                        spacing: 6
-                        QQC2.Label {
-                            visible: text !== ""
-                            text: entryItem.modelData.day.toUpperCase()
-                            font.weight: Font.DemiBold
-                            font.pointSize: Kirigami.Theme.smallFont.pointSize
-                            font.letterSpacing: 0.4
-                            color: root.hint
-                        }
-                        Rectangle {
-                            Layout.fillWidth: true
-                            implicitHeight: entryColumn.implicitHeight + 18
-                            radius: 12
-                            color: root.rowColor
-                            border.color: Qt.alpha(Kirigami.Theme.textColor, 0.08)
-                            ColumnLayout {
-                                id: entryColumn
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.leftMargin: 12
-                                anchors.rightMargin: 10
-                                spacing: 6
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 12
-                                    Kirigami.Icon {
-                                        implicitWidth: 22
-                                        implicitHeight: 22
-                                        source: entryItem.page ? entryItem.page.icon : "preferences-system"
-                                    }
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 1
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 6
-                                            Swatch { colour: entryItem.main.toColour }
-                                            QQC2.Label {
-                                                Layout.fillWidth: true
-                                                wrapMode: Text.Wrap
-                                                textFormat: Text.PlainText
-                                                font.weight: Font.Medium
-                                                color: root.strong
-                                                text: (entryItem.modelData.undoOf > 0 ? root.t("Put back — ", "Rimesso com'era — ") : "") + (entryItem.main.many || entryItem.main.tooLong ? entryItem.main.title : entryItem.main.title + ": " + entryItem.main.to)
-                                            }
-                                        }
-                                        RowLayout {
-                                            visible: !entryItem.main.many && !entryItem.main.tooLong
-                                            Layout.fillWidth: true
-                                            spacing: 6
-                                            Swatch { colour: entryItem.main.fromColour }
-                                            Hint { text: root.t("it was: ", "prima: ") + entryItem.main.from }
-                                        }
-                                        Hint {
-                                            maximumLineCount: 2 // (a technical name can be endless)
-                                            elide: Text.ElideRight
-                                            text: (entryItem.page ? entryItem.page.name : entryItem.main.technical) + " · " + entryItem.modelData.time.toLocaleTimeString(Qt.locale(), Locale.ShortFormat)
-                                                  + (entryItem.modelData.state === "back" ? root.t(" · back as it was", " · tornato com'era") : entryItem.modelData.state === "changed" ? root.t(" · changed again since", " · poi cambiato ancora") : "")
-                                        }
-                                    }
-                                    QQC2.Button {
-                                        id: undoButton
-                                        visible: entryItem.modelData.undoable && entryItem.modelData.state !== "back"
-                                        onVisibleChanged: if (!visible) root.passFocus(this)
-                                        text: root.t("Undo", "Annulla")
-                                        onClicked: {
-                                            root.answer = { id: 0, result: "", what: [] };
-                                            kcm.undo(entryItem.modelData.id, false);
-                                        }
-                                        Accessible.description: entryItem.main.title
-                                    }
-                                }
-                                Kirigami.LinkButton {
-                                    visible: entryItem.others > 0
-                                    Layout.leftMargin: 34
-                                    font.pointSize: Kirigami.Theme.smallFont.pointSize
-                                    font.underline: activeFocus // (reached with the keyboard)
-                                    color: root.dark ? Qt.lighter(Kirigami.Theme.linkColor, 1.35) : Kirigami.Theme.linkColor
-                                    text: entryItem.open ? root.t("Show less", "Mostra meno") : entryItem.others === 1 ? root.t("and one more setting", "e un'altra impostazione") : root.t("and %1 more settings", "e altre %1 impostazioni").arg(entryItem.others)
-                                    onClicked: entryItem.open = !entryItem.open
+                        implicitHeight: entryColumn.implicitHeight + 18
+                        radius: 12
+                        // (on a card already: what the two give together is the frost of a control, no more)
+                        color: root.look.dark ? Qt.rgba(1, 1, 1, 0.02) : Qt.rgba(1, 1, 1, 0.20)
+                        border.color: Qt.alpha(Kirigami.Theme.textColor, 0.08)
+                        ColumnLayout {
+                            id: entryColumn
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.leftMargin: 12
+                            anchors.rightMargin: 10
+                            spacing: 6
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 12
+                                Kirigami.Icon {
+                                    implicitWidth: 22
+                                    implicitHeight: 22
+                                    source: entryItem.page ? entryItem.page.icon : "preferences-system"
                                 }
                                 ColumnLayout {
-                                    visible: entryItem.open
                                     Layout.fillWidth: true
-                                    Layout.leftMargin: 34
-                                    spacing: 4
-                                    Repeater {
-                                        model: entryItem.open ? entryItem.modelData.changes.slice(1, 41) : []
-                                        delegate: Hint {
-                                            required property var modelData
-                                            text: modelData.title + (modelData.many || modelData.tooLong ? "" : ": " + modelData.to + root.t(" (it was: ", " (prima: ") + modelData.from + ")")
+                                    spacing: 1
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 6
+                                        Swatch { colour: entryItem.main.toColour }
+                                        QQC2.Label {
+                                            Layout.fillWidth: true
+                                            wrapMode: Text.Wrap
+                                            textFormat: Text.PlainText
+                                            font.weight: Font.Medium
+                                            text: (entryItem.modelData.undoOf > 0 ? root.t("Put back — ", "Rimesso com'era — ") : "") + (entryItem.main.many || entryItem.main.tooLong ? entryItem.main.title : entryItem.main.title + ": " + entryItem.main.to)
                                         }
+                                    }
+                                    RowLayout {
+                                        visible: !entryItem.main.many && !entryItem.main.tooLong
+                                        Layout.fillWidth: true
+                                        spacing: 6
+                                        Swatch { colour: entryItem.main.fromColour }
+                                        Hint { text: root.t("it was: ", "prima: ") + entryItem.main.from }
                                     }
                                     Hint {
-                                        visible: entryItem.others > 40
-                                        text: root.t("and %1 more", "e altre %1").arg(entryItem.others - 40)
+                                        maximumLineCount: 2 // (a technical name can be endless)
+                                        elide: Text.ElideRight
+                                        text: (entryItem.page ? entryItem.page.name : entryItem.main.technical) + " · " + entryItem.modelData.time.toLocaleTimeString(Qt.locale(), Locale.ShortFormat)
+                                              + (entryItem.modelData.state === "back" ? root.t(" · back as it was", " · tornato com'era") : entryItem.modelData.state === "changed" ? root.t(" · changed again since", " · poi cambiato ancora") : "")
                                     }
                                 }
-                                Note {
-                                    visible: entryItem.answered
-                                    text: {
-                                        const what = root.answer.what;
-                                        switch (root.answer.result) {
-                                        case "changed":
-                                            return (what.some(w => !w.key) ? root.t("Changed again since then. ", "Da allora è cambiato ancora. ") : "")
-                                                 + what.slice(0, 3).map(w => w.key ? root.t("%1 is now the shortcut of “%2” (%3), which would lose it", "%1 adesso è la scorciatoia di «%2» (%3), che la perderebbe").arg(w.key).arg(w.holder).arg(w.program) : w.many ? w.title : w.title + root.t(": now ", ": adesso ") + w.from + root.t(", it would go back to ", ", tornerebbe ") + w.to).join("; ")
-                                                 + (what.length > 3 ? root.t("; and %1 more", "; e altre %1").arg(what.length - 3) : "") + ".";
-                                        case "immutable":
-                                            return root.t("This setting is locked by who manages the computer: it was left as it is.", "Questa impostazione è bloccata da chi gestisce il computer: è rimasta com'è.");
-                                        case "partly":
-                                            return root.t("Put back, except for what is locked or could not be written.", "Rimesso com'era, tranne quello che è bloccato o che non si è potuto scrivere.");
-                                        case "unanswered":
-                                            return root.t("The history's service did not answer: look whether the setting is as you want it.", "Il servizio della cronologia non ha risposto: controlla se l'impostazione è come la vuoi.");
-                                        default:
-                                            return root.t("It could not be put back: nothing was changed.", "Non è stato possibile rimetterlo com'era: non è cambiato nulla.");
-                                        }
+                                QQC2.Button {
+                                    id: undoButton
+                                    visible: entryItem.modelData.undoable && entryItem.modelData.state !== "back"
+                                    onVisibleChanged: if (!visible) root.passFocus(this)
+                                    text: root.t("Undo", "Annulla")
+                                    onClicked: {
+                                        root.answer = { id: 0, result: "", what: [] };
+                                        kcm.undo(entryItem.modelData.id, false);
                                     }
-                                    Flow {
-                                        visible: root.answer.result === "changed"
-                                        Layout.fillWidth: true
-                                        spacing: 8
-                                        QQC2.Button {
-                                            id: putBack
-                                            onVisibleChanged: if (!visible) root.passFocus(this)
-                                            text: root.t("Put it back anyway", "Rimetti comunque")
-                                            onClicked: kcm.undo(entryItem.modelData.id, true)
-                                        }
-                                        QQC2.Button {
-                                            text: root.t("Leave it as it is now", "Lascia com'è adesso")
-                                            flat: true
-                                            onClicked: {
-                                                undoButton.forceActiveFocus(focusReason);
-                                                root.answer = { id: 0, result: "", what: [] };
-                                            }
+                                    Accessible.description: entryItem.main.title
+                                }
+                            }
+                            Kirigami.LinkButton {
+                                visible: entryItem.others > 0
+                                Layout.leftMargin: 34
+                                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                                font.underline: activeFocus // (reached with the keyboard)
+                                color: root.look.dark ? Qt.lighter(Kirigami.Theme.linkColor, 1.35) : Kirigami.Theme.linkColor
+                                text: entryItem.open ? root.t("Show less", "Mostra meno") : entryItem.others === 1 ? root.t("and one more setting", "e un'altra impostazione") : root.t("and %1 more settings", "e altre %1 impostazioni").arg(entryItem.others)
+                                onClicked: entryItem.open = !entryItem.open
+                            }
+                            ColumnLayout {
+                                visible: entryItem.open
+                                Layout.fillWidth: true
+                                Layout.leftMargin: 34
+                                spacing: 4
+                                Repeater {
+                                    model: entryItem.open ? entryItem.modelData.changes.slice(1, 41) : []
+                                    delegate: Hint {
+                                        required property var modelData
+                                        text: modelData.title + (modelData.many || modelData.tooLong ? "" : ": " + modelData.to + root.t(" (it was: ", " (prima: ") + modelData.from + ")")
+                                    }
+                                }
+                                Hint {
+                                    visible: entryItem.others > 40
+                                    text: root.t("and %1 more", "e altre %1").arg(entryItem.others - 40)
+                                }
+                            }
+                            Note {
+                                visible: entryItem.answered
+                                stacked: root.answer.result === "changed"
+                                text: {
+                                    const what = root.answer.what;
+                                    switch (root.answer.result) {
+                                    case "changed":
+                                        return (what.some(w => !w.key) ? root.t("Changed again since then. ", "Da allora è cambiato ancora. ") : "")
+                                             + what.slice(0, 3).map(w => w.key ? root.t("%1 is now the shortcut of “%2” (%3), which would lose it", "%1 adesso è la scorciatoia di «%2» (%3), che la perderebbe").arg(w.key).arg(w.holder).arg(w.program) : w.many ? w.title : w.title + root.t(": now ", ": adesso ") + w.from + root.t(", it would go back to ", ", tornerebbe ") + w.to).join("; ")
+                                             + (what.length > 3 ? root.t("; and %1 more", "; e altre %1").arg(what.length - 3) : "") + ".";
+                                    case "immutable":
+                                        return root.t("This setting is locked by who manages the computer: it was left as it is.", "Questa impostazione è bloccata da chi gestisce il computer: è rimasta com'è.");
+                                    case "partly":
+                                        return root.t("Put back, except for what is locked or could not be written.", "Rimesso com'era, tranne quello che è bloccato o che non si è potuto scrivere.");
+                                    case "unanswered":
+                                        return root.t("The history's service did not answer: look whether the setting is as you want it.", "Il servizio della cronologia non ha risposto: controlla se l'impostazione è come la vuoi.");
+                                    default:
+                                        return root.t("It could not be put back: nothing was changed.", "Non è stato possibile rimetterlo com'era: non è cambiato nulla.");
+                                    }
+                                }
+                                Flow {
+                                    visible: root.answer.result === "changed"
+                                    Layout.fillWidth: true
+                                    spacing: 8
+                                    QQC2.Button {
+                                        id: putBack
+                                        onVisibleChanged: if (!visible) root.passFocus(this)
+                                        text: root.t("Put it back anyway", "Rimetti comunque")
+                                        onClicked: kcm.undo(entryItem.modelData.id, true)
+                                    }
+                                    QQC2.Button {
+                                        text: root.t("Leave it as it is now", "Lascia com'è adesso")
+                                        flat: true
+                                        onClicked: {
+                                            undoButton.forceActiveFocus(focusReason);
+                                            root.answer = { id: 0, result: "", what: [] };
                                         }
                                     }
                                 }
@@ -741,47 +656,47 @@ KCM.SimpleKCM {
                         }
                     }
                 }
+            }
 
-                RowLayout {
+            RowLayout {
+                Layout.fillWidth: true
+                visible: (kcm.entryCount > 0 || kcm.historyKept) && !(root.askForget && kcm.entryCount <= kcm.entries.length && !kcm.historyKept)
+                QQC2.Button {
+                    visible: kcm.entriesState === "ready" && kcm.entryCount > kcm.entries.length
+                    flat: true
+                    text: root.t("Show older ones", "Mostra le precedenti")
+                    onClicked: kcm.showMore()
+                }
+                Hint { text: !kcm.historyKept ? "" : (kcm.history === "unavailable" ? root.t("What was noted before is still on this computer. ", "Quello che era stato annotato è ancora su questo computer. ")
+                                                                            : root.t("What was noted before is still on this computer: switch the history on to see it. ", "Quello che era stato annotato è ancora su questo computer: per vederlo riaccendi la cronologia. "))
+                                                      + root.t("What is older than 90 days is deleted when you open this page.", "Quello che ha più di 90 giorni si cancella quando apri questa pagina.") }
+                QQC2.Button {
+                    visible: !root.askForget
+                    flat: true
+                    text: root.t("Delete the history…", "Cancella la cronologia…")
+                    id: forget
+                    onClicked: {
+                        root.askForget = true;
+                        keepIt.forceActiveFocus(focusReason);
+                    }
+                }
+            }
+            Note {
+                visible: root.askForget
+                text: root.t("Delete the whole history? The settings stay as they are now, but can no longer be put back from here.", "Cancellare tutta la cronologia? Le impostazioni restano come sono adesso, ma da qui non si potranno più rimettere com'erano.")
+                Flow {
                     Layout.fillWidth: true
-                    visible: (kcm.entryCount > 0 || kcm.historyKept) && !(root.askForget && kcm.entryCount <= kcm.entries.length && !kcm.historyKept)
-                    QQC2.Button {
-                        visible: kcm.entriesState === "ready" && kcm.entryCount > kcm.entries.length
-                        flat: true
-                        text: root.t("Show older ones", "Mostra le precedenti")
-                        onClicked: kcm.showMore()
-                    }
-                    Hint { text: !kcm.historyKept ? "" : (kcm.history === "unavailable" ? root.t("What was noted before is still on this computer. ", "Quello che era stato annotato è ancora su questo computer. ")
-                                                                                : root.t("What was noted before is still on this computer: switch the history on to see it. ", "Quello che era stato annotato è ancora su questo computer: per vederlo riaccendi la cronologia. "))
-                                                          + root.t("What is older than 90 days is deleted when you open this page.", "Quello che ha più di 90 giorni si cancella quando apri questa pagina.") }
-                    QQC2.Button {
-                        visible: !root.askForget
-                        flat: true
-                        text: root.t("Delete the history…", "Cancella la cronologia…")
-                        id: forget
-                        onClicked: {
-                            root.askForget = true;
-                            keepIt.forceActiveFocus(focusReason);
-                        }
-                    }
+                    spacing: 8
+                    QQC2.Button { text: root.t("Delete it", "Cancella"); onClicked: { root.askForget = false; keep.forceActiveFocus(focusReason); kcm.forgetHistory(); } }
+                    QQC2.Button { id: keepIt; text: root.t("Keep it", "Conserva"); flat: true; onClicked: { root.askForget = false; forget.forceActiveFocus(focusReason); } }
                 }
-                Note {
-                    visible: root.askForget
-                    text: root.t("Delete the whole history? The settings stay as they are now, but can no longer be put back from here.", "Cancellare tutta la cronologia? Le impostazioni restano come sono adesso, ma da qui non si potranno più rimettere com'erano.")
-                    Flow {
-                        Layout.fillWidth: true
-                        spacing: 8
-                        QQC2.Button { text: root.t("Delete it", "Cancella"); onClicked: { root.askForget = false; keep.forceActiveFocus(focusReason); kcm.forgetHistory(); } }
-                        QQC2.Button { id: keepIt; text: root.t("Keep it", "Conserva"); flat: true; onClicked: { root.askForget = false; forget.forceActiveFocus(focusReason); } }
-                    }
-                }
+            }
 
-                Hint {
-                    visible: kcm.history !== "unavailable"
-                    text: (kcm.entries.length > 0 ? root.t("Undoing one change puts back only that one. ", "Annullare una modifica rimette solo quella, le altre restano. ") : "")
-                          + root.t("Networks, passwords, wallpaper, the layout of the panels, and the size and position of the screens are not part of the history.",
-                                   "La cronologia non comprende reti, password, sfondo, disposizione dei pannelli, dimensione e posizione degli schermi.")
-                }
+            Hint {
+                visible: kcm.history !== "unavailable"
+                text: (kcm.entries.length > 0 ? root.t("Undoing one change puts back only that one. ", "Annullare una modifica rimette solo quella, le altre restano. ") : "")
+                      + root.t("Networks, passwords, wallpaper, the layout of the panels, and the size and position of the screens are not part of the history.",
+                               "La cronologia non comprende reti, password, sfondo, disposizione dei pannelli, dimensione e posizione degli schermi.")
             }
         }
     }

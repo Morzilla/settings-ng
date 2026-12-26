@@ -266,8 +266,10 @@ NgPage {
                 text: busy ? root.t("Turning Bluetooth on…", "Accendo il Bluetooth…") : root.t("Bluetooth is off", "Il Bluetooth è spento")
                 hint: busy ? "" : kcm.blocked ? root.t("A switch or a key of the computer keeps it off: look for the one with the antenna or the airplane.",
                                                        "Lo tiene spento un interruttore o un tasto del computer: cerca quello con l'antenna o l'aereo.")
-                    : kcm.turnFailed === "on" ? root.t("It did not turn on. Many laptops have a key for it, often with an airplane or an antenna on it: press it and try again.",
-                                              "Non si è acceso. Molti portatili hanno un tasto apposta, spesso con un aereo o un'antenna: premilo e riprova.")
+                    : kcm.turnFailed === "on" ? kcm.parts.battery ? root.t("It did not turn on. Many laptops have a key for it, often with an airplane or an antenna on it: press it and try again.",
+                                                                                    "Non si è acceso. Molti portatili hanno un tasto apposta, spesso con un aereo o un'antenna: premilo e riprova.")
+                                                                           : root.t("It did not turn on. If Bluetooth comes from a small USB adapter, unplug it and plug it in again; or else restart the computer.",
+                                                                                    "Non si è acceso. Se il Bluetooth viene da un piccolo adattatore USB, staccalo e riattaccalo; se no, riavvia il computer.")
                     : root.airplane ? root.t("Airplane mode is on. You can turn on Bluetooth alone.", "La modalità aereo è attiva. Puoi accendere solo il Bluetooth.")
                                     : root.t("Turn it on to use headphones, mice, keyboards and phones without a cable.", "Accendilo per usare cuffie, mouse, tastiere e telefoni senza cavo.")
                 QQC2.Button {
@@ -506,7 +508,8 @@ NgPage {
 
         Card {
             visible: kcm.ready
-            LinkRow {
+            GoRow {
+                page: root
                 hint: (kcm.adapters > 1 ? root.t("This computer has %1 adapters: here you see the one in use. ", "Questo computer ha %1 adattatori: qui vedi quello in uso. ").arg(kcm.adapters) : "")
                     + root.t("Received files, what to do at login, other adapters, a phone's internet", "File ricevuti, cosa fare all'accesso, altri adattatori, internet dal telefono")
                 text: root.t("Advanced Bluetooth", "Bluetooth avanzato")

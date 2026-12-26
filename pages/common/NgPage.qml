@@ -22,6 +22,12 @@ KCM.SimpleKCM {
     // (the scroll bar comes and goes inside this margin: the cards keep their width, and what is under the pointer its place)
     rightPadding: Math.max(Kirigami.Units.smallSpacing, Kirigami.Units.gridUnit * 1.5 - (width - (flickable?.width ?? width)))
 
+    // only what the keyboard goes to is brought into view: for a page where that would move what is being clicked
+    property bool followsKeyboardOnly: false
+    // (what has the focus went elsewhere on the page by itself)
+    function showFocused() {
+        follow.restart();
+    }
     // the keyboard never goes where one cannot see (nor out of sight of what it is in, if that says "shownWhole")
     readonly property Item focused: Window.activeFocusItem
     onFocusedChanged: follow.restart()
@@ -30,6 +36,11 @@ KCM.SimpleKCM {
         // (what has just been opened takes a moment to be laid out)
         interval: 50
         onTriggered: {
+            // (what does not say how it took the focus is a link, which a click does not give it)
+            if (page.followsKeyboardOnly && page.focused?.focusReason !== undefined
+                && ![Qt.TabFocusReason, Qt.BacktabFocusReason, Qt.ShortcutFocusReason].includes(page.focused.focusReason)) {
+                return;
+            }
             const ground = page.flickable?.contentItem;
             const margin = Kirigami.Units.gridUnit * 1.5;
             let inside = page.focused;

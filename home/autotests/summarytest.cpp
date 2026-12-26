@@ -375,6 +375,46 @@ private Q_SLOTS:
         QCOMPARE(broken.percent(), 0);
     }
 
+    // PowerDevil's words for machines are never what a slider is called
+    void brightnessNames()
+    {
+        const Brightness::Screen upper{.id = u"a"_s, .label = u"Invalid Vendor Codename - RTK DR1602"_s, .internal = false, .now = 1, .most = 10};
+        const Brightness::Screen lower{.id = u"b"_s, .label = u"Philips Consumer Electronics Company PHL 245E1"_s, .internal = false, .now = 1, .most = 10};
+        const QList<NgScreenNames::Screen> seen{{.plug = u"DP-2"_s, .vendor = u"Philips Consumer Electronics Company"_s, .model = u"PHL 245E1"_s, .millimetres = {527, 296}},
+                                                {.plug = u"DP-4"_s, .vendor = u"Invalid Vendor Codename - RTK"_s, .model = u"DR1602"_s, .millimetres = {344, 215}}};
+        QCOMPARE(Brightness::namesOf({upper, lower}, seen, true), (QStringList{u"Schermo da 16 pollici"_s, u"Philips 24 pollici"_s}));
+        QCOMPARE(Brightness::namesOf({upper, lower}, seen, false), (QStringList{u"16-inch screen"_s, u"Philips 24-inch"_s}));
+        // (not seen: what the label says, cleaned)
+        for (const QString &name : Brightness::namesOf({upper, lower}, {}, true)) {
+            QVERIFY2(!name.isEmpty() && !name.contains(u"Invalid"_s) && !name.contains(u"Company"_s), qPrintable(name));
+        }
+        const Brightness::Screen own{.id = u"c"_s, .label = u"BOE 0x0A1B"_s, .internal = true, .now = 1, .most = 10};
+        QCOMPARE(Brightness::namesOf({own, lower}, seen, true).first(), u"Schermo integrato"_s);
+    }
+
+    // two screens, two sliders: each moves its own
+    void brightnessOfEach()
+    {
+        m_fake.value = 3000;
+        m_fake.asked.clear();
+        Brightness brightness;
+        QSignalSpy ids(&brightness, &Brightness::idsChanged);
+        QTRY_COMPARE(brightness.ids(), (QStringList{u"display0"_s, u"display1"_s}));
+        QCOMPARE(brightness.current(), u"display0"_s);
+        const qsizetype told = ids.size();
+        brightness.setOf(u"display1"_s, 80);
+        QCOMPARE(brightness.screens().at(1).toMap().value(u"percent"_s).toInt(), 80);
+        QCOMPARE(brightness.percent(), 30);
+        QTRY_COMPARE(m_fake.asked, QList<int>{8000});
+        brightness.setOf(u"gone"_s, 10); // (nobody to tell)
+        QTest::qWait(150);
+        QCOMPARE(m_fake.asked.size(), 1);
+        QCOMPARE(ids.size(), told); // (the sliders stay: no new list under the hand)
+        m_fake.asked.clear();
+        m_fake.flags.clear();
+        m_fake.value = 3000;
+    }
+
     void brightnessFollowsAndSets()
     {
         m_fake.value = 3000;
@@ -852,6 +892,21 @@ private Q_SLOTS:
         QCOMPARE(pages.pin(u"g"_s, true), u"full"_s);
         QCOMPARE(pages.pin(u"d"_s, false), QString());
         QVERIFY(!pages.full() && !pages.pinned().contains(u"d"_s));
+    }
+
+    // a page that is no longer for this computer goes from those at hand, and comes back
+    void pagesComeAndGo()
+    {
+        KSharedConfig::openConfig()->group(u"NG"_s).deleteEntry("PinnedPages");
+        const QVariantMap mouse{{u"id"_s, u"kcm_ngpointer"_s}, {u"name"_s, u"Mouse"_s}};
+        const QVariantMap touch{{u"id"_s, u"kcm_touchpad"_s}, {u"name"_s, u"Touchpad"_s}};
+        TopPages pages({mouse});
+        pages.setFrequent({u"kcm_touchpad"_s, u"kcm_ngpointer"_s});
+        QCOMPARE(keysOf(pages.pages(), u"id"_s), QStringList{u"kcm_ngpointer"_s});
+        pages.setAll({mouse, touch});
+        QCOMPARE(keysOf(pages.pages(), u"id"_s), (QStringList{u"kcm_touchpad"_s, u"kcm_ngpointer"_s}));
+        pages.setAll({mouse});
+        QCOMPARE(keysOf(pages.pages(), u"id"_s), QStringList{u"kcm_ngpointer"_s});
     }
 
     void shortcuts()

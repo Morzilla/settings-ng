@@ -8,6 +8,7 @@
 #include "MenuModel.h"
 
 #include "MenuItem.h"
+#include "ngcategories.h"
 
 #include <KCategorizedSortFilterProxyModel>
 
@@ -83,6 +84,7 @@ QHash<int, QByteArray> MenuModel::roleNames() const
     names[IconNameRole] = "iconName";
     names[IsRelevantRole] = "isRelevant";
     names[AuxiliaryActionRole] = "auxiliaryAction";
+    names[AdvancedRole] = "advanced";
     return names;
 }
 
@@ -188,12 +190,15 @@ QVariant MenuModel::data(const QModelIndex &index, int role) const
         break;
 
     case MenuModel::IsRelevantRole:
-        theData.setValue(!mi->moduleData() || mi->moduleData()->isRelevant());
+        theData.setValue(mi->isRelevant());
         break;
     case MenuModel::AuxiliaryActionRole:
         if (mi->moduleData()) {
             theData.setValue(QVariant::fromValue(mi->moduleData()->auxiliaryAction()));
         }
+        break;
+    case MenuModel::AdvancedRole:
+        theData.setValue(!mi->menu() && NgCategories::isAdvanced(mi->metaData().pluginId()));
         break;
     default:
         break;

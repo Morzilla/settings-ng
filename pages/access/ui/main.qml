@@ -23,6 +23,8 @@ NgPage {
     readonly property var glyphs: ({ zoom: "zoom", lens: "lens", invert: "invert", colours: "colours", reader: "voice", flash: "flash", sticky: "sticky", slow: "slow", bounce: "bounce", mouse: "pad", still: "still" })
     // little room for the size of the letters: things go one below the other
     readonly property bool narrow: width < letters.height * 38
+    // (what is under a name stays under it, as long as there is room for it)
+    readonly property bool tight: width < letters.height * 24
     FontMetrics { id: letters; font: Kirigami.Theme.defaultFont }
 
     function nameOf(what) {
@@ -285,7 +287,7 @@ NgPage {
             }
             QQC2.Button {
                 visible: slow.barred === "repeat" && !slow.on
-                Layout.leftMargin: root.narrow ? 0 : 50
+                Layout.leftMargin: root.tight ? 0 : 50
                 Layout.minimumHeight: 36
                 text: root.t("Open “Keyboard”", "Apri «Tastiera»")
                 onClicked: kcm.openPage("kcm_ngkeyboard")
@@ -310,7 +312,7 @@ NgPage {
             ColumnLayout {
                 visible: ["sticky", "slow", "bounce"].some(what => kcm.values[what] ?? false)
                 Layout.fillWidth: true
-                Layout.leftMargin: root.narrow ? 0 : 50
+                Layout.leftMargin: root.tight ? 0 : 50
                 spacing: 8
                 QQC2.Label { id: tryWords; Layout.fillWidth: true; wrapMode: Text.Wrap; text: root.t("Try writing here", "Prova a scrivere qui") }
                 QQC2.TextField { Layout.fillWidth: true; Layout.minimumHeight: 40; Accessible.name: tryWords.text }
@@ -325,7 +327,8 @@ NgPage {
                 glyph: "pad"
                 tint: "#4a55c9"
                 text: root.t("Move the pointer with the number pad", "Muovi il puntatore con il tastierino numerico")
-                hint: root.t("Without a mouse and without a touchpad. While it is on, the number pad does not write numbers", "Senza mouse e senza touchpad. Finché è acceso, il tastierino non scrive i numeri")
+                hint: (kcm.parts.touchpad ? root.t("Without a mouse and without a touchpad.", "Senza mouse e senza touchpad.") : root.t("Without a mouse.", "Senza mouse."))
+                    + root.t(" While it is on, the number pad does not write numbers", " Finché è acceso, il tastierino non scrive i numeri")
                 NumberPad { page: root }
             }
             GoRow {
@@ -346,7 +349,7 @@ NgPage {
             GoRow {
                 page: root
                 glyph: "pointer"
-                text: root.t("Mouse and touchpad", "Mouse e touchpad")
+                text: kcm.parts.touchpad ? root.t("Mouse & touchpad", "Mouse e touchpad") : root.t("Mouse", "Mouse")
                 hint: root.t("Speed, scrolling, for the left hand", "Velocità, scorrimento, per la mano sinistra")
                 onClicked: kcm.openPage("kcm_ngpointer")
             }
@@ -371,7 +374,7 @@ NgPage {
                 }
             }
             Chips {
-                Layout.leftMargin: root.narrow ? 0 : 50
+                Layout.leftMargin: root.tight ? 0 : 50
                 page: root
                 titled: false
                 name: root.t("Animations", "Animazioni")

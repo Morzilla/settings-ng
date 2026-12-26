@@ -4,6 +4,8 @@
 */
 #pragma once
 
+#include <KCModuleData>
+#include <KPluginMetaData>
 #include <KQuickConfigModule>
 
 #include <QTimer>
@@ -27,8 +29,8 @@
 class NgHome : public KQuickConfigModule
 {
     Q_OBJECT
-    // every page that can be opened: id, name, description, keywords, icon, category, the category's colour
-    Q_PROPERTY(QVariantList pages READ pages CONSTANT)
+    // every page that can be opened, of what this computer has: id, name, description, keywords, icon, category, the category's colour
+    Q_PROPERTY(QVariantList pages READ pages NOTIFY pagesChanged)
     // the pages used most (ids), most used first
     Q_PROPERTY(QStringList frequent READ frequent NOTIFY frequentChanged)
     Q_PROPERTY(QString userName READ userName CONSTANT)
@@ -99,6 +101,7 @@ public:
     Q_INVOKABLE QString takeWanted();
 
 Q_SIGNALS:
+    void pagesChanged();
     void frequentChanged();
     void factsChanged();
     void lookChanged();
@@ -107,6 +110,15 @@ Q_SIGNALS:
 private:
     void readFrequent();
 
+    // the pages of what this computer has now, from all of them
+    void gatherPages();
+    struct Page {
+        KPluginMetaData plugin;
+        QVariantMap words;
+        KCModuleData *data = nullptr; // (of those that say themselves whether they serve here)
+    };
+    QList<Page> m_all;
+    QTimer m_gatherSoon;
     QVariantList m_pages;
     QStringList m_frequent;
     QString m_wantedPath;

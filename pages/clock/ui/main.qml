@@ -225,7 +225,7 @@ NgPage {
                 switchEnabled: root.free
                 hintFont: Kirigami.Theme.defaultFont
                 // (the schemes' green is too dark to read on a dark card)
-                hintColor: !root.here || busy || !on || !root.automatic.right ? root.look.hint : root.look.dark ? Kirigami.ColorUtils.linearInterpolation(root.look.good, "white", 0.45) : root.look.good
+                hintColor: !root.here || busy || !on || !root.automatic.right ? root.look.hint : root.look.accent
                 hint: !root.here ? (kcm.state === "none" ? root.t("It is not known", "Non si sa") : root.t("A moment…", "Un momento…"))
                     : busy ? (kcm.wanted === "on" ? root.t("Turning on…", "Si sta accendendo…") : root.t("Turning off…", "Si sta spegnendo…"))
                     : !on ? root.t("Off: you set the clock", "Spenta: l'orologio lo regoli tu")
@@ -346,7 +346,7 @@ NgPage {
             GoRow {
                 page: root
                 glyph: "more"
-                text: root.t("Advanced date and time", "Data e ora avanzate")
+                text: root.t("Advanced clock", "Data e ora avanzate")
                 hint: root.t("KDE's page, with the map of the time zones", "La pagina di KDE, con la mappa dei fusi orari")
                 onClicked: kcm.openPage("kcm_clock")
             }

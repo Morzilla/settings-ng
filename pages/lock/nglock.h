@@ -34,7 +34,7 @@ class NgLock : public KQuickConfigModule
     Q_PROPERTY(QVariantMap settings READ settings NOTIFY changed)
     // what comes of them, see LockSettings::outcome
     Q_PROPERTY(QVariantMap outcome READ outcome NOTIFY changed)
-    // "known", "rests" (it goes to sleep by itself, or with the lid), "where" ("plugged" or "battery", if the
+    // "known", "rests" (it goes to sleep by itself, or with the lid), "sleeps" (it can, also if asked to), "where" ("plugged" or "battery", if the
     // lock is not the same in the two), "elsewhere" (then: the outcome in the other one) and "whereOff" ("where" for when
     // the screen goes off)
     Q_PROPERTY(QVariantMap power READ power NOTIFY changed)
@@ -106,6 +106,9 @@ private:
         bool powerService = false;
         QString profile;
         bool lid = true; // (as long as nobody says that there is none)
+        // (PowerDevil says so of both: a virtual machine, often)
+        bool noSleep = false;
+        bool noHibernation = false;
         PowerSettings::Computer computer;
     };
     struct Round;

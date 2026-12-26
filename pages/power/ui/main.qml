@@ -2,7 +2,7 @@
     SPDX-FileCopyrightText: 2026 Morzilla
     SPDX-License-Identifier: GPL-2.0-or-later
 */
-// Settings NG, Power & battery: how the battery is, the mode, when the screen goes off and the computer sleeps, the
+// Settings NG, Power & battery (Power, where there is none): how the battery is, the mode, when the screen goes off and the computer sleeps, the
 // charge limit, what keeps it awake. What is chosen acts at once; opening the page changes nothing. The rest (dimming,
 // scripts, the low battery's steps, the power button) stays on KDE's own page, one click away.
 
@@ -12,6 +12,8 @@ import org.kde.kirigami as Kirigami
 
 NgPage {
     id: root
+    // (the sidebar's name for it)
+    title: kcm.parts.battery ? t("Power & battery", "Energia e batteria") : t("Power", "Energia")
 
     readonly property bool hasBattery: kcm.battery.percent !== undefined
     // (the two columns stay when the batteries cannot be read: what holds without the plug must not go out of sight)
@@ -70,7 +72,7 @@ NgPage {
         Empty {
             visible: !kcm.ready && slow.done
             busy: true
-            text: root.t("Reading the battery…", "Leggo la batteria…")
+            text: root.t("Reading the settings…", "Leggo le impostazioni…")
             // (it takes an instant: no flash of it)
             Timer { id: slow; property bool done; interval: 600; running: true; onTriggered: done = true }
         }
@@ -81,7 +83,7 @@ NgPage {
                          "Il servizio energia di KDE non risponde. Puoi scegliere, e la scelta resta, ma non succede nulla finché il servizio non torna: di solito da solo, o al prossimo accesso.")
         }
         Notice {
-            visible: kcm.ready && !kcm.powerKnown
+            visible: kcm.ready && !kcm.powerKnown && (root.portable || kcm.parts.battery)
             text: root.t("The battery cannot be read now: the system service that knows it (UPower) is not answering. The times below can be chosen all the same.",
                          "Adesso non si riesce a leggere la batteria: il servizio di sistema che la conosce (UPower) non risponde. I tempi qui sotto si possono scegliere lo stesso.")
         }
@@ -188,7 +190,8 @@ NgPage {
 
         Card {
             visible: kcm.ready
-            LinkRow {
+            GoRow {
+                page: root
                 hint: root.portable ? root.t("Dimming, keyboard light, what to do when the battery is low, the power button, commands to run", "Attenuare lo schermo, luce della tastiera, cosa fare a batteria scarica, tasto di accensione, comandi da eseguire")
                                       : root.t("Dimming, the power button, commands to run", "Attenuare lo schermo, tasto di accensione, comandi da eseguire")
                 text: root.t("Advanced power", "Energia avanzata")

@@ -53,6 +53,11 @@ public:
         IsRelevantRole,
 
         AuxiliaryActionRole,
+
+        /**
+         * Settings NG: one of KDE's pages that a page of ours shows in a plainer way (NgCategories::isAdvanced)
+         */
+        AdvancedRole,
     };
 
     /**

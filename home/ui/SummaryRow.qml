@@ -41,7 +41,7 @@ RowLayout {
             text: row.text
             textFormat: Text.PlainText
             font: row.look.small
-            color: row.wrong ? row.look.bad : row.look.soft
+            color: row.wrong ? row.look.bad : row.look.hint
             wrapMode: Text.Wrap
             maximumLineCount: row.wrong ? 4 : 2
             elide: Text.ElideRight

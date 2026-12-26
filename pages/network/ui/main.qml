@@ -13,6 +13,8 @@ import org.kde.plasma.networkmanagement as PlasmaNM
 
 NgPage {
     id: root
+    // (the sidebar's name for it)
+    title: kcm.parts.wifi ? t("Wi‑Fi & networks", "Wi‑Fi e reti") : t("Network", "Rete")
 
     readonly property bool airplane: PlasmaNM.Configuration.airplaneModeEnabled && !kcm.wifiOn
     readonly property alias handler: nmHandler
@@ -174,6 +176,8 @@ NgPage {
         Card {
             id: now
             visible: kcm.running
+            // (with a Wi-Fi card its switch comes first, and says what the card is about)
+            title: !kcm.wifiCard && cable.ports.length === 0 && root.links.every(link => link.kind === "cable") ? root.t("By cable", "Via cavo") : ""
             spacing: 14
             SwitchRow {
                 id: wifi
@@ -215,16 +219,17 @@ NgPage {
                     Hint {
                         font: Kirigami.Theme.defaultFont
                         // (with the Wi-Fi off, the card below says what to do)
-                        visible: kcm.wifiOn && kcm.nearby.total > 0
-                        text: kcm.trying.length > 0 ? root.t("Trying “%1”", "Sto provando «%1»").arg(kcm.trying) : root.t("Choose a network below", "Scegli una rete qui sotto")
+                        visible: !kcm.wifiCard || kcm.wifiOn && kcm.nearby.total > 0
+                        text: !kcm.wifiCard ? root.t("Plug in the network cable, or a phone by USB", "Attacca il cavo di rete, o un telefono via USB")
+                            : kcm.trying.length > 0 ? root.t("Trying “%1”", "Sto provando «%1»").arg(kcm.trying) : root.t("Choose a network below", "Scegli una rete qui sotto")
                     }
                 }
             }
         }
 
-        // the networks near you
+        // the networks near you: where there is a card to hear them
         Card {
-            visible: kcm.running
+            visible: kcm.running && (kcm.wifiCard || root.failed.length > 0 || root.stuck.length > 0 || root.unread.length > 0)
             title: root.t("Networks near you", "Reti vicine")
             subtitle: ""
             corner: [
@@ -339,12 +344,6 @@ NgPage {
                 QQC2.Button { visible: !kcm.wifiBlocked; text: root.t("Turn the Wi‑Fi on", "Accendi il Wi‑Fi"); onClicked: nmHandler.enableWireless(true) }
             }
             Empty {
-                visible: !kcm.wifiCard
-                icon: "network-wireless-disconnected-symbolic"
-                text: root.t("This computer has no Wi‑Fi", "Questo computer non ha il Wi‑Fi")
-                hint: root.t("Or its card is not recognised. A cable or a phone plugged in by USB work all the same.", "Oppure la sua scheda non è riconosciuta. Un cavo o un telefono attaccato via USB funzionano lo stesso.")
-            }
-            Empty {
                 readonly property bool looking: nmHandler.scanning || patience.running
                 visible: kcm.wifiCard && kcm.wifiOn && !nets.visible
                 busy: looking
@@ -442,13 +441,21 @@ NgPage {
             }
         }
 
+        Hint {
+            visible: kcm.running && !kcm.wifiCard
+            Layout.leftMargin: 16
+            Layout.rightMargin: 16
+            text: root.t("This computer has no Wi‑Fi, or its card is not recognised. A phone plugged in by USB can give it a connection too.", "Questo computer non ha il Wi‑Fi, o la sua scheda non è riconosciuta. Anche un telefono attaccato via USB può dargli una connessione.")
+        }
+
         Hotspot {
             visible: kcm.running && kcm.wifiOn && (kcm.hotspot.can ?? false)
             page: root
         }
 
         Card {
-            LinkRow {
+            GoRow {
+                page: root
                 hint: root.t("Hidden and company networks, new VPNs, fixed addresses, DNS, networks used in the past", "Reti nascoste o aziendali, nuove VPN, indirizzi fissi, DNS, reti usate in passato")
                 text: root.t("Advanced connections", "Connessioni avanzate")
                 onClicked: root.advanced()

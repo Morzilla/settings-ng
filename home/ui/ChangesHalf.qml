@@ -73,7 +73,6 @@ ColumnLayout {
         text: half.t("Changed lately", "Cambiato di recente")
         color: half.look.ink
         font.weight: Font.DemiBold
-        font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.08
         elide: Text.ElideRight
         Accessible.role: Accessible.Heading
     }
@@ -110,7 +109,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.topMargin: 6
         wrapMode: Text.Wrap
-        color: half.look.soft
+        color: half.look.hint
         text: half.state.state === "off" ? half.t("The history of the changes is off. With it on, here you can put back what you change.", "La cronologia delle modifiche è spenta. Se la accendi, da qui puoi rimettere com'era quello che cambi.")
             : half.state.state === "empty" ? half.t("Nothing has changed since the history is on.", "Non è cambiato niente da quando la cronologia è accesa.")
             : half.t("The history does not answer now.", "La cronologia adesso non risponde.")

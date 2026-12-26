@@ -12,8 +12,8 @@
 #include <QTimer>
 #include <QVariantList>
 
-// The guided path "Use a second screen": beside the first, the same picture, or only that one, with a try that goes
-// back by itself unless it is kept, and an undo of what was kept.
+// The guided path "Use a second screen": beside the first, above or below it, the same picture, or only that one, with a
+// try that goes back by itself unless it is kept, and an undo of what was kept.
 class SecondScreen : public QObject
 {
     Q_OBJECT
@@ -23,11 +23,11 @@ class SecondScreen : public QObject
     Q_PROPERTY(QString first READ first NOTIFY changed)
     Q_PROPERTY(QString firstTitle READ firstTitle NOTIFY changed)
     Q_PROPERTY(bool firstIsPanel READ firstIsPanel NOTIFY changed)
-    // the others that are plugged in: name, title (empty when the screen does not say who it is), size
+    // the others that are plugged in: name, title (as in screennames.h), size
     Q_PROPERTY(QVariantList others READ others NOTIFY changed)
     // the name of the one the path works on, empty when there is none
     Q_PROPERTY(QString second READ second NOTIFY changed)
-    // how it is used now: "right", "left", "same", "only", "off", or "other" (above, below, a mix)
+    // how it is used now: "right", "left", "above", "below", "same", "only", "off", or "other" (one over a part of the other, a mix)
     Q_PROPERTY(QString now READ now NOTIFY changed)
     // whether the others can be turned off, to use only that one
     Q_PROPERTY(bool canOnly READ canOnly NOTIFY changed)
@@ -60,7 +60,7 @@ public:
 
     Q_INVOKABLE void load();
     Q_INVOKABLE void choose(const QString &name);
-    // "right", "left", "same" or "only"
+    // "right", "left", "above", "below", "same" or "only"
     Q_INVOKABLE void tryUse(const QString &use);
     Q_INVOKABLE void stopTrying();
     Q_INVOKABLE void keep();

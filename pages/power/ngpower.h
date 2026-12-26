@@ -4,6 +4,8 @@
 */
 #pragma once
 
+#include "computerparts.h"
+
 #include <KQuickConfigModule>
 
 #include <QHash>
@@ -22,6 +24,8 @@
 class NgPower : public KQuickConfigModule
 {
     Q_OBJECT
+    // what this computer has: a battery, a touchpad…
+    Q_PROPERTY(ComputerParts *parts READ parts CONSTANT)
     // false until all have answered, or have not in time
     Q_PROPERTY(bool ready READ ready NOTIFY changed)
     // KDE's power service answers; without it the settings can be written but nobody applies them
@@ -86,6 +90,7 @@ public:
 
 public Q_SLOTS:
     void refresh();
+    ComputerParts *parts() const;
 
 Q_SIGNALS:
     void changed();
@@ -115,7 +120,7 @@ private:
     };
     struct Round;
     void listen();
-    void ask(const std::shared_ptr<Round> &round, const QDBusMessage &message, bool system, const std::function<void(const QDBusMessage &)> &then);
+    void ask(const std::shared_ptr<Round> &round, const QDBusMessage &message, bool system, const std::function<void(const QDBusMessage &)> &then, int patience = PowerSettings::Patience);
     void finish(const Round &round);
     void readSettings(Picture &picture);
     void limitGone(int stop);
@@ -123,6 +128,8 @@ private:
     QTimer m_later;
     std::weak_ptr<Round> m_round;
     bool m_again = false;
+    // how many times in a row a battery gave no answer
+    int m_silences = 0;
     bool m_ready = false;
     Picture m_now;
     PowerSettings::Computer m_computer;

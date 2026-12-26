@@ -15,6 +15,7 @@ class QString;
 class KDesktopFile;
 class KPluginMetaData;
 class KCModuleData;
+class ComputerParts;
 template<typename T>
 class QList;
 
@@ -135,6 +136,10 @@ public:
      */
     void setWeight(int weight); // Settings NG: the order of a page in our categories
     void setName(const QString &name); // Settings NG: our own name for a page
+    // Settings NG: the name, the icon and the place that a page has on a computer with these things (NgCategories); true: something is another
+    bool fitTo(const ComputerParts &parts);
+    // Settings NG: it is about something this computer has, by what the page itself says and by fitTo
+    bool isRelevant() const;
     int weight();
 
     /**

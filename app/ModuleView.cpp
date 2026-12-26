@@ -9,6 +9,7 @@
 #include "ModuleView.h"
 #include "ExternalAppModule.h"
 #include "MenuItem.h"
+#include "computerparts.h"
 #include "ngcategories.h"
 
 #include <QDesktopServices>
@@ -252,7 +253,7 @@ void ModuleView::loadModule(const QModelIndex &menuItem, const QStringList &args
 // Settings NG: the page's title says the same name as the sidebar (it takes it from the plugin's metadata)
 static KPluginMetaData withOurName(const KPluginMetaData &data)
 {
-    const QString name = NgCategories::nameOf(data.pluginId());
+    const QString name = NgCategories::nameOf(data.pluginId(), ComputerParts::self()->has());
     if (name.isEmpty() || data.fileName().isEmpty()) {
         return data;
     }

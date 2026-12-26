@@ -15,6 +15,8 @@ target_sources(systemsettings PRIVATE
     kcmmetadatahelpers.h
     MenuItem.cpp
     MenuItem.h
+    computerparts.cpp
+    computerparts.h
     ngcategories.h
     windowplace.cpp
     windowplace.h
@@ -59,6 +61,7 @@ target_link_libraries(systemsettings PRIVATE
     KF6::I18nQml
     KF6::ColorScheme
     Plasma::Activities
+    Qt::DBus
     Qt::QuickWidgets
     Qt::Qml
     Qt::Quick

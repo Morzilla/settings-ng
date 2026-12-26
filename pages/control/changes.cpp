@@ -3,6 +3,7 @@
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 #include "changes.h"
+#include "computerparts.h"
 #include "history.h"
 #include "names.h"
 #include "policy.h"
@@ -61,7 +62,7 @@ QVariantList entries(const QString &json)
         QList<QVariantMap> all;
         for (const NgHistory::Change &change : entry.changes) {
             if (!change.companion) {
-                all.append(NgNames::describe(change));
+                all.append(NgNames::describe(change, ComputerParts::self()->battery()));
             }
         }
         std::stable_sort(all.begin(), all.end(), [](const QVariantMap &a, const QVariantMap &b) {
@@ -106,7 +107,7 @@ Answer answer(const QDBusMessage &reply)
         back.insert(u"after"_s, json["before"_L1]);
         back.insert(u"before"_s, json["now"_L1]);
         const NgHistory::Entry entry = NgHistory::entryFromJson({{u"id"_s, 1}, {u"changes"_s, QJsonArray{back}}});
-        what.append(NgNames::describe(entry.changes.constFirst()));
+        what.append(NgNames::describe(entry.changes.constFirst(), ComputerParts::self()->battery()));
     }
     const QString result = answer["result"_L1].toString();
     return {result.isEmpty() ? u"unanswered"_s : result, what};

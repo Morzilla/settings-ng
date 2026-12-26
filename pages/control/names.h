@@ -15,5 +15,6 @@ namespace NgNames
 // {"title", "to", "from", "page", "technical", "rank"}; "page" is the id of the settings page, if known. "many": the
 // title alone, because the values would say nothing. "toColour", "fromColour": when the values are colours. No text is
 // longer than a couple of lines, whatever the file holds; none of them is meant as rich text.
-QVariantMap describe(const NgHistory::Change &change);
+// battery: the computer has one, and what is set "plugged in" is not all there is.
+QVariantMap describe(const NgHistory::Change &change, bool battery = true);
 }

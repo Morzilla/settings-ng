@@ -187,6 +187,11 @@ void NgLock::refresh()
     ask(QDBusMessage::createMethodCall(u"org.freedesktop.PowerManagement"_s, u"/org/freedesktop/PowerManagement"_s, u"org.freedesktop.PowerManagement"_s, u"CanSuspend"_s), false,
         [r](const QDBusMessage &reply) {
             r->facts.computer.canSuspend = valueOf<bool>(reply);
+            r->facts.noSleep = reply.type() == QDBusMessage::ReplyMessage && !r->facts.computer.canSuspend;
+        });
+    ask(QDBusMessage::createMethodCall(u"org.freedesktop.PowerManagement"_s, u"/org/freedesktop/PowerManagement"_s, u"org.freedesktop.PowerManagement"_s, u"CanHibernate"_s), false,
+        [r](const QDBusMessage &reply) {
+            r->facts.noHibernation = reply.type() == QDBusMessage::ReplyMessage && !valueOf<bool>(reply);
         });
     QDBusMessage machine = QDBusMessage::createMethodCall(u"org.freedesktop.systemd1"_s, u"/org/freedesktop/systemd1"_s, u"org.freedesktop.DBus.Properties"_s, u"Get"_s);
     machine.setArguments({u"org.freedesktop.systemd1.Manager"_s, u"Virtualization"_s});
@@ -373,7 +378,7 @@ QVariantMap NgLock::outcome() const
 
 QVariantMap NgLock::power() const
 {
-    return {{u"known"_s, m_now.power.known}, {u"rests"_s, m_now.rests}, {u"where"_s, m_now.where}, {u"elsewhere"_s, m_now.elsewhere}, {u"whereOff"_s, m_now.whereOff}};
+    return {{u"known"_s, m_now.power.known}, {u"rests"_s, m_now.rests}, {u"sleeps"_s, !(m_facts.noSleep && m_facts.noHibernation)}, {u"where"_s, m_now.where}, {u"elsewhere"_s, m_now.elsewhere}, {u"whereOff"_s, m_now.whereOff}};
 }
 
 QVariantMap NgLock::keys() const

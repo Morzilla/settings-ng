@@ -167,6 +167,8 @@ private Q_SLOTS:
 private:
     void initPlaceHolderWidget();
     void updateModelMenuItem(MenuItem *item);
+    void fitToComputer(MenuItem *item);
+    void followActiveRow();
     void updateCategoryModel(const QModelIndex &categoryIdx);
     void refreshDefaults();
     void setActionMenuVisible(bool visible);
