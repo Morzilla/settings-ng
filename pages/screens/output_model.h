@@ -68,6 +68,9 @@ public:
         AbmLevelRole,
         NumberByConnectorRole,
         ReplicationSourceModelWithNumbersRole,
+        // Settings NG: the same as ResolutionsRole and RefreshRatesRole, in numbers
+        ResolutionSizesRole,
+        RefreshRateValuesRole,
     };
     Q_ENUM(OutputRoles)
 
