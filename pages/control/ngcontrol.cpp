@@ -7,6 +7,7 @@
 #include "checks.h"
 #include "history.h"
 #include "kcmmetadatahelpers.h"
+#include "computerparts.h"
 #include "ngcategories.h"
 
 #include <KPluginFactory>
@@ -63,7 +64,7 @@ NgControl::NgControl(QObject *parent, const KPluginMetaData &data)
         if (plugin.isHidden()) {
             continue;
         }
-        const QString name = NgCategories::nameOf(plugin.pluginId());
+        const QString name = NgCategories::nameOf(plugin.pluginId(), ComputerParts::self()->has());
         m_pages.insert(plugin.pluginId(), QVariantMap{{u"name"_s, name.isEmpty() ? plugin.name() : name}, {u"icon"_s, plugin.iconName()}});
     }
 

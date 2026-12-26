@@ -324,6 +324,9 @@ private Q_SLOTS:
         // (1920x1200 at 125 % takes 1536x960 of the desktop)
         QTest::newRow("right") << u"right"_s << u"HDMI-A-1 m2 1536,0 x1 p3 =-; eDP-1 m1 0,0 x1.25 p1 =-"_s;
         QTest::newRow("left") << u"left"_s << u"HDMI-A-1 m2 0,0 x1 p3 =-; eDP-1 m1 3840,0 x1.25 p1 =-"_s;
+        // (one over the other, in the middle of it)
+        QTest::newRow("above") << u"above"_s << u"HDMI-A-1 m2 0,0 x1 p3 =-; eDP-1 m1 1152,2160 x1.25 p1 =-"_s;
+        QTest::newRow("below") << u"below"_s << u"HDMI-A-1 m2 0,960 x1 p3 =-; eDP-1 m1 1152,0 x1.25 p1 =-"_s;
         QTest::newRow("same") << u"same"_s << u"HDMI-A-1 m2 0,0 x1 p3 =eDP-1; eDP-1 m1 0,0 x1.25 p1 =-"_s;
         QTest::newRow("only") << u"only"_s << u"HDMI-A-1 m2 0,0 x1 p1 =-; eDP-1 off"_s;
     }
@@ -337,7 +340,7 @@ private Q_SLOTS:
         QCOMPARE(stateOf(config), state);
         QCOMPARE(SecondScreen::useOf(config, u"eDP-1"_s, u"HDMI-A-1"_s), use);
         // from each one to every other
-        for (const QString &other : {u"right"_s, u"left"_s, u"same"_s, u"only"_s}) {
+        for (const QString &other : {u"right"_s, u"left"_s, u"above"_s, u"below"_s, u"same"_s, u"only"_s}) {
             const auto next = config->clone();
             QVERIFY(SecondScreen::arrange(next, u"eDP-1"_s, u"HDMI-A-1"_s, other));
             QCOMPARE(SecondScreen::useOf(next, u"eDP-1"_s, u"HDMI-A-1"_s), other);
@@ -356,6 +359,58 @@ private Q_SLOTS:
         QVERIFY(!SecondScreen::arrange(fixed, u"eDP-1"_s, u"HDMI-A-1"_s, u"only"_s));
         named(config, u"HDMI-A-1"_s)->setModes({});
         QVERIFY(!SecondScreen::arrange(config, u"eDP-1"_s, u"HDMI-A-1"_s, u"right"_s));
+    }
+
+    // how two screens are, whatever their exact place
+    void useNow_data()
+    {
+        QTest::addColumn<QPoint>("place"); // (of the second, 1920x1080, by a first of 1920x1200 at 125 %: 1536x960)
+        QTest::addColumn<QString>("use");
+        QTest::newRow("under it, to one side") << QPoint(-300, 960) << u"below"_s;
+        QTest::newRow("under it, a dot lost in rounding") << QPoint(0, 959) << u"below"_s;
+        QTest::newRow("over it") << QPoint(200, -1080) << u"above"_s;
+        QTest::newRow("on the right, lower") << QPoint(1536, 500) << u"right"_s;
+        QTest::newRow("across the corner") << QPoint(1536, 960) << u"right"_s;
+        QTest::newRow("on the left") << QPoint(-1920, 0) << u"left"_s;
+        QTest::newRow("one over a part of the other") << QPoint(500, 500) << u"other"_s;
+    }
+    void useNow()
+    {
+        QFETCH(QPoint, place);
+        const auto config = laptop();
+        const auto second = output(2, u"HDMI-A-1"_s, {1920, 1080}, place, true, 2);
+        const auto both = desk({named(config, u"eDP-1"_s), second});
+        QTEST(SecondScreen::useOf(both, u"eDP-1"_s, u"HDMI-A-1"_s), "use");
+    }
+
+    // a computer with two screens of its own, one over the other: the page says so, and looking at it changes nothing
+    void twoInUse()
+    {
+        Desk desk;
+        const auto lower = output(1, u"DP-2"_s, {1920, 1080}, {0, 1080}, true, 1);
+        lower->setVendor(u"Philips Consumer Electronics Company"_s);
+        lower->setModel(u"PHL 245E1"_s);
+        lower->setSizeMm({527, 296});
+        const auto upper = output(2, u"DP-4"_s, {1920, 1080}, {0, 0}, true, 2);
+        upper->setVendor(u"Invalid Vendor Codename - RTK"_s);
+        upper->setModel(u"DR1602"_s);
+        upper->setSizeMm({344, 215});
+        desk.real = ::desk({lower, upper});
+        desk.readScreens();
+        desk.readScreens(); // (the first of before is gone)
+        QCOMPARE(desk.first(), u"DP-2"_s);
+        QCOMPARE(desk.second(), u"DP-4"_s);
+        QVERIFY(!desk.firstIsPanel());
+        QCOMPARE(desk.now(), u"above"_s);
+        const bool italian = QLocale().language() == QLocale::Italian;
+        QCOMPARE(desk.firstTitle(), italian ? u"Philips 24 pollici"_s : u"Philips 24-inch"_s);
+        QCOMPARE(desk.others().value(0).toMap().value(u"title"_s).toString(), italian ? u"Schermo da 16 pollici"_s : u"16-inch screen"_s);
+        const QString before = stateOf(desk.real);
+        desk.load();
+        desk.leave();
+        QCOMPARE(stateOf(desk.real), before);
+        QVERIFY(desk.detached.isEmpty());
+        QCOMPARE(desk.now(), u"above"_s);
     }
 
     // a third screen is neither covered nor moved from its place beside the first
@@ -385,6 +440,9 @@ private Q_SLOTS:
         const QList<QRect> below{{0, 0, 1920, 1080}, {1920, 0, 1280, 1024}, {0, 1080, 2560, 1440}};
         QTest::newRow("a wide one below, right") << below << u"right"_s << u"A 0,0 p1; B 1920,0 p2; C 0,1080 p3"_s;
         QTest::newRow("a wide one below, left") << below << u"left"_s << u"A 1280,0 p1; B 0,0 p2; C 1280,1080 p3"_s;
+        QTest::newRow("a wide one below, under it") << below << u"below"_s << u"A 0,0 p1; B 320,2520 p2; C 0,1080 p3"_s;
+        QTest::newRow("from the middle, above") << middle << u"above"_s << u"A 0,1080 p1; B 0,0 p2; C 1920,1080 p3"_s;
+        QTest::newRow("from the middle, below") << middle << u"below"_s << u"A 0,0 p1; B 0,1080 p2; C 1920,0 p3"_s;
         // a laptop on the desk, closed: its panel does not cover the third, nor takes the main role from it
         const QList<QRect> closed{{0, 0, 0, 0}, {1920, 0, 1920, 1080}, {0, 0, 1920, 1080}};
         QTest::newRow("the first was off, right") << closed << u"right"_s << u"A 1920,0 p4; B 3840,0 p2; C 0,0 p3"_s;

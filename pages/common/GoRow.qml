@@ -13,7 +13,9 @@ QQC2.AbstractButton {
     id: row
     required property var page
     property string hint
+    // its picture: one of the page's own (glyphs/…), or one of the icon theme's; without, that of the pages with more to set
     property string glyph
+    property string symbol
     property color tint: "#3f8fd9"
     // the name of the page it opens
     property string where
@@ -42,7 +44,7 @@ QQC2.AbstractButton {
     }
     contentItem: RowLayout {
         spacing: 12
-        Tile { icon: Qt.resolvedUrl("glyphs/" + row.glyph + ".svg"); tint: row.tint; lit: false }
+        Tile { icon: row.symbol || Qt.resolvedUrl(row.glyph ? "glyphs/" + row.glyph + ".svg" : "advanced.svg"); tint: row.tint; lit: false }
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 1

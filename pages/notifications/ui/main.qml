@@ -282,7 +282,7 @@ NgPage {
             Rule {
                 what: "urgent"
                 text: root.t("Urgent ones show up all the same", "Quelle urgenti compaiono lo stesso")
-                about: root.t("The battery that is running out, for instance.", "La batteria che sta finendo, per esempio.")
+                about: root.t("The disk that is full, for instance.", "Il disco pieno, per esempio.")
             }
             Hint { visible: text.length > 0; text: root.through }
         }
@@ -408,14 +408,14 @@ NgPage {
             Hint {
                 visible: !apps.searching && search.visible
                 Layout.topMargin: 4
-                text: root.t("The parts of the system, such as battery and network, are found with “Search”.", "Le parti del sistema, come batteria e rete, si trovano con «Cerca».")
+                text: root.t("The parts of the system, such as updates and network, are found with “Search”.", "Le parti del sistema, come aggiornamenti e rete, si trovano con «Cerca».")
             }
         }
 
         // the rest
         Card {
-            LinkRow {
-                steady: true
+            GoRow {
+                page: root
                 hint: root.t("Kinds of event, sounds, copies in progress, the key for the silence.", "Tipi di evento, suoni, copie in corso, tasto per il silenzio.")
                 text: root.advancedName
                 onClicked: kcm.openAdvanced()

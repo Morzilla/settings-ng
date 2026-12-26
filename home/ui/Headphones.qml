@@ -375,7 +375,8 @@ GuidedPath {
             PathHint {
                 page: path
                 text: path.manager.adapters.length > 0 || path.manager.bluetoothBlocked
-                    ? (path.turnOnFailed ? path.t("It did not turn on. Many laptops have a key for it, often with a plane or an antenna on it: press it and try again.", "Non si è acceso. Molti portatili hanno un tasto apposta, spesso con un aereo o un'antenna: premilo e riprova.")
+                    ? (path.turnOnFailed && kcm.computer.kind === "desktop" ? path.t("It did not turn on. If Bluetooth comes from a small USB adapter, unplug it and plug it in again; or else restart the computer.", "Non si è acceso. Se il Bluetooth viene da un piccolo adattatore USB, staccalo e riattaccalo; se no, riavvia il computer.")
+                      : path.turnOnFailed ? path.t("It did not turn on. Many laptops have a key for it, often with a plane or an antenna on it: press it and try again.", "Non si è acceso. Molti portatili hanno un tasto apposta, spesso con un aereo o un'antenna: premilo e riprova.")
                                          : path.t("Headphones and speakers can connect only when it is on.", "Cuffie e altoparlanti si collegano solo quando è acceso."))
                     : path.t("If it has one, it may be turned off by a key, or in the settings that open while the computer starts (BIOS): if you do not know them, ask for help. A small USB Bluetooth adapter works as well.", "Se ce l'ha, può essere spento con un tasto o nelle impostazioni che si aprono all'accensione del computer (BIOS): se non le conosci, fatti aiutare. Va bene anche un piccolo adattatore Bluetooth USB.")
             }

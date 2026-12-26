@@ -14,6 +14,7 @@
 #include "MenuModel.h"
 #include "MenuProxyModel.h"
 #include "ModuleView.h"
+#include "computerparts.h"
 #include "kcmmetadatahelpers.h"
 #include "systemsettings-config.h"
 
@@ -170,6 +171,59 @@ SidebarMode::SidebarMode(QObject *parent,
     qmlRegisterAnonymousType<QAbstractItemModel>("", 1);
     initEvent();
     connect(moduleView(), &ModuleView::moduleChanged, this, &SidebarMode::viewChanged);
+    if (mode == SystemSettings) {
+        // Settings NG: a battery or a touchpad that comes or goes changes the names of the pages that speak of it
+        connect(ComputerParts::self(), &ComputerParts::changed, this, [this] {
+            fitToComputer(d->rootItem);
+        });
+        // (and a page that appears or goes, above the one that is open, moves its row)
+        for (const auto signal : {&QAbstractItemModel::rowsInserted, &QAbstractItemModel::rowsRemoved}) {
+            // (queued: the list moves its own current row first, and would move the one we give it once more)
+            connect(d->categorizedModel, signal, this, &SidebarMode::followActiveRow, Qt::QueuedConnection);
+        }
+        // (the open page itself: before the list goes to the next row by itself, and opens the category that one is in)
+        connect(d->categorizedModel, &QAbstractItemModel::rowsAboutToBeRemoved, this, [this](const QModelIndex &parent, int first, int last) {
+            if (!parent.isValid() && d->activeCategoryRow >= first && d->activeCategoryRow <= last) {
+                d->activeCategoryRow = -1;
+                Q_EMIT activeCategoryRowChanged();
+            }
+        });
+    }
+}
+
+void SidebarMode::followActiveRow()
+{
+    const QString shown = d->moduleView->activeModuleMetadata().pluginId();
+    MenuItem *item = shown.isEmpty() ? nullptr : rootItem()->descendantForModule(shown);
+    if (!item) {
+        return;
+    }
+    // (none, if it is the open page that has no row any more: its touchpad was unplugged. It has one again when that is back)
+    const QModelIndex index = d->categorizedModel->mapFromSource(d->model->indexForItem(item));
+    const int row = index.parent().isValid() ? index.parent().row() : index.row();
+    if (row != d->activeCategoryRow) {
+        d->activeCategoryRow = row;
+        Q_EMIT activeCategoryRowChanged();
+    }
+    if (d->activeSearchRow >= 0) {
+        const int found = d->searchModel->mapFromSource(d->flatModel->mapFromSource(d->model->indexForItem(item))).row();
+        if (found != d->activeSearchRow) {
+            d->activeSearchRow = found;
+            Q_EMIT activeSearchRowChanged();
+        }
+    }
+}
+
+void SidebarMode::fitToComputer(MenuItem *item)
+{
+    const QList<MenuItem *> children = item->children();
+    for (MenuItem *child : children) {
+        if (child->menu()) {
+            fitToComputer(child);
+        } else if (child != homeItem() && child->fitTo(*ComputerParts::self())) {
+            updateModelMenuItem(child);
+        }
+    }
 }
 
 SidebarMode::~SidebarMode()
@@ -560,7 +614,9 @@ void SidebarMode::toggleDefaultsIndicatorsVisibility()
 
 void SidebarMode::toggleShowIrrelevantModules()
 {
-    d->categorizedModel->setShowIrrelevantModules(!d->categorizedModel->showIrrelevantModules());
+    const bool show = !d->categorizedModel->showIrrelevantModules();
+    d->categorizedModel->setShowIrrelevantModules(show);
+    d->searchModel->setShowIrrelevantModules(show);
 }
 
 void SidebarMode::updateModelMenuItem(MenuItem *item)

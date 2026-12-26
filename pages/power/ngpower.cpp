@@ -14,6 +14,7 @@
 #include <QCoreApplication>
 #include <QDBusArgument>
 #include <QDBusConnection>
+#include <QDBusError>
 #include <QDBusMetaType>
 #include <QDBusObjectPath>
 #include <QDBusReply>
@@ -34,6 +35,7 @@ const QString UPowerAll = u"/org/freedesktop/UPower/devices/DisplayDevice"_s;
 const QString AgentName = PowerSettings::Service + u".PolicyAgent"_s;
 const QString AgentPath = PowerSettings::Path + u"/PolicyAgent"_s;
 const QString Properties = u"org.freedesktop.DBus.Properties"_s;
+constexpr int DevicePatience = 6000; // (a battery is slower than a service: it is read through the computer's firmware)
 
 const QHash<QString, QString> &profileOf()
 {
@@ -82,6 +84,8 @@ struct NgPower::Round {
     QVariantMap together;
     QVariantMap upower;
     bool enumerated = false;
+    // one of the devices is there and does not say what it is (it is being read: the computer has just woken up)
+    bool silent = false;
     int stop = -1;
     bool logindSleep = false;
     bool logindHibernate = false;
@@ -146,11 +150,11 @@ void NgPower::later()
     m_later.start();
 }
 
-void NgPower::ask(const std::shared_ptr<Round> &round, const QDBusMessage &message, bool system, const std::function<void(const QDBusMessage &)> &then)
+void NgPower::ask(const std::shared_ptr<Round> &round, const QDBusMessage &message, bool system, const std::function<void(const QDBusMessage &)> &then, int patience)
 {
     PowerSettings::ask(this, message, system, [round, then](const QDBusMessage &reply) {
         then(reply);
-    });
+    }, patience);
 }
 
 void NgPower::refresh()
@@ -183,7 +187,9 @@ void NgPower::refresh()
             ask(round, PowerSettings::getAll(UPowerService, paths[i].path(), UPowerDevice), true, [r, i, path = paths[i].path()](const QDBusMessage &reply) {
                 r->devices[i] = PowerSettings::mapOf(reply);
                 r->devices[i].insert(u"path"_s, path);
-            });
+                const auto error = QDBusError(reply).type();
+                r->silent = r->silent || error == QDBusError::NoReply || error == QDBusError::Timeout || error == QDBusError::TimedOut;
+            }, DevicePatience);
         }
     });
 
@@ -271,8 +277,14 @@ void NgPower::finish(const Round &round)
     picture.limited = found.limited;
     picture.can.insert(u"sleep"_s, m_computer.canSuspend);
     picture.can.insert(u"hibernate"_s, picture.service ? round.hibernate : round.logindHibernate);
-    picture.powerKnown = picture.powerKnown && round.enumerated;
-    picture.portable = picture.powerKnown ? !picture.battery.isEmpty() : m_now.portable;
+    // (a battery that does not answer is not one that is not there: it is asked again, not for ever)
+    const bool silent = round.silent && picture.battery.isEmpty();
+    m_silences = silent ? m_silences + 1 : 0;
+    if (silent && m_silences <= 5) {
+        QTimer::singleShot(3000, this, &NgPower::later);
+    }
+    picture.powerKnown = picture.powerKnown && round.enumerated && !silent;
+    picture.portable = picture.powerKnown ? !picture.battery.isEmpty() : m_ready ? m_now.portable : ComputerParts::self()->battery();
     picture.can.insert(u"lid"_s, picture.powerKnown ? round.upower.value(u"LidIsPresent"_s).toBool() : m_now.can.value(u"lid"_s, true).toBool());
     readSettings(picture);
     picture.modes[u"now"_s] = Reloader::self()->modeToShow(picture.modes.value(u"now"_s).toString());
@@ -500,6 +512,11 @@ QVariantList NgPower::awake() const
 QString NgPower::error() const
 {
     return m_error;
+}
+
+ComputerParts *NgPower::parts() const
+{
+    return ComputerParts::self();
 }
 
 #include "moc_ngpower.cpp"

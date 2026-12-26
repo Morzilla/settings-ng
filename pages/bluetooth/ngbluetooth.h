@@ -4,6 +4,8 @@
 */
 #pragma once
 
+#include "computerparts.h"
+
 #include <KQuickConfigModule>
 
 #include <QDBusConnection>
@@ -26,6 +28,8 @@
 class NgBluetooth : public KQuickConfigModule
 {
     Q_OBJECT
+    // what this computer has: a battery, a touchpad…
+    Q_PROPERTY(ComputerParts *parts READ parts CONSTANT)
     // whether it is known how things are, and whether BlueZ is there
     Q_PROPERTY(bool ready READ ready NOTIFY changed)
     Q_PROPERTY(bool running READ running NOTIFY changed)
@@ -118,6 +122,7 @@ public:
     Q_INVOKABLE void openWizard();
     Q_INVOKABLE void openPage(const QString &pluginId);
     Q_INVOKABLE void copy(const QString &text);
+    ComputerParts *parts() const;
 
 Q_SIGNALS:
     void changed();

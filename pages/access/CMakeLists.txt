@@ -6,6 +6,7 @@ include(${CMAKE_SOURCE_DIR}/pages/common/NgCommon.cmake)
 set(access_logic settings.cpp settings.h sight.cpp sight.h reader.cpp reader.h)
 kcmutils_add_qml_kcm(kcm_ngaccess SOURCES ngaccess.cpp ngaccess.h ${access_logic})
 ng_use_common_qml(kcm_ngaccess)
+ng_use_computer_parts(kcm_ngaccess)
 # (a choice among pictures as on the page "Look"; the chips and the keys of the page "Screen lock")
 qt_add_resources(kcm_ngaccess "nglook_kcm_ngaccess" PREFIX "/kcm/kcm_ngaccess" BASE "${CMAKE_SOURCE_DIR}/pages/look/ui"
     FILES "${CMAKE_SOURCE_DIR}/pages/look/ui/Choice.qml" "${CMAKE_SOURCE_DIR}/pages/look/ui/Tones.qml")

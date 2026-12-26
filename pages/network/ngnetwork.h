@@ -4,6 +4,8 @@
 */
 #pragma once
 
+#include "computerparts.h"
+
 #include <KQuickConfigModule>
 
 #include <NetworkManagerQt/Device>
@@ -27,6 +29,8 @@
 class NgNetwork : public KQuickConfigModule
 {
     Q_OBJECT
+    // what this computer has: a battery, a touchpad…
+    Q_PROPERTY(ComputerParts *parts READ parts CONSTANT)
     // whether NetworkManager is there
     Q_PROPERTY(bool running READ running NOTIFY changed)
     // whether there is a Wi-Fi card, it is on, and a switch or key of the computer keeps it off
@@ -81,6 +85,7 @@ public:
     // a password: it does not stay in the clipboard's history
     Q_INVOKABLE void copySecret(const QString &text);
     Q_INVOKABLE void openPage(const QString &pluginId, const QString &uuid = {});
+    ComputerParts *parts() const;
 
 Q_SIGNALS:
     void changed();

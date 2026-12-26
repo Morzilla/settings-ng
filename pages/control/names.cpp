@@ -635,7 +635,7 @@ QString shortcutText(const Value &value, const Value &other)
 }
 }
 
-QVariantMap NgNames::describe(const Change &change)
+QVariantMap NgNames::describe(const Change &change, bool battery)
 {
     const QString file = Policy::baseName(change.file);
     const QString technical = change.file + u" › "_s + QString(change.group).replace(GroupSeparator, " › "_L1) + u" › "_s + change.key;
@@ -720,7 +720,7 @@ QVariantMap NgNames::describe(const Change &change)
         title = t(found->en, found->it);
         if (file == "powerdevilrc"_L1) {
             const QString when = group.section(u'/', 0, 0);
-            title += when == "AC"_L1 ? t(" (plugged in)", " (collegato)") : when == "Battery"_L1 ? t(" (on battery)", " (a batteria)") : t(" (battery low)", " (batteria scarica)");
+            title += when == "AC"_L1 ? (battery ? t(" (plugged in)", " (collegato)") : QString()) : when == "Battery"_L1 ? t(" (on battery)", " (a batteria)") : t(" (battery low)", " (batteria scarica)");
             if (when == "LowBattery"_L1) {
                 map.insert(u"page"_s, u"kcm_powerdevilprofilesconfig"_s); // (our page leaves the low battery to KDE's)
             }

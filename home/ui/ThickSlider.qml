@@ -14,6 +14,8 @@ ColumnLayout {
     required property var page
     property string name
     property string whose
+    // its name for a screen reader: of two that are called the same, whose it is as well
+    property string spoken: name
     // how much there is now (it may be more than all: a volume can), and how to say it if not in per cent
     property int percent
     property string amount: percent + "%"
@@ -57,7 +59,7 @@ ColumnLayout {
         snapMode: QQC2.Slider.NoSnap
         // (one scrolls the page with the pointer over it: that changes nothing)
         wheelEnabled: false
-        Accessible.name: thing.name
+        Accessible.name: thing.spoken
         Accessible.description: [thing.whose, thing.amount].filter(s => s).join(", ")
         onMoved: thing.moved(Math.round(value))
         Binding {

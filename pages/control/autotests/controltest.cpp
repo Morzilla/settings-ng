@@ -271,6 +271,19 @@ private Q_SLOTS:
         QCOMPARE(words(file, group, key, Value(), value(raw)).contains(u"many"_s), shown.isEmpty());
     }
 
+    // "plugged in" says something only where there is a battery too
+    void pluggedIn()
+    {
+        const NgHistory::Change change{u"powerdevilrc"_s, u"AC\x1d" "Display"_s, u"TurnOffDisplayIdleTimeoutSec"_s, value(u"600"_s), value(u"1800"_s)};
+        const QString laptop = NgNames::describe(change, true)[u"title"_s].toString();
+        const QString desktop = NgNames::describe(change, false)[u"title"_s].toString();
+        QCOMPARE(laptop, QString(desktop + u" (collegato)"_s));
+        QVERIFY(!desktop.isEmpty() && !desktop.contains(u'('));
+        // (one of a computer that had a battery, or of a profile copied from it)
+        const NgHistory::Change other{u"powerdevilrc"_s, u"Battery\x1d" "Display"_s, u"TurnOffDisplayIdleTimeoutSec"_s, value(u"600"_s), value(u"1800"_s)};
+        QCOMPARE(NgNames::describe(other, false)[u"title"_s].toString(), QString(desktop + u" (a batteria)"_s));
+    }
+
     void whoseNotifications()
     {
         const auto title = [this](const QString &app) {
