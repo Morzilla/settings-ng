@@ -118,10 +118,10 @@ pages themselves are KDE's own settings modules; Settings NG decides where each 
   behind, the blur behind the glass. The blur is one switch whatever does it: KDE's effect or one made from it (Better
   Blur DX, Better Blur, Glass, any other with "blur" in its name). It is on when any of them is; it turns off the one at
   work and brings back the one that was on last, and never leaves two of them on. Everything acts at once and has its
-  undo, one key at a time; a desktop is asked of KWin, never written in its file. Their order is changed by dragging them in KWin's own view, whose
-  keys are shown: there is no way to do it from outside. The rest stays on KDE's pages, linked at the foot: "Advanced
-  windows", "Advanced desktops", "Advanced corners", "Advanced Alt+Tab", "All the effects", the rules, the scripts, the
-  activities, the shortcuts and "Clicks and scrolling". See `pages/windows/`.
+  undo, one key at a time; a desktop is asked of KWin, never written in its file. Their order is changed by dragging them
+  in KWin's own view, whose keys are shown: there is no way to do it from outside. The rest stays on KDE's pages, linked
+  at the foot: "Advanced windows", "Advanced desktops", "Advanced corners", "Advanced Alt+Tab", "All the effects", the
+  rules, the scripts, the activities, the shortcuts and "Clicks and scrolling". See `pages/windows/`.
 - **Sidebar**: each category is a row with a coloured icon; only the open one shows its pages.
 - **Shorter names** for some pages (Screens, Devices & volumes, Language & region…).
 

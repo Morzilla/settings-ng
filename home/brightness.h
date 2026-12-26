@@ -6,6 +6,8 @@
 
 #include "screennames.h"
 
+#include <KScreen/Config>
+
 #include <QObject>
 #include <QStringList>
 #include <QVariantList>
@@ -36,6 +38,7 @@ class Brightness : public QObject
 
 public:
     explicit Brightness(QObject *parent = nullptr);
+    ~Brightness() override;
 
     struct Screen {
         QString id;
@@ -54,7 +57,7 @@ public:
         bool isUsable() const;
         bool operator==(const Screen &) const = default;
     };
-    // what each of them is called; seen: the screens as the desktop shows them, for the maker and the size
+    // what each of them is called; seen: the screens that are plugged in, for the maker and the size
     static QStringList namesOf(const QList<Screen> &screens, const QList<NgScreenNames::Screen> &seen, bool italian);
     // which of them the slider is for; -1: none
     static qsizetype choose(const QList<Screen> &screens, const QString &wanted);
@@ -86,6 +89,7 @@ private Q_SLOTS:
     void rangeChanged(const QString &id, int most, int value);
 
 private:
+    void readPlugged();
     void send(const QString &id);
     void readBack(const QString &id, int asked);
     static Screen *find(QList<Screen> &screens, const QString &id);
@@ -95,6 +99,7 @@ private:
     void put(QList<Screen> screens);
 
     QList<Screen> m_screens;
+    KScreen::ConfigPtr m_config;
     // the answers of the last refresh(), until they have all come
     std::shared_ptr<QList<Screen>> m_coming;
     QString m_current;

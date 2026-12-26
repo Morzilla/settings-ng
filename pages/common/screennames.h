@@ -15,10 +15,10 @@
 namespace NgScreenNames
 {
 struct Screen {
-    QString plug; // as KWin calls the output: "DP-2", "eDP-1"
-    QString vendor;
-    QString model;
-    QSize millimetres;
+    QString plug = {}; // as KWin calls the output: "DP-2", "eDP-1"
+    QString vendor = {};
+    QString model = {};
+    QSize millimetres = {};
     bool internal = false;
     bool operator==(const Screen &) const = default;
 };

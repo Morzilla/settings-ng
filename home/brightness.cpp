@@ -5,6 +5,10 @@
 #include "brightness.h"
 #include "powersettings.h"
 
+#include <KScreen/ConfigMonitor>
+#include <KScreen/GetConfigOperation>
+#include <KScreen/Output>
+
 #include <QDBusConnection>
 #include <QDBusReply>
 #include <QDBusServiceWatcher>
@@ -77,9 +81,35 @@ Brightness::Brightness(QObject *parent)
     bus.connect(Service, Path, Service, u"DisplayRemoved"_s, this, SLOT(refresh()));
     connect(new QDBusServiceWatcher(Service, bus, QDBusServiceWatcher::WatchForOwnerChange, this), &QDBusServiceWatcher::serviceOwnerChanged, this, &Brightness::refresh);
     // (the names are taken from them)
-    connect(qGuiApp, &QGuiApplication::screenAdded, this, &Brightness::changed);
-    connect(qGuiApp, &QGuiApplication::screenRemoved, this, &Brightness::changed);
+    connect(qGuiApp, &QGuiApplication::screenAdded, this, &Brightness::readPlugged);
+    connect(qGuiApp, &QGuiApplication::screenRemoved, this, &Brightness::readPlugged);
+    connect(KScreen::ConfigMonitor::instance(), &KScreen::ConfigMonitor::configurationChanged, this, &Brightness::changed);
+    readPlugged();
     refresh();
+}
+
+Brightness::~Brightness()
+{
+    if (m_config) {
+        KScreen::ConfigMonitor::instance()->removeConfig(m_config);
+    }
+}
+
+// Also those that are off, which the program itself does not see: two of the same are told apart as on the page "Screens"
+void Brightness::readPlugged()
+{
+    auto *operation = new KScreen::GetConfigOperation(KScreen::GetConfigOperation::NoEDID);
+    connect(operation, &KScreen::GetConfigOperation::finished, this, [this](KScreen::ConfigOperation *done) {
+        const auto config = done->hasError() ? KScreen::ConfigPtr() : qobject_cast<KScreen::GetConfigOperation *>(done)->config();
+        if (m_config) {
+            KScreen::ConfigMonitor::instance()->removeConfig(m_config);
+        }
+        m_config = config;
+        if (config) {
+            KScreen::ConfigMonitor::instance()->addConfig(config);
+        }
+        Q_EMIT changed();
+    });
 }
 
 void Brightness::refresh()
@@ -282,7 +312,7 @@ QStringList Brightness::namesOf(const QList<Screen> &screens, const QList<NgScre
     // (all that are seen, also one whose brightness cannot be set: two of the same are told apart here as on the page "Screens")
     QList<NgScreenNames::Screen> all = seen;
     for (NgScreenNames::Screen &one : all) {
-        one.internal = one.plug.startsWith("eDP"_L1) || one.plug.startsWith("LVDS"_L1) || one.plug.startsWith("DSI"_L1);
+        one.internal = one.internal || one.plug.startsWith("eDP"_L1) || one.plug.startsWith("LVDS"_L1) || one.plug.startsWith("DSI"_L1);
     }
     QList<qsizetype> places;
     for (const Screen &screen : screens) {
@@ -306,9 +336,16 @@ QStringList Brightness::namesOf(const QList<Screen> &screens, const QList<NgScre
 QVariantList Brightness::screens() const
 {
     QList<NgScreenNames::Screen> seen;
-    const auto shown = QGuiApplication::screens();
-    for (const QScreen *screen : shown) {
-        seen.append({.plug = screen->name(), .vendor = screen->manufacturer(), .model = screen->model(), .millimetres = screen->physicalSize().toSize()});
+    const auto plugged = m_config ? m_config->connectedOutputs() : KScreen::OutputList();
+    for (const auto &output : plugged) {
+        seen.append({.plug = output->name(), .vendor = output->vendor(), .model = output->model(), .millimetres = output->sizeMm(), .internal = output->type() == KScreen::Output::Panel});
+    }
+    if (seen.isEmpty()) {
+        // (not known yet, or nobody says it)
+        const auto shown = QGuiApplication::screens();
+        for (const QScreen *screen : shown) {
+            seen.append({.plug = screen->name(), .vendor = screen->manufacturer(), .model = screen->model(), .millimetres = screen->physicalSize().toSize()});
+        }
     }
     QList<Screen> usable;
     std::copy_if(m_screens.cbegin(), m_screens.cend(), std::back_inserter(usable), [](const Screen &screen) {
