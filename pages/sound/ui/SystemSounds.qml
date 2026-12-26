@@ -8,6 +8,7 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
+import org.kde.plasma.private.volume
 
 Card {
     id: card
@@ -47,6 +48,20 @@ Card {
         visible: card.its.on && card.its.themes.length === 0
         text: card.page.t("No sounds are installed: nothing is heard.", "Non ci sono suoni installati: non si sente niente.")
     }
+    Repeater {
+        model: PulseObjectFilterModel {
+            filters: [ { role: "Name", value: "sink-input-by-media-role:event" } ]
+            sourceModel: StreamRestoreModel {}
+        }
+        delegate: AppVolume {
+            // (also with the sounds off: some programs have sounds of their own for this)
+            required property var model
+            page: card.page
+            icon: "preferences-desktop-notification-bell"
+            name: card.page.t("Notifications", "Notifiche")
+            target: model.PulseObject
+        }
+    }
     RowLayout {
         visible: card.its.on && card.its.themes.length > 0
         spacing: 12
@@ -59,16 +74,9 @@ Card {
             onClicked: card.its.tryIt()
         }
         Hint {
+            visible: text.length > 0
             text: card.its.trial === "silent" ? card.page.t("It could not be played.", "Non si è potuto far sentire.")
-                : card.its.trial === "late" ? card.page.t("The sound of the computer does not answer yet.", "L'audio del computer non risponde ancora.")
-                : card.page.t("How loud: “Notifications”, among the volumes above.", "Quanto forte: «Notifiche», fra i volumi qui sopra.")
+                : card.its.trial === "late" ? card.page.t("The sound of the computer does not answer yet.", "L'audio del computer non risponde ancora.") : ""
         }
-    }
-    Divider {}
-    LinkRow {
-        steady: true
-        hint: card.page.t("Install other sounds", "Installa altri suoni")
-        text: card.page.t("System sound themes", "Temi dei suoni di sistema")
-        onClicked: kcm.openPage("kcm_soundtheme")
     }
 }
