@@ -34,14 +34,16 @@ Card {
                 readonly property bool which: how === "only"
                 // the one that is left on
                 readonly property string stays: which ? card.only : how.slice(5)
+                readonly property var its: stays ? card.page.screenOf(stays) : ({})
                 around: card.page
                 ratio: Math.min(0.46, 88 / Math.max(1, width))
                 text: how === "beside" ? card.page.t("Side by side", "Affiancati") : how === "same" ? card.page.t("The same on all", "Uguali")
-                    : stays && card.page.screenOf(stays).internal ? card.page.t("Only the built-in", "Solo l'integrato")
-                    : stays ? card.page.t("Only %1", "Solo %1").arg(card.page.titleOf(card.page.screenOf(stays))) : card.page.t("Only one", "Solo uno")
+                    : its.internal ? card.page.t("Only the built-in", "Solo l'integrato")
+                    : stays ? card.page.t("Only %1", "Solo %1").arg(its.plain ?? "") : card.page.t("Only one", "Solo uno")
                 note: how === "beside" ? card.page.t("More room", "Più spazio") : how === "same" ? card.page.t("The same picture", "La stessa immagine")
                     : which && !stays ? card.page.t("Choose which", "Scegli quale")
-                    : card.standing.length === 2 ? card.page.t("The other goes off", "L'altro si spegne") : card.page.t("The others go off", "Gli altri si spengono")
+                    // (what tells two of the same apart comes first, in a line of its own: the end of a long name would be cut)
+                    : (its.apart ? its.apart + " · " : "") + (card.standing.length === 2 ? card.page.t("The other goes off", "L'altro si spegne") : card.page.t("The others go off", "Gli altri si spengono"))
                 chosen: which ? card.only.length > 0 : kcm.use === how
                 open: which && card.open
                 Accessible.description: note + (open ? ". " + card.page.t("Open below", "Aperto qui sotto") : "")
