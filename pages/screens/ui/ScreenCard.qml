@@ -118,7 +118,12 @@ Card {
                     text: per + "%"
                     note: [card.page.t("Small", "Piccole"), card.page.t("Medium", "Comode"), card.page.t("Large", "Grandi"), card.page.t("Larger", "Più grandi"), card.page.t("Largest", "Enormi")][index]
                     chosen: card.its.scale === per
-                    onClicked: if (!chosen) kcm.set(card.its.name, "scale", per)
+                    onClicked: {
+                        anySize.forget();
+                        if (!chosen) {
+                            kcm.set(card.its.name, "scale", per);
+                        }
+                    }
                     SizeSample { anchors.fill: parent; dark: card.page.look.dark; size: parent.parent.parent.per ?? 100 }
                 }
             }
@@ -156,6 +161,13 @@ Card {
                 percent: asked >= 0 && whom === card.its.name ? asked : card.its.scale ?? 100
                 onMoved: percent => { whom = card.its.name; asked = percent; if (!dragging) calm.restart(); }
                 onDraggingChanged: if (!dragging && asked >= 0) calm.restart()
+                // (one has chosen otherwise before it was asked for)
+                function forget() {
+                    if (whom === card.its.name) {
+                        calm.stop();
+                        asked = -1;
+                    }
+                }
                 Timer {
                     id: calm
                     interval: 500
