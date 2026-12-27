@@ -93,10 +93,10 @@ pages themselves are KDE's own settings modules; Settings NG decides where each 
 - **Screens**: drawn to scale and called by a plain name ("Dell 27-inch"), dragged where they stand on the desk or moved with
   Shift and the arrows; side by side, all the same, or only one, chosen by its picture; for the chosen screen the brightness,
   the size of texts and windows, the resolution, which way up it stands, how smooth it is and HDR; colour profiles, games,
-  television settings and the rest are folded below. Every change acts at once and can be undone. One that could leave you
-  without a picture asks "Can you see well like this?" and goes back by itself after 15 seconds, also if a screen is unplugged
-  meanwhile, or if the program is closed or stops working: a small program of its own (`ng-settings-screens-guard`) sees to it.
-  See `pages/screens/`.
+  television settings and the rest are folded below. Every change acts at once and can be undone while the page is
+  open, until a screen is plugged in or unplugged or something else changes them. One that could leave you without a picture asks
+  "Can you see well like this?" and goes back by itself after 15 seconds, also if a screen is unplugged meanwhile, or if the
+  program is closed or stops working: a small program of its own (`ng-settings-screens-guard`) sees to it. See `pages/screens/`.
 - **Devices & volumes**: where the sound goes, what hears you, how loud each app is, and the system sounds: whether there
   are any, which ones, and a button to hear them. Plugs, profiles, left and right and a test are folded under each device; an
   app can be moved to another one from its line. The names of the devices stay on KDE's page, listed as "Advanced audio"; new
