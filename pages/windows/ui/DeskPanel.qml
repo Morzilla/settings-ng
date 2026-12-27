@@ -40,6 +40,14 @@ Rectangle {
         field.touched = !kcm.renameDesktop(its.id, field.text);
         return !field.touched;
     }
+    // before going to another: a name that was not taken stays here, and one with it
+    function leave() {
+        if (save()) {
+            return true;
+        }
+        field.forceActiveFocus();
+        return false;
+    }
     function forget() {
         field.touched = false;
         field.owner = picked;

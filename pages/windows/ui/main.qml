@@ -349,7 +349,7 @@ NgPage {
                     rows: kcm.rows
                     picked: root.opened
                     locked: desks.fixed || root.gone
-                    onAsked: id => { root.opened = id; if (id.length > 0) Qt.callLater(panel.start); }
+                    onAsked: id => { if (!panel.leave()) return; root.opened = id; if (id.length > 0) Qt.callLater(panel.start); }
                 }
                 Item {
                     Layout.fillWidth: true
@@ -405,7 +405,7 @@ NgPage {
                     enabled: kcm.desktops.length < kcm.mostDesktops && !root.gone
                     Keys.onReturnPressed: click()
                     Keys.onEnterPressed: click()
-                    onClicked: { root.opened = ""; kcm.addDesktop(); }
+                    onClicked: { if (!panel.leave()) return; root.opened = ""; kcm.addDesktop(); }
                 }
                 Hint { color: root.look.hint; text: kcm.desktops.length >= kcm.mostDesktops ? root.t("%1 are the most there can be", "Più di %1 non ce ne stanno").arg(kcm.mostDesktops) : "" }
                 QQC2.Label { id: rowsWords; visible: desks.many; text: map.filled === 1 ? root.t("In one row", "Su una fila") : root.t("In %1 rows", "Su %1 file").arg(map.filled) }
