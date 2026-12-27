@@ -6,6 +6,7 @@
 
 #include "checks.h"
 
+#include <KPluginMetaData>
 #include <KQuickConfigModule>
 
 #include <QDateTime>
@@ -26,7 +27,7 @@ class NgControl : public KQuickConfigModule
     // (not valid until the first answers have come)
     Q_PROPERTY(QDateTime checkedAt READ checkedAt NOTIFY checkedAtChanged)
     // the pages there are, by id: "name" and "icon"
-    Q_PROPERTY(QVariantMap pages READ pages CONSTANT)
+    Q_PROPERTY(QVariantMap pages READ pages NOTIFY pagesChanged)
     Q_PROPERTY(bool canShowSpace READ canShowSpace CONSTANT)
     // the history: "off", "starting", "on", or "unavailable" (its service is not installed, or there is no systemd)
     Q_PROPERTY(QString history READ history NOTIFY historyChanged)
@@ -73,6 +74,7 @@ public:
     Q_INVOKABLE void undo(qlonglong id, bool force);
 
 Q_SIGNALS:
+    void pagesChanged();
     void factsChanged();
     void ignoredChanged();
     void checkedAtChanged();
@@ -86,6 +88,7 @@ public Q_SLOTS:
     void loadEntries();
 
 private:
+    void namePages();
     QString unitFile() const;
     void setHistory(const QString &state, bool failed = false);
     void serviceAppeared();
@@ -96,6 +99,7 @@ private:
     QDateTime m_checkedAt;
     bool m_checking = false;
     bool m_checkAgain = false;
+    QList<KPluginMetaData> m_plugins;
     QVariantMap m_pages;
     QString m_history;
     bool m_historyFailed = false;

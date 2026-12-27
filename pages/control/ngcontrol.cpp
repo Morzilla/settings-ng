@@ -59,14 +59,13 @@ NgControl::NgControl(QObject *parent, const KPluginMetaData &data)
 {
     setButtons(NoAdditionalButton);
     // (the same pages as the program itself lists)
-    const QList<KPluginMetaData> plugins = findKCMsMetaData(SystemSettings);
-    for (const KPluginMetaData &plugin : plugins) {
-        if (plugin.isHidden()) {
-            continue;
-        }
-        const QString name = NgCategories::nameOf(plugin.pluginId(), ComputerParts::self()->has());
-        m_pages.insert(plugin.pluginId(), QVariantMap{{u"name"_s, name.isEmpty() ? plugin.name() : name}, {u"icon"_s, plugin.iconName()}});
-    }
+    m_plugins = findKCMsMetaData(SystemSettings);
+    m_plugins.removeIf([](const KPluginMetaData &plugin) {
+        return plugin.isHidden();
+    });
+    namePages();
+    // (a touchpad that is plugged in, or the answers that come after the first look)
+    connect(ComputerParts::self(), &ComputerParts::changed, this, &NgControl::namePages);
 
     m_starting.setSingleShot(true);
     m_starting.setInterval(8000);
@@ -105,6 +104,21 @@ NgControl::NgControl(QObject *parent, const KPluginMetaData &data)
         NgHistory::forgetOldEntries(NgHistory::defaultFolder());
     }
     check();
+}
+
+void NgControl::namePages()
+{
+    const NgCategories::Has has = ComputerParts::self()->has();
+    QVariantMap pages;
+    for (const KPluginMetaData &plugin : std::as_const(m_plugins)) {
+        const QString name = NgCategories::nameOf(plugin.pluginId(), has);
+        const QString icon = NgCategories::iconOf(plugin.pluginId(), has);
+        pages.insert(plugin.pluginId(), QVariantMap{{u"name"_s, name.isEmpty() ? plugin.name() : name}, {u"icon"_s, icon.isEmpty() ? plugin.iconName() : icon}});
+    }
+    if (pages != m_pages) {
+        m_pages = pages;
+        Q_EMIT pagesChanged();
+    }
 }
 
 QVariantMap NgControl::facts() const
