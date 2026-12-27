@@ -32,22 +32,40 @@ Card {
     function setSource(value) {
         // (a file is asked for first: a profile that is not there does nothing)
         if (value === 1 && profile.length === 0) {
-            picker.open();
+            choose();
         } else {
             kcm.set(its.name, hdr ? "hdrSource" : "source", value);
         }
+    }
+
+    // (one takes one's time to choose: the page may show another screen by then, or HDR may be on)
+    function choose() {
+        picker.whom = its.name;
+        picker.uuid = its.uuid;
+        picker.wide = hdr;
+        picker.open();
     }
 
     component Title: QQC2.Label { Layout.fillWidth: true; Layout.topMargin: 4; font.weight: Font.DemiBold; wrapMode: Text.Wrap }
 
     FileDialog {
         id: picker
+        // whose profile it is, and which of its two
+        property string whom
+        property string uuid
+        property bool wide
+        // (another one may be on that plug now)
+        readonly property bool there: kcm.screens.some(one => one.name === whom && one.uuid === uuid)
+        onThereChanged: if (!there) close()
         title: card.page.t("Choose a colour profile", "Scegli un profilo colore")
         currentFolder: StandardPaths.standardLocations(StandardPaths.HomeLocation)[0]
         nameFilters: [card.page.t("Colour profiles (*.icc *.icm)", "Profili colore (*.icc *.icm)")]
         onAccepted: {
-            kcm.set(card.its.name, card.hdr ? "hdrIcc" : "icc", decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, "")));
-            kcm.set(card.its.name, card.hdr ? "hdrSource" : "source", 1);
+            if (!there) {
+                return;
+            }
+            kcm.set(whom, wide ? "hdrIcc" : "icc", decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, "")));
+            kcm.set(whom, wide ? "hdrSource" : "source", 1);
         }
     }
 
@@ -94,7 +112,7 @@ Card {
             visible: card.source === 1 && ((card.hdr ? card.can.hdrIcc : card.can.icc) ?? false)
             hint: card.profile.length > 0 ? card.profile : card.page.t("No file chosen", "Nessun file scelto")
             text: card.page.t("Change file…", "Cambia file…")
-            onClicked: picker.open()
+            onClicked: card.choose()
         }
         Chips {
             visible: card.can.icc ?? false

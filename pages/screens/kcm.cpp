@@ -354,6 +354,7 @@ QVariantMap KCMKScreen::describe(int row) const
     }
     return {
         {u"name"_s, output->name()},
+        {u"uuid"_s, output->uuid()},
         {u"number"_s, get(OutputModel::NumberByConnectorRole)},
         {u"model"_s, NgScreenNames::modelOf(modelName, vendor)},
         {u"plug"_s, plug.kind},
