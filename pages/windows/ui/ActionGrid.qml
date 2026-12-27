@@ -18,6 +18,8 @@ GridLayout {
     property var options: []
     property string value
     property bool locked
+    // there are others beside the one shown: choosing it leaves it alone
+    property bool crowded
     signal picked(string id)
     readonly property int current: options.findIndex(one => one.id === value)
     property Item holder
@@ -64,7 +66,7 @@ GridLayout {
             Keys.onUpPressed: go(-grid.columns)
             Keys.onReturnPressed: click()
             Keys.onEnterPressed: click()
-            onClicked: if (!chosen) grid.picked(its.id)
+            onClicked: if (!chosen || grid.crowded) grid.picked(its.id)
 
             background: Rectangle {
                 radius: 10

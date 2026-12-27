@@ -486,6 +486,7 @@ NgPage {
                         name: root.places[root.place] ?? ""
                         value: edges.its.action ?? "none"
                         locked: edges.its.locked === true
+                        crowded: (edges.its.others ?? 0) > 0
                         options: {
                             const known = kcm.actions;
                             const ids = root.offered.filter(id => known.some(one => one.id === id));
