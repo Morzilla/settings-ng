@@ -63,7 +63,15 @@ Rectangle {
         }
     }
     onPickedChanged: { save(); forget(); }
-    onNameChanged: if (!field.touched) field.text = name
+    onNameChanged: {
+        // (KWin did not answer, and had taken it all the same: it is not one to try again, least of all after its undo)
+        const typed = field.text.trim().replace(/\s+/g, " ");
+        if (field.touched && field.owner === picked && (typed === name || typed.length === 0)) {
+            forget();
+        } else if (!field.touched) {
+            field.text = name;
+        }
+    }
 
     visible: at >= 0
     implicitHeight: inner.implicitHeight + 24
