@@ -18,5 +18,4 @@ Rectangle {
     color: "transparent"
     border.width: 2
     border.color: look.dark ? look.accent : Qt.alpha(look.text, 0.75)
-    Look { id: look; around: ring }
 }

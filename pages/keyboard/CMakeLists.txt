@@ -10,7 +10,7 @@ kcmutils_add_qml_kcm(kcm_ngkeyboard SOURCES ngkeyboard.cpp ngkeyboard.h keyrules
     layouts.cpp layouts.h keymap.cpp keymap.h)
 ng_use_common_qml(kcm_ngkeyboard)
 # (the button that does something, as on the page "Look"; one value out of a few and the keys drawn, as on "Screen lock")
-ng_borrow_qml(kcm_ngkeyboard ${CMAKE_SOURCE_DIR}/pages/look/ui MainButton.qml Tones.qml)
+ng_borrow_qml(kcm_ngkeyboard ${CMAKE_SOURCE_DIR}/pages/look/ui MainButton.qml)
 ng_borrow_qml(kcm_ngkeyboard ${CMAKE_SOURCE_DIR}/pages/lock/ui Chips.qml KeyCaps.qml)
 target_link_libraries(kcm_ngkeyboard PRIVATE Qt::Quick Qt::DBus KF6::ConfigCore KF6::CoreAddons KF6::KCMUtilsQuick PkgConfig::XkbCommon)
 

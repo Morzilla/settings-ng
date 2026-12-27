@@ -26,7 +26,7 @@ OneOfMany {
     Keys.onReturnPressed: click()
     Keys.onEnterPressed: click()
 
-    Tones { id: look; around: row.page }
+    readonly property var look: row.page.look
 
     background: Rectangle {
         radius: 10

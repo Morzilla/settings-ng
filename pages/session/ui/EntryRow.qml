@@ -69,7 +69,7 @@ Item {
     implicitWidth: 200
     implicitHeight: all.implicitHeight
 
-    Tones { id: look; around: row.page }
+    readonly property var look: row.page.look
 
     Rectangle {
         visible: row.open && row.opens

@@ -7,7 +7,7 @@ include(${CMAKE_SOURCE_DIR}/pages/common/NgCommon.cmake)
 kcmutils_add_qml_kcm(kcm_ngnight SOURCES ngnight.cpp ngnight.h kwinlight.cpp kwinlight.h nightrules.cpp nightrules.h trial.cpp trial.h)
 ng_use_common_qml(kcm_ngnight)
 # (a choice among pictures, as on the page "Look")
-ng_borrow_qml(kcm_ngnight ${CMAKE_SOURCE_DIR}/pages/look/ui Choice.qml Tones.qml)
+ng_borrow_qml(kcm_ngnight ${CMAKE_SOURCE_DIR}/pages/look/ui Choice.qml)
 target_link_libraries(kcm_ngnight PRIVATE Qt::Quick Qt::DBus KF6::ConfigCore KF6::CoreAddons KF6::KCMUtilsQuick KNightTime)
 
 if(BUILD_TESTING)

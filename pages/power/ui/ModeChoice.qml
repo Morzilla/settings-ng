@@ -54,7 +54,7 @@ OneOfMany {
             spacing: 6
             Tile { size: 32; icon: choice.glyph; tint: choice.tint; lit: !choice.barred }
             Item { Layout.fillWidth: true }
-            QQC2.BusyIndicator { visible: choice.busy; running: visible; implicitWidth: 18; implicitHeight: 18 }
+            Busy { turning: choice.busy; size: 18 }
             Kirigami.Icon {
                 visible: choice.chosen && !choice.busy
                 implicitWidth: 18

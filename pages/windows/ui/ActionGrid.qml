@@ -29,7 +29,7 @@ GridLayout {
     uniformCellWidths: true
     Accessible.role: Accessible.Grouping
     Accessible.name: name
-    Tones { id: look; around: grid.page }
+    readonly property var look: grid.page.look
 
     Repeater {
         id: all

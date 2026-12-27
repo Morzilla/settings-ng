@@ -6,7 +6,6 @@ include(${CMAKE_SOURCE_DIR}/pages/common/NgCommon.cmake)
 kcmutils_add_qml_kcm(kcm_ngapps SOURCES ngapps.cpp ngapps.h uses.cpp uses.h associations.cpp associations.h)
 ng_use_common_qml(kcm_ngapps)
 # (the accent for what marks a choice, as on the page "Look")
-ng_borrow_qml(kcm_ngapps ${CMAKE_SOURCE_DIR}/pages/look/ui Tones.qml)
 target_link_libraries(kcm_ngapps PRIVATE ng_history Qt::Quick KF6::ConfigCore KF6::CoreAddons KF6::KCMUtilsQuick KF6::Service)
 
 if(BUILD_TESTING)

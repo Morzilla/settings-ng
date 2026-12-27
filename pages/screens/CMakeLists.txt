@@ -20,7 +20,7 @@ target_sources(kcm_ngscreens PRIVATE
 ng_use_common_qml(kcm_ngscreens)
 ng_use_screen_names(kcm_ngscreens)
 # (a choice among pictures as on the page "Look"; the chips of the page "Screen lock")
-ng_borrow_qml(kcm_ngscreens ${CMAKE_SOURCE_DIR}/pages/look/ui Choice.qml Tones.qml)
+ng_borrow_qml(kcm_ngscreens ${CMAKE_SOURCE_DIR}/pages/look/ui Choice.qml)
 ng_borrow_qml(kcm_ngscreens ${CMAKE_SOURCE_DIR}/pages/lock/ui Chips.qml)
 # (the thick sliders of the home)
 ng_borrow_qml(kcm_ngscreens ${CMAKE_SOURCE_DIR}/home/ui ThickSlider.qml HomeLook.qml Glow.qml FocusRing.qml)

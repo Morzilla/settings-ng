@@ -12,5 +12,4 @@ Rectangle {
     Layout.fillWidth: true
     implicitHeight: 1
     color: look.veil
-    Look { id: look; around: line }
 }

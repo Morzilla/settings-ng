@@ -30,7 +30,7 @@ OneOfMany {
     Keys.onReturnPressed: click()
     Keys.onEnterPressed: click()
 
-    Tones { id: look; around: source.around }
+    readonly property var look: source.around.look
 
     background: Rectangle {
         radius: 12

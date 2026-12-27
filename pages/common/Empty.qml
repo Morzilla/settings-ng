@@ -21,7 +21,6 @@ ColumnLayout {
     Layout.bottomMargin: 14
     spacing: 8
 
-    Look { id: look; around: empty }
     Rectangle {
         Layout.alignment: Qt.AlignHCenter
         implicitWidth: 54
@@ -37,7 +36,7 @@ ColumnLayout {
             isMask: true
             color: look.hint
         }
-        QQC2.BusyIndicator { anchors.centerIn: parent; width: 32; height: 32; visible: empty.busy; running: visible }
+        Busy { anchors.centerIn: parent; turning: empty.busy; size: 32 }
     }
     QQC2.Label {
         Layout.fillWidth: true

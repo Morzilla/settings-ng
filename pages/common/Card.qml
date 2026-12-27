@@ -27,7 +27,6 @@ Rectangle {
     Accessible.role: Accessible.Grouping
     Accessible.name: title
 
-    Look { id: look; around: card }
 
     ColumnLayout {
         id: inner

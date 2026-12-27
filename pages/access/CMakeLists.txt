@@ -8,7 +8,7 @@ kcmutils_add_qml_kcm(kcm_ngaccess SOURCES ngaccess.cpp ngaccess.h ${access_logic
 ng_use_common_qml(kcm_ngaccess)
 ng_use_computer_parts(kcm_ngaccess)
 # (a choice among pictures as on the page "Look"; the chips and the keys of the page "Screen lock")
-ng_borrow_qml(kcm_ngaccess ${CMAKE_SOURCE_DIR}/pages/look/ui Choice.qml Tones.qml)
+ng_borrow_qml(kcm_ngaccess ${CMAKE_SOURCE_DIR}/pages/look/ui Choice.qml)
 ng_borrow_qml(kcm_ngaccess ${CMAKE_SOURCE_DIR}/pages/lock/ui Chips.qml KeyCaps.qml)
 target_compile_definitions(kcm_ngaccess PRIVATE NG_LIBEXECDIR="${KDE_INSTALL_FULL_LIBEXECDIR}")
 target_link_libraries(kcm_ngaccess PRIVATE Qt::Quick Qt::DBus KF6::ConfigCore KF6::CoreAddons KF6::KCMUtilsQuick)

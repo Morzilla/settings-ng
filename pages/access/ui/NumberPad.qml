@@ -63,5 +63,5 @@ GridLayout {
         Hint { color: pad.page.look.hint; text: pad.page.t("Which button the 5 presses: “/” the left one, “*” the middle one, “-” the right one.", "Quale tasto del mouse preme il 5: «/» il sinistro, «*» il centrale, «-» il destro.") }
         Hint { color: pad.page.look.hint; text: pad.page.t("It takes a keyboard with the number pad.", "Serve una tastiera con il tastierino numerico.") }
     }
-    Tones { id: look; around: pad.page }
+    readonly property var look: pad.page.look
 }

@@ -48,7 +48,6 @@ RowLayout {
     Layout.fillWidth: true
     spacing: 12
 
-    Look { id: look; around: row }
     Tile { visible: row.icon.length > 0; size: row.tileSize; icon: row.icon; tint: row.tint; lit: row.on }
     ColumnLayout {
         Layout.fillWidth: true
@@ -65,11 +64,7 @@ RowLayout {
         }
         Hint { visible: text.length > 0; text: row.hint; color: row.hintColor; font: row.hintFont }
     }
-    QQC2.BusyIndicator {
-        visible: row.busy
-        implicitWidth: 22
-        implicitHeight: 22
-    }
+    Busy { turning: row.busy }
     QQC2.Switch {
         id: control
         Layout.minimumHeight: row.roomy ? 36 : -1

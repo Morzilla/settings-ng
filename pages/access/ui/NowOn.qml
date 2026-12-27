@@ -54,7 +54,7 @@ Card {
         }
     }
 
-    Tones { id: look; around: strip.page }
+    readonly property var look: strip.page.look
 
     RowLayout {
         Layout.fillWidth: true

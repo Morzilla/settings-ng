@@ -9,7 +9,6 @@ import QtQuick
 Rectangle {
     id: screen
     required property Item around
-    readonly property alias look: look
     // a sixtieth of its height
     readonly property real unit: height / 60
     // the panel at the foot
@@ -23,7 +22,7 @@ Rectangle {
         GradientStop { position: 0; color: Qt.alpha(look.edge, look.dark ? 0.34 : 0.26) }
         GradientStop { position: 1; color: Qt.alpha(look.edge, look.dark ? 0.12 : 0.10) }
     }
-    Tones { id: look; around: screen.around }
+    readonly property var look: screen.around.look
 
     Rectangle {
         visible: screen.panel

@@ -30,7 +30,7 @@ Item {
     property Item asker
     implicitHeight: visible ? box.implicitHeight + 2 * Kirigami.Units.largeSpacing : 0
 
-    Tones { id: look; around: ask.page }
+    readonly property var look: ask.page.look
 
     onUntilChanged: seconds = until > 0 ? Math.max(0, (until - Date.now()) / 1000) : 15
     onVisibleChanged: {

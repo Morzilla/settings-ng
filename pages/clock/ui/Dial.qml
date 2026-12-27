@@ -15,7 +15,7 @@ Item {
     implicitHeight: 132
     Accessible.ignored: true
 
-    Tones { id: tones; around: dial.page }
+    readonly property var tones: dial.page.look
 
     Rectangle {
         anchors.fill: parent

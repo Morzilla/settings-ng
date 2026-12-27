@@ -81,7 +81,6 @@ Rectangle {
     border.color: question || failed || outcome.length > 0 ? look.cardEdge : "transparent"
     opacity: gone && !failed && !known ? 0.6 : 1
 
-    Look { id: look; around: row }
 
     ColumnLayout {
         id: column
@@ -118,7 +117,7 @@ Rectangle {
                         : row.kind.en.length > 0 ? row.t(row.kind.en, row.kind.it) : row.named ? "" : row.t("Without a name", "Senza nome")
                 }
             }
-            QQC2.BusyIndicator { visible: row.pairing && !row.question; implicitWidth: 22; implicitHeight: 22 }
+            Busy { turning: row.pairing && !row.question; size: 22 }
             QQC2.Button {
                 id: doIt
                 visible: row.added || !row.known

@@ -72,7 +72,7 @@ Item {
         return false;
     }
 
-    Tones { id: look; around: desk.page }
+    readonly property var look: desk.page.look
 
     // where it would go
     Rectangle {
