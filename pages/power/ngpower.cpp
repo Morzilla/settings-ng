@@ -283,9 +283,11 @@ void NgPower::finish(const Round &round)
     if (silent && m_silences <= 5) {
         QTimer::singleShot(3000, this, &NgPower::later);
     }
+    // (of the lid UPower speaks by itself, whatever its devices do)
+    const QVariant lid = round.upower.value(u"LidIsPresent"_s);
     picture.powerKnown = picture.powerKnown && round.enumerated && !silent;
     picture.portable = picture.powerKnown ? !picture.battery.isEmpty() : m_ready ? m_now.portable : ComputerParts::self()->battery();
-    picture.can.insert(u"lid"_s, picture.powerKnown ? round.upower.value(u"LidIsPresent"_s).toBool() : m_now.can.value(u"lid"_s, true).toBool());
+    picture.can.insert(u"lid"_s, lid.isValid() ? lid.toBool() : m_now.can.value(u"lid"_s, true).toBool());
     readSettings(picture);
     picture.modes[u"now"_s] = Reloader::self()->modeToShow(picture.modes.value(u"now"_s).toString());
 
