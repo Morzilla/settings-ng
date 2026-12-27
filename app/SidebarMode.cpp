@@ -134,6 +134,7 @@ public:
     int activeCategoryRow = -1;
     int activeSubCategoryRow = -1;
     int activeSearchRow = -1;
+    bool openedFromSearch = false; // (its row there may be missing for a while)
     qreal headerHeight = 0;
     bool actionMenuVisible = false;
     bool m_defaultsIndicatorsVisible = false;
@@ -205,7 +206,7 @@ void SidebarMode::followActiveRow()
         d->activeCategoryRow = row;
         Q_EMIT activeCategoryRowChanged();
     }
-    if (d->activeSearchRow >= 0) {
+    if (d->openedFromSearch) {
         const int found = d->searchModel->mapFromSource(d->flatModel->mapFromSource(d->model->indexForItem(item))).row();
         if (found != d->activeSearchRow) {
             d->activeSearchRow = found;
@@ -392,6 +393,7 @@ void SidebarMode::loadModule(const QModelIndex &activeModule, const QStringList 
 
     d->moduleView->loadModule(activeModule, args);
 
+    d->openedFromSearch = false;
     if (activeModule.model() == d->categorizedModel) {
         const int newCategoryRow = activeModule.row();
 
@@ -437,6 +439,7 @@ void SidebarMode::loadModule(const QModelIndex &activeModule, const QStringList 
             Q_EMIT activeSubCategoryRowChanged();
         }
 
+        d->openedFromSearch = true;
         d->activeSearchRow = activeModule.row();
         Q_EMIT activeSearchRowChanged();
 
