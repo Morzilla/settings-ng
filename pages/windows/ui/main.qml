@@ -97,12 +97,16 @@ NgPage {
 
     // --- the keys
 
-    // (the arrows of the same keys are drawn together)
+    // (the arrows of the same keys are drawn together, and those of other keys below them)
     function joined(lists) {
-        const real = lists.filter(one => (one ?? []).length > 0);
-        const start = real[0]?.slice(0, -1) ?? [];
-        const same = real.filter(one => one.length === start.length + 1 && start.every((key, at) => one[at] === key));
-        return real.length > 0 ? [...start, same.map(one => one[one.length - 1]).join(" ")] : [];
+        const sets = [];
+        for (const one of lists.filter(one => (one ?? []).length > 0)) {
+            const start = one.slice(0, -1);
+            const end = one[one.length - 1];
+            const same = sets.find(set => set.start.join() === start.join());
+            same ? same.ends.push(end) : sets.push({ start: start, ends: [end] });
+        }
+        return sets.map(set => [...set.start, set.ends.join(" ")]);
     }
     readonly property var walkKeys: joined([...(map.columns > 1 ? [kcm.keys.left, kcm.keys.right] : []), ...(map.filled > 1 ? [kcm.keys.up, kcm.keys.down] : [])])
 
@@ -389,7 +393,7 @@ NgPage {
                             font: Kirigami.Theme.defaultFont
                             text: root.gone ? root.t("They cannot be changed until KWin answers.", "Non si possono cambiare finché KWin non risponde.") : desks.many ? root.t("Press one to change its name or remove it.", "Premine una per cambiarle nome o toglierla.") : root.t("Press it to change its name.", "Premila per cambiarle nome.")
                         }
-                        KeyLine { visible: desks.many && names.length > 0; Layout.topMargin: 8; page: root; names: root.walkKeys; text: root.t("Go from one to the next", "Passi dall'una all'altra") }
+                        KeyLine { visible: desks.many && sets.length > 0; Layout.topMargin: 8; page: root; sets: root.walkKeys; text: root.t("Go from one to the next", "Passi dall'una all'altra") }
                         KeyLine { visible: desks.many && names.length > 0; Layout.topMargin: 4; page: root; names: root.listed("grid")?.on !== false ? kcm.keys.grid ?? [] : []; text: root.t("See them all, and drag them into the order you like", "Le vedi tutte, e le trascini nell'ordine che vuoi") }
                     }
                 }
