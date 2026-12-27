@@ -182,6 +182,8 @@ public Q_SLOTS:
     void resizeEvent(QResizeEvent *event) override;
 
 private:
+    // Settings NG: the end of what makeRoom() began, for the window
+    void letPaint();
     bool resolveChanges(KCModule *currentProxy);
     void addModule(MenuItem *item, const QStringList &args);
     void moduleSave(KCModule *module);

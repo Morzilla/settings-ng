@@ -246,6 +246,8 @@ void ModuleView::cover(const QString &title)
     d->mStandIn->show();
     d->mStandIn->raise();
     d->mBody->hide();
+    // (one page may be made and not yet shown when another is asked for: that one's name has to be painted now)
+    letPaint();
 }
 
 void ModuleView::makeRoom()
@@ -263,6 +265,11 @@ void ModuleView::uncover()
     // (a Qt Quick page has drawn itself as it was shown: it and the stand-in change places in one frame)
     d->mBody->show();
     d->mStandIn->hide();
+    letPaint();
+}
+
+void ModuleView::letPaint()
+{
     if (QWidget *held = std::exchange(d->mHeld, QPointer<QWidget>())) {
         held->removeEventFilter(this);
         if (std::exchange(d->mUpdateHeld, false)) {
@@ -792,6 +799,12 @@ bool ModuleView::eventFilter(QObject *watched, QEvent *event)
     if (d->mHeld && watched == d->mHeld && event->type() == QEvent::UpdateRequest) {
         d->mUpdateHeld = true;
         return true;
+    }
+    if (d->mHeld && watched == d->mHeld && event->type() == QEvent::WindowBlocked) {
+        // (a page that asks something in a box as it is made, and waits for the answer: the window goes on living under it,
+        // with the stand-in alone: what there is of the page would be seen through it)
+        d->mBody->hide();
+        letPaint();
     }
     if ((event->type() == QEvent::Show || event->type() == QEvent::Hide) && d->mPageWidget->currentPage()) {
         QScrollArea *moduleScroll = qobject_cast<QScrollArea *>(d->mPageWidget->currentPage()->widget());
