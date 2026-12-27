@@ -20,14 +20,10 @@ target_sources(kcm_ngscreens PRIVATE
 ng_use_common_qml(kcm_ngscreens)
 ng_use_screen_names(kcm_ngscreens)
 # (a choice among pictures as on the page "Look"; the chips of the page "Screen lock")
-qt_add_resources(kcm_ngscreens "nglook_kcm_ngscreens" PREFIX "/kcm/kcm_ngscreens" BASE "${CMAKE_SOURCE_DIR}/pages/look/ui"
-    FILES "${CMAKE_SOURCE_DIR}/pages/look/ui/Choice.qml" "${CMAKE_SOURCE_DIR}/pages/look/ui/Tones.qml")
-qt_add_resources(kcm_ngscreens "nglock_kcm_ngscreens" PREFIX "/kcm/kcm_ngscreens" BASE "${CMAKE_SOURCE_DIR}/pages/lock/ui"
-    FILES "${CMAKE_SOURCE_DIR}/pages/lock/ui/Chips.qml")
+ng_borrow_qml(kcm_ngscreens ${CMAKE_SOURCE_DIR}/pages/look/ui Choice.qml Tones.qml)
+ng_borrow_qml(kcm_ngscreens ${CMAKE_SOURCE_DIR}/pages/lock/ui Chips.qml)
 # (the thick sliders of the home)
-qt_add_resources(kcm_ngscreens "nghome_kcm_ngscreens" PREFIX "/kcm/kcm_ngscreens" BASE "${CMAKE_SOURCE_DIR}/home/ui"
-    FILES "${CMAKE_SOURCE_DIR}/home/ui/ThickSlider.qml" "${CMAKE_SOURCE_DIR}/home/ui/HomeLook.qml" "${CMAKE_SOURCE_DIR}/home/ui/Glow.qml"
-    "${CMAKE_SOURCE_DIR}/home/ui/FocusRing.qml")
+ng_borrow_qml(kcm_ngscreens ${CMAKE_SOURCE_DIR}/home/ui ThickSlider.qml HomeLook.qml Glow.qml FocusRing.qml)
 target_compile_definitions(kcm_ngscreens PRIVATE NG_LIBEXECDIR="${KDE_INSTALL_FULL_LIBEXECDIR}")
 
 ecm_qt_declare_logging_category(kcm_ngscreens

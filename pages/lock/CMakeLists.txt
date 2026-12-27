@@ -11,8 +11,7 @@ kcmutils_add_qml_kcm(kcm_nglock SOURCES nglock.cpp nglock.h locksettings.cpp loc
     ${CMAKE_SOURCE_DIR}/pages/look/themes.cpp ${CMAKE_SOURCE_DIR}/pages/look/themes.h)
 ng_use_common_qml(kcm_nglock)
 # (the button that does something, as on the page "Look")
-qt_add_resources(kcm_nglock "nglook_kcm_nglock" PREFIX "/kcm/kcm_nglock" BASE "${CMAKE_SOURCE_DIR}/pages/look/ui"
-    FILES "${CMAKE_SOURCE_DIR}/pages/look/ui/MainButton.qml" "${CMAKE_SOURCE_DIR}/pages/look/ui/Tones.qml")
+ng_borrow_qml(kcm_nglock ${CMAKE_SOURCE_DIR}/pages/look/ui MainButton.qml Tones.qml)
 target_include_directories(kcm_nglock PRIVATE ${CMAKE_SOURCE_DIR}/pages/power ${CMAKE_SOURCE_DIR}/pages/look)
 target_link_libraries(kcm_nglock PRIVATE Qt::Quick Qt::DBus KF6::ConfigCore KF6::ConfigGui KF6::CoreAddons KF6::KCMUtilsQuick KF6::KirigamiPlatform KF6::Service)
 
