@@ -179,8 +179,13 @@ NgPage {
             Divider {}
             SwitchRow {
                 id: resume
-                // (a virtual machine, often: it never sleeps, and there is nothing to choose)
-                visible: kcm.power.sleeps !== false
+                // (a virtual machine, often: it never sleeps, and there is nothing to choose. But if it would wake up open one is
+                // told, for it may sleep another day; once seen it stays, or it would go away under the pointer)
+                property bool seen
+                readonly property bool wanted: kcm.ready && (kcm.power.sleeps !== false || root.set.resume === false)
+                onWantedChanged: if (wanted) seen = true
+                Component.onCompleted: if (wanted) seen = true
+                visible: seen
                 ring: true
                 text: root.t("Lock when it goes to sleep", "Blocca quando si sospende")
                 on: root.set.resume === true
@@ -189,7 +194,8 @@ NgPage {
                     : (on && root.asks ? root.t("When it wakes up it asks for the password.", "Al risveglio chiede la password.")
                        : on ? root.t("When it wakes up it is locked, but opens without a password.", "Al risveglio è bloccato, ma si riapre senza password.")
                             : root.t("It wakes up open: anyone gets in.", "Si risveglia aperto: chiunque entra."))
-                      + (kcm.power.known && !kcm.power.rests ? root.t(" Now it sleeps only if you ask it to.", " Adesso si sospende solo se glielo chiedi tu.") : "")
+                      + (kcm.power.sleeps === false ? root.t(" Now this computer cannot sleep.", " Adesso questo computer non può sospendersi.")
+                         : kcm.power.known && !kcm.power.rests ? root.t(" Now it sleeps only if you ask it to.", " Adesso si sospende solo se glielo chiedi tu.") : "")
                 onToggled: on => { kcm.set("resume", on ? 1 : 0); settle(); }
             }
             SwitchRow {
