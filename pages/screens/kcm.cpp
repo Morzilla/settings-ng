@@ -469,7 +469,7 @@ QVariantMap KCMKScreen::question() const
     if (!m_trial) {
         return {};
     }
-    return {{u"until"_s, m_trial->until}, {u"back"_s, m_trial->back}, {u"what"_s, m_trial->what}, {u"name"_s, m_trial->name}};
+    return {{u"until"_s, m_trial->until}, {u"seen"_s, m_trial->seen}, {u"back"_s, m_trial->back}, {u"what"_s, m_trial->what}, {u"name"_s, m_trial->name}};
 }
 
 QVariantMap KCMKScreen::undoable() const
@@ -793,6 +793,8 @@ void KCMKScreen::send()
         if (m_trial && !m_trial->applied) {
             // (there and back before it began)
             keepAll();
+        } else {
+            showTried(true);
         }
         m_settle.start(60);
         return;
@@ -805,6 +807,7 @@ void KCMKScreen::send()
         // (it knows of a change before it is made)
         const NgScreens::State more = NgScreens::difference(now, next, true);
         NgScreens::merge(m_trial->was, more, false);
+        showTried(false);
         m_trial->guard->write("was " + NgScreens::toJson(more) + '\n');
         if (!m_covered) {
             if (m_trial->until) {
@@ -855,6 +858,9 @@ void KCMKScreen::refused(const QString &error)
     if (m_trial && !m_trial->back && !m_trial->applied) {
         // (nothing has changed: there is nothing to keep, or to put back)
         keepAll();
+    } else {
+        // (what was tried before this one is still there)
+        showTried(true);
     }
     lookAgain();
 }
@@ -865,6 +871,7 @@ void KCMKScreen::sent(Step step)
     // what is on trial is one change, when it is kept
     if (m_trial) {
         m_trial->applied = true;
+        showTried(true);
         for (NgScreens::State *state : {&step.before, &step.after}) {
             for (auto it = state->begin(); it != state->end();) {
                 it->removeIf([](const auto &setting) {
@@ -1021,9 +1028,18 @@ void KCMKScreen::hear()
     }
 }
 
+void KCMKScreen::showTried(bool seen)
+{
+    if (m_trial && m_trial->seen != seen) {
+        m_trial->seen = seen;
+        Q_EMIT questionChanged();
+    }
+}
+
+// (not before the picture has changed: a "yes" to what one has not seen yet would leave no way back from a black screen)
 void KCMKScreen::keep()
 {
-    if (m_trial && m_trial->until && !m_trial->back && !m_sending) {
+    if (m_trial && m_trial->until && m_trial->seen && !m_trial->back) {
         keepAll();
     }
 }

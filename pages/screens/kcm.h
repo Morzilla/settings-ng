@@ -46,7 +46,8 @@ class KCMKScreen : public KQuickConfigModule
     Q_PROPERTY(QString use READ use NOTIFY screensChanged)
     Q_PROPERTY(bool tabletMode READ tabletMode NOTIFY screensChanged)
     Q_PROPERTY(bool lidClosed READ lidClosed NOTIFY screensChanged)
-    // the trial: { until (milliseconds; 0: not yet), back (it is going back), what, name }; empty: there is none
+    // the trial: { until (milliseconds; 0: not yet), seen (what is tried is on the screens, and can be kept), back (it is
+    // going back), what, name }; empty: there is none
     Q_PROPERTY(QVariantMap question READ question NOTIFY questionChanged)
     // { what, name, number, count }
     Q_PROPERTY(QVariantMap undoable READ undoable NOTIFY undoableChanged)
@@ -120,6 +121,7 @@ private:
         bool back = false;
         bool kept = false;
         bool applied = false; // something has changed already
+        bool seen = false; // nothing of it is still on its way to the screens
         bool told = false; // one has said no
         bool unplugged = false;
         std::unique_ptr<QProcess> guard;
@@ -159,6 +161,7 @@ private:
     void refused(const QString &error);
     void sent(Step step);
     void startTrial(const NgScreens::State &all, const NgScreens::State &was);
+    void showTried(bool seen);
     void keepAll();
     void giveBack();
     void hear();

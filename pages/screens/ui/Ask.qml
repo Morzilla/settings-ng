@@ -148,7 +148,8 @@ Item {
                         strong: true
                         text: ask.page.t("Yes, keep it", "Sì, tieni")
                         opacity: enabled ? 1 : 0.5
-                        enabled: ask.until > 0 && !ask.going
+                        // (what is asked about must be on the screens first)
+                        enabled: ask.until > 0 && (ask.question.seen ?? false) && !ask.going
                         onClicked: kcm.keep()
                     }
                 }
