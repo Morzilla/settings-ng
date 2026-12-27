@@ -27,7 +27,6 @@ OneOfMany {
     Keys.onReturnPressed: click()
     Keys.onEnterPressed: click()
 
-    Look { id: look; around: swatch }
 
     background: Rectangle {
         radius: width / 2

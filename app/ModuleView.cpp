@@ -11,6 +11,7 @@
 #include "MenuItem.h"
 #include "computerparts.h"
 #include "ngcategories.h"
+#include "standin.h"
 
 #include <QDesktopServices>
 #include <QDialogButtonBox>
@@ -19,6 +20,7 @@
 #include <QLoggingCategory>
 #include <QMap>
 #include <QPainter>
+#include <QPointer>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -42,6 +44,7 @@
 #include <PlasmaActivities/ResourceInstance>
 
 #include <cmath>
+#include <utility>
 
 class CustomTitle : public KTitleWidget
 {
@@ -128,6 +131,10 @@ public:
     }
     QMap<KPageWidgetItem *, KCModule *> mPages;
     QMap<KPageWidgetItem *, QString> mPagesPluginIdMap;
+    QWidget *mBody = nullptr; // (Settings NG: the page with its title and its buttons: hidden all together under the stand-in)
+    StandIn *mStandIn = nullptr;
+    QPointer<QWidget> mHeld; // (the window, while it is not to be painted: see makeRoom)
+    bool mUpdateHeld = false;
     KPageWidget *mPageWidget = nullptr;
     CustomTitle *mCustomHeader = nullptr;
     QVBoxLayout *mLayout = nullptr;
@@ -150,14 +157,19 @@ ModuleView::ModuleView(const std::shared_ptr<QQmlEngine> &engine, QWidget *paren
     : QWidget(parent)
     , d(new Private())
 {
-    auto rootLayout = new QVBoxLayout(this);
+    auto outerLayout = new QVBoxLayout(this);
+    outerLayout->setContentsMargins(0, 0, 0, 0);
+    outerLayout->setSpacing(0);
+    d->mBody = new QWidget(this);
+    outerLayout->addWidget(d->mBody);
+    auto rootLayout = new QVBoxLayout(d->mBody);
     rootLayout->setContentsMargins(0, 0, 0, 0);
     rootLayout->setSpacing(0);
     // Configure a layout first
     d->mLayout = new QVBoxLayout();
     // Create the Page Widget
-    d->mPageWidget = new KPageWidget(this);
-    d->mCustomHeader = new CustomTitle(this);
+    d->mPageWidget = new KPageWidget(d->mBody);
+    d->mCustomHeader = new CustomTitle(d->mBody);
     d->mCustomHeader->setVisible(false);
 
     rootLayout->addWidget(d->mCustomHeader);
@@ -172,7 +184,7 @@ ModuleView::ModuleView(const std::shared_ptr<QQmlEngine> &engine, QWidget *paren
 
     d->mLayout->addWidget(d->mPageWidget);
     // Create the dialog
-    d->mButtons = new QDialogButtonBox(Qt::Horizontal, this);
+    d->mButtons = new QDialogButtonBox(Qt::Horizontal, d->mBody);
     d->mLayout->addWidget(d->mButtons);
 
     // Create the buttons in it
@@ -218,6 +230,63 @@ ModuleView::ModuleView(const std::shared_ptr<QQmlEngine> &engine, QWidget *paren
     });
 
     d->engine = engine;
+
+    d->mStandIn = new StandIn(this);
+}
+
+void ModuleView::cover(const QString &title)
+{
+    // (the keyboard is nowhere for as long as the page is, as when a page is closed: hiding what has it would send it to
+    // whatever comes next, and a screen reader would tell of that)
+    if (QWidget *focused = d->mBody->focusWidget(); focused && focused->hasFocus()) {
+        focused->clearFocus();
+    }
+    d->mStandIn->setPage(title, headerHeight());
+    d->mStandIn->setGeometry(rect());
+    d->mStandIn->show();
+    d->mStandIn->raise();
+    d->mBody->hide();
+    // (one page may be made and not yet shown when another is asked for: that one's name has to be painted now)
+    letPaint();
+}
+
+void ModuleView::makeRoom()
+{
+    if (!d->mStandIn->isVisibleTo(this) || d->mHeld) {
+        return;
+    }
+    d->mHeld = window();
+    d->mHeld->installEventFilter(this);
+    d->mBody->show();
+}
+
+void ModuleView::uncover()
+{
+    // (a Qt Quick page has drawn itself as it was shown: it and the stand-in change places in one frame)
+    d->mBody->show();
+    d->mStandIn->hide();
+    letPaint();
+}
+
+void ModuleView::letPaint()
+{
+    if (QWidget *held = std::exchange(d->mHeld, QPointer<QWidget>())) {
+        held->removeEventFilter(this);
+        if (std::exchange(d->mUpdateHeld, false)) {
+            QCoreApplication::postEvent(held, new QEvent(QEvent::UpdateRequest));
+        }
+    }
+}
+
+StandIn *ModuleView::standIn() const
+{
+    return d->mStandIn;
+}
+
+void ModuleView::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+    d->mStandIn->setGeometry(rect());
 }
 
 ModuleView::~ModuleView()
@@ -295,7 +364,8 @@ void ModuleView::addModule(MenuItem *item, const QStringList &args)
     moduleScroll->horizontalScrollBar()->installEventFilter(this);
     moduleScroll->verticalScrollBar()->installEventFilter(this);
     // Create the page
-    auto page = new KPageWidgetItem(moduleScroll, data.name());
+    // (Settings NG: the window's title says the page's name as the sidebar and the page do)
+    auto page = new KPageWidgetItem(moduleScroll, withOurName(data).name());
     // Provide information to the users
 
     // set accessible name, or screen reader users will have a cryptic "LayeredPane" tabstop
@@ -726,6 +796,16 @@ void ModuleView::updateScrollAreaFocusPolicy()
 
 bool ModuleView::eventFilter(QObject *watched, QEvent *event)
 {
+    if (d->mHeld && watched == d->mHeld && event->type() == QEvent::UpdateRequest) {
+        d->mUpdateHeld = true;
+        return true;
+    }
+    if (d->mHeld && watched == d->mHeld && event->type() == QEvent::WindowBlocked) {
+        // (a page that asks something in a box as it is made, and waits for the answer: the window goes on living under it,
+        // with the stand-in alone: what there is of the page would be seen through it)
+        d->mBody->hide();
+        letPaint();
+    }
     if ((event->type() == QEvent::Show || event->type() == QEvent::Hide) && d->mPageWidget->currentPage()) {
         QScrollArea *moduleScroll = qobject_cast<QScrollArea *>(d->mPageWidget->currentPage()->widget());
         if (moduleScroll && (watched == moduleScroll->horizontalScrollBar() || watched == moduleScroll->verticalScrollBar())) {

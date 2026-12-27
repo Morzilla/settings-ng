@@ -39,7 +39,7 @@ OneOfMany {
     Keys.onEnterPressed: click()
     onClicked: if (!chosen) device.model.Default = true
 
-    Tones { id: look; around: device.page }
+    readonly property var look: device.page.look
     background: Rectangle {
         visible: !device.alone
         radius: 12

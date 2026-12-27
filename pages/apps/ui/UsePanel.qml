@@ -50,8 +50,7 @@ Rectangle {
     Accessible.name: title
     Keys.onEscapePressed: closed()
 
-    Look { id: look; around: panel }
-    Tones { id: tones; around: panel.page }
+    readonly property var tones: panel.page.look
 
     // (from the card to what it opened)
     Rectangle {

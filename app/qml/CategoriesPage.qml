@@ -323,6 +323,13 @@ Kirigami.ScrollablePage {
 
                 highlighted: place.highlighted
 
+                // Settings NG: the page is likely to be the next one (not while passing over the rows)
+                Timer {
+                    interval: 70
+                    running: place.ngShown && delegate.enabled && (delegate.hovered || delegate.activeFocus)
+                    onTriggered: systemsettings.prepare(categoryView.model.index(place.index, 0))
+                }
+
                 onClicked: {
                     if (!enabled) { return; }
                     if (place.isKCM || mainColumn.searchMode || systemsettings.activeCategoryRow !== place.index) {

@@ -21,7 +21,6 @@ RowLayout {
     Layout.fillWidth: true
     spacing: 8
 
-    Look { id: look; around: fact }
     GridLayout {
         Layout.fillWidth: true
         columns: fact.whole ? 1 : 2

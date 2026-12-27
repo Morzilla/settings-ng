@@ -2,7 +2,8 @@
     SPDX-FileCopyrightText: 2026 Morzilla
     SPDX-License-Identifier: GPL-2.0-or-later
 */
-// The colours of Settings NG's own pages, taken from the theme around an item: `Look { id: look; around: item }`
+// The colours of Settings NG's own pages, taken from the theme around an item. A page has one, "look" (see NgPage), and all
+// that is on it uses that
 
 import QtQuick
 import org.kde.kirigami as Kirigami

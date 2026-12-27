@@ -44,7 +44,7 @@ QQC2.AbstractButton {
         turned(!on);
         checked = Qt.binding(() => on);
     }
-    Tones { id: look; around: tile.page }
+    readonly property var look: tile.page.look
 
     background: Rectangle {
         radius: 12

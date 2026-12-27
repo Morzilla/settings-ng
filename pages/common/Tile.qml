@@ -17,7 +17,6 @@ Rectangle {
     implicitHeight: size
     radius: Math.round(size * 0.29)
     color: lit ? tint : look.veil
-    Look { id: look; around: tile }
     Kirigami.Icon {
         anchors.centerIn: parent
         width: Math.round(tile.size * 0.55)

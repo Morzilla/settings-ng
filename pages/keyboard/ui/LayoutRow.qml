@@ -37,7 +37,7 @@ Item {
 
     implicitHeight: Math.max(54, inner.implicitHeight + 14)
 
-    Tones { id: look; around: row.page }
+    readonly property var look: row.page.look
 
     component Small: QQC2.ToolButton {
         id: small

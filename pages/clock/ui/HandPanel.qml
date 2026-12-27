@@ -169,6 +169,6 @@ ColumnLayout {
                 hour.takeFocus();
             }
         }
-        QQC2.BusyIndicator { visible: kcm.busy === "time"; implicitWidth: 24; implicitHeight: 24 }
+        Busy { turning: kcm.busy === "time"; size: 24 }
     }
 }

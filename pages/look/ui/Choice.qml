@@ -36,7 +36,7 @@ OneOfMany {
     Keys.onReturnPressed: click()
     Keys.onEnterPressed: click()
 
-    Tones { id: look; around: choice.around }
+    readonly property var look: choice.around.look
 
     background: Rectangle {
         radius: 12
@@ -82,7 +82,7 @@ OneOfMany {
                 }
                 Hint { visible: text.length > 0; text: choice.note; color: look.hint; wrapMode: Text.NoWrap; elide: Text.ElideRight }
             }
-            QQC2.BusyIndicator { visible: choice.busy; running: visible; implicitWidth: 18; implicitHeight: 18 }
+            Busy { turning: choice.busy; size: 18 }
             Kirigami.Icon {
                 visible: choice.chosen && !choice.busy
                 implicitWidth: 18

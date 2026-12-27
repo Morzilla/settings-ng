@@ -9,8 +9,7 @@ set(clock_logic byhand.cpp byhand.h timeservice.cpp timeservice.h written.cpp wr
 kcmutils_add_qml_kcm(kcm_ngclock SOURCES ngclock.cpp ngclock.h ${clock_logic})
 ng_use_common_qml(kcm_ngclock)
 # (the button that does what one came for, of the page "Look")
-qt_add_resources(kcm_ngclock "nglook_kcm_ngclock" PREFIX "/kcm/kcm_ngclock" BASE "${CMAKE_SOURCE_DIR}/pages/look/ui"
-    FILES "${CMAKE_SOURCE_DIR}/pages/look/ui/MainButton.qml" "${CMAKE_SOURCE_DIR}/pages/look/ui/Tones.qml")
+ng_borrow_qml(kcm_ngclock ${CMAKE_SOURCE_DIR}/pages/look/ui MainButton.qml)
 target_link_libraries(kcm_ngclock PRIVATE Qt::Quick Qt::DBus KF6::ConfigCore KF6::CoreAddons KF6::I18nLocaleData KF6::KCMUtilsQuick ICU::i18n ICU::uc)
 
 if(BUILD_TESTING)

@@ -43,7 +43,7 @@ Item {
     }
 
     FontMetrics { id: letters; font: Kirigami.Theme.defaultFont }
-    Tones { id: look; around: map.page }
+    readonly property var look: map.page.look
 
     Repeater {
         id: all

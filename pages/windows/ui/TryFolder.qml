@@ -34,7 +34,7 @@ QQC2.AbstractButton {
     Keys.onEnterPressed: open()
     onOneClickChanged: how = ""
     Timer { id: close; interval: 2200; onTriggered: folder.how = "" }
-    Tones { id: look; around: folder.page }
+    readonly property var look: folder.page.look
 
     background: Rectangle {
         radius: 12

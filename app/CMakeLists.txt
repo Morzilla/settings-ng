@@ -18,6 +18,10 @@ target_sources(systemsettings PRIVATE
     computerparts.cpp
     computerparts.h
     ngcategories.h
+    pageturn.cpp
+    pageturn.h
+    standin.cpp
+    standin.h
     windowplace.cpp
     windowplace.h
     MenuModel.cpp
@@ -82,3 +86,7 @@ install(TARGETS systemsettings ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
 install(PROGRAMS org.ng.settings.desktop DESTINATION ${KDE_INSTALL_APPDIR})
 
 ecm_finalize_qml_module(systemsettings)
+
+if(BUILD_TESTING)
+    add_subdirectory(autotests)
+endif()

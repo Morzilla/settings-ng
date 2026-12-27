@@ -70,7 +70,7 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: 8
 
-    Tones { id: look; around: panel.page }
+    readonly property var look: panel.page.look
 
     Kirigami.SearchField {
         id: field
@@ -168,7 +168,7 @@ ColumnLayout {
                         Accessible.role: Accessible.AlertMessage
                     }
                 }
-                QQC2.BusyIndicator { visible: one.going; implicitWidth: 22; implicitHeight: 22 }
+                Busy { turning: one.going; size: 22 }
                 ColumnLayout {
                     Layout.fillWidth: false
                     spacing: 0

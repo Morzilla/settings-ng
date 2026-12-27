@@ -66,7 +66,6 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: 12
 
-    Look { id: look; around: row }
 
     Timer {
         running: row.connecting && row.visible
@@ -125,7 +124,7 @@ ColumnLayout {
                 }
             }
         }
-        QQC2.BusyIndicator { visible: row.connecting; implicitWidth: 24; implicitHeight: 24 }
+        Busy { turning: row.connecting; size: 24 }
         QQC2.Button {
             visible: row.connected
             flat: true

@@ -32,7 +32,7 @@ OneOfMany {
     Keys.onEnterPressed: click()
     onClicked: kcm.choose(its.name)
 
-    Tones { id: look; around: tab.page }
+    readonly property var look: tab.page.look
     background: Rectangle {
         radius: 10
         color: tab.chosen ? Qt.alpha(look.edge, look.dark ? 0.26 : 0.18) : tab.hovered || tab.down ? Qt.alpha(look.dark ? "white" : look.accent, look.dark ? 0.15 : 0.10) : look.controlColor

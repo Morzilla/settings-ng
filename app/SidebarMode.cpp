@@ -15,6 +15,8 @@
 #include "MenuProxyModel.h"
 #include "ModuleView.h"
 #include "computerparts.h"
+#include "pageturn.h"
+#include "standin.h"
 #include "kcmmetadatahelpers.h"
 #include "systemsettings-config.h"
 
@@ -28,15 +30,19 @@
 
 #include <KLocalizedQmlContext>
 #include <QAction>
+#include <QElapsedTimer>
 #include <QGraphicsOpacityEffect>
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMenu>
+#include <QPluginLoader>
+#include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWidget>
+#include <QSet>
 #include <QStandardPaths>
 
 FocusHackWidget::FocusHackWidget(QWidget *parent)
@@ -144,11 +150,40 @@ public:
     KPluginMetaData metaData;
     QString startupModule;
     QStringList history; // (Settings NG: the pages shown before)
-    bool goingBack = false;
+    QStringList takenBack; // (those left for a page that is still on its way: put back if one goes elsewhere)
+    PageTurn *turn = nullptr;
+    QString shown; // (the page that is seen, by its id)
+    QString pageName;
+    bool covered = false;
+    QSet<QString> prepared;
+    qint64 making = 0; // (how long the page on its way took to be made, in milliseconds)
+    QSet<QString> opened; // (since the program was started)
+    // The pages that come up in no time: kept from one time to the next, for the first click on them too
+    QStringList quickPages = KSharedConfig::openStateConfig()->group(QStringLiteral("Pages")).readEntry("Quick", QStringList());
+    void remember(const QString &page, bool quick)
+    {
+        opened.insert(page);
+        if (page.isEmpty() || quick == quickPages.contains(page)) {
+            return;
+        }
+        if (quick) {
+            quickPages.append(page);
+        } else {
+            quickPages.removeAll(page);
+        }
+        KConfigGroup group = KSharedConfig::openStateConfig()->group(QStringLiteral("Pages"));
+        group.writeEntry("Quick", quickPages);
+        group.sync();
+    }
     QStringList startupModuleArgs;
     bool showToolTips = true;
     ApplicationMode applicationMode = SystemSettings;
 };
+
+// A page that comes up in less than this (in milliseconds) has no need of anything in its place meanwhile
+static constexpr qint64 SlowPage = 150;
+// How long one of KDE's is left to settle under the stand-in, at most
+static constexpr int SettleTime = 100;
 
 SidebarMode::SidebarMode(QObject *parent,
                          ApplicationMode mode,
@@ -172,6 +207,25 @@ SidebarMode::SidebarMode(QObject *parent,
     qmlRegisterAnonymousType<QAbstractItemModel>("", 1);
     initEvent();
     connect(moduleView(), &ModuleView::moduleChanged, this, &SidebarMode::viewChanged);
+
+    d->turn = new PageTurn(this);
+    connect(d->turn, &PageTurn::cover, this, [this] {
+        if (d->placeHolderWidget) {
+            d->placeHolderWidget->hide();
+        }
+        d->covered = true;
+        d->moduleView->cover(d->pageName);
+        d->moduleView->show();
+        Q_EMIT viewChanged(false);
+        Q_EMIT canGoBackChanged();
+    });
+    connect(d->moduleView->standIn(), &StandIn::painted, d->turn, &PageTurn::covered);
+    connect(d->turn, &PageTurn::uncover, this, [this] {
+        if (d->covered) {
+            d->moduleView->uncover();
+            d->covered = false;
+        }
+    });
     if (mode == SystemSettings) {
         // Settings NG: a battery or a touchpad that comes or goes changes the names of the pages that speak of it
         connect(ComputerParts::self(), &ComputerParts::changed, this, [this] {
@@ -194,7 +248,8 @@ SidebarMode::SidebarMode(QObject *parent,
 
 void SidebarMode::followActiveRow()
 {
-    const QString shown = d->moduleView->activeModuleMetadata().pluginId();
+    // (the page on its way, if there is one)
+    const QString shown = d->turn->awaited().isEmpty() ? d->moduleView->activeModuleMetadata().pluginId() : d->turn->awaited();
     MenuItem *item = shown.isEmpty() ? nullptr : rootItem()->descendantForModule(shown);
     if (!item) {
         return;
@@ -364,35 +419,149 @@ void SidebarMode::loadModule(const QModelIndex &activeModule, const QStringList 
         return;
     }
 
-    // If we are trying to load a module already open
-    // (Settings NG: by its id, since a page of ours and KDE's own may call themselves the same, and the sidebar has names of its own)
+    turnTo(activeModule, args);
+}
+
+bool SidebarMode::turnTo(const QModelIndex &activeModule, const QStringList &args, bool back)
+{
+    auto mi = activeModule.data(MenuModel::MenuItemRole).value<MenuItem *>();
+    if (!mi) {
+        return true;
+    }
+    // (Settings NG: a page by its id, since one of ours and KDE's own may call themselves the same, and the sidebar has names of its own)
     const QString wanted = mi->metaData().pluginId();
-    if (wanted == d->moduleView->activeModuleMetadata().pluginId() && (!wanted.isEmpty() || mi->name() == d->moduleView->activeModuleName())) {
+    const QString id = wanted.isEmpty() ? QStringLiteral("category:") + mi->name() : wanted;
+    const bool same = wanted == d->moduleView->activeModuleMetadata().pluginId() && (!wanted.isEmpty() || mi->name() == d->moduleView->activeModuleName());
+
+    // If we are trying to load a module already open, or that is just being so
+    if ((same && d->turn->awaited().isEmpty()) || (d->turn->begun() && d->turn->awaited() == id)) {
         const QVariantList variantArgs(args.cbegin(), args.cend());
         d->moduleView->requestActivation(variantArgs);
-        return;
+        return true;
+    }
+    // (the same, and another was on its way: that one is not wanted any more)
+    if (same && !d->turn->begun()) {
+        restoreHistory();
+        d->turn->forget();
+        // (it may be one that was made and never seen, for the click on the other)
+        d->shown = wanted;
+        d->pageName = d->moduleView->activeModuleName();
+        selectRows(activeModule);
+        d->moduleView->requestActivation(QVariantList(args.cbegin(), args.cend()));
+        Q_EMIT viewChanged(false);
+        Q_EMIT canGoBackChanged();
+        return true;
     }
 
     if (!d->moduleView->resolveChanges()) {
-        return;
+        return false;
     }
 
-    // Settings NG: the page that was open, to go back to
-    if (!d->goingBack) {
-        const QString shown = d->moduleView->activeModuleMetadata().pluginId();
-        if (!shown.isEmpty() && shown != mi->metaData().pluginId() && (d->history.isEmpty() || d->history.constLast() != shown)) {
-            d->history.append(shown);
-            if (d->history.size() > 50) {
-                d->history.removeFirst();
+    if (!back) {
+        restoreHistory();
+    }
+    selectRows(activeModule);
+    d->pageName = mi->name();
+    if (!mi->isLibrary() && !mi->isExternalAppModule() && activeModule.model()->rowCount(activeModule) > 0) {
+        // (a category that has no page: its first one is opened)
+        d->pageName = activeModule.model()->index(0, 0, activeModule).data(MenuModel::MenuItemRole).value<MenuItem *>()->name();
+    }
+    // Quick: what opens another program, what took no time before, and the first page, that the window comes up with
+    const bool quick = mi->isExternalAppModule() || !d->moduleView->window()->isVisible() || d->quickPages.contains(wanted);
+    // (KDE's pages get their looks one after the other when they are up: a card that comes, goes and comes again)
+    const int settle = wanted.startsWith(QLatin1String("kcm_ng")) ? 0 : SettleTime;
+    d->turn->ask(
+        id,
+        quick,
+        [this, index = QPersistentModelIndex(activeModule), wanted, args, back] {
+            QElapsedTimer making;
+            making.start();
+            makePage(index, wanted, args, back);
+            d->making = making.elapsed();
+        },
+        [this, wanted] {
+            d->shown = wanted;
+            QElapsedTimer showing;
+            showing.start();
+            if (d->covered) {
+                d->moduleView->uncover(); // (which is when it is drawn: a good part of the time)
+                d->covered = false;
             }
-            Q_EMIT canGoBackChanged();
+            // (one that could not be made says nothing of how long it takes)
+            if (d->moduleView->activeModuleMetadata().pluginId() == wanted) {
+                d->remember(wanted, d->making + showing.elapsed() < SlowPage);
+            }
+        },
+        settle);
+    return true;
+}
+
+void SidebarMode::makePage(const QPersistentModelIndex &index, const QString &id, const QStringList &args, bool back)
+{
+    // Settings NG: the page that was open, to go back to
+    d->takenBack.clear();
+    if (!back && !d->shown.isEmpty() && d->shown != id && (d->history.isEmpty() || d->history.constLast() != d->shown)) {
+        d->history.append(d->shown);
+        if (d->history.size() > 50) {
+            d->history.removeFirst();
         }
+        Q_EMIT canGoBackChanged();
     }
 
     d->moduleView->closeModules();
+    if (d->covered) {
+        d->moduleView->makeRoom();
+    }
 
-    d->moduleView->loadModule(activeModule, args);
+    if (index.isValid()) {
+        d->moduleView->loadModule(index, args);
+    } else if (MenuItem *item = rootItem()->descendantForModule(id)) {
+        // (its row was one of a search that has changed since)
+        d->moduleView->loadModule(d->model->indexForItem(item), args);
+    }
+}
 
+void SidebarMode::prepare(const QModelIndex &index)
+{
+    auto mi = index.data(MenuModel::MenuItemRole).value<MenuItem *>();
+    const KPluginMetaData data = mi ? mi->metaData() : KPluginMetaData();
+    const QString id = data.pluginId();
+    // (the pages of Settings NG alone: KDE's tell the QML engine of types of theirs when they are made, and it would
+    // remember that the page could not be loaded without them)
+    if (!id.startsWith(QLatin1String("kcm_ng")) || d->prepared.contains(id) || d->opened.contains(id) || !d->turn->awaited().isEmpty()) {
+        return;
+    }
+    d->prepared.insert(id);
+    QPluginLoader plugin(data.fileName());
+    if (!plugin.load()) {
+        return;
+    }
+    auto component = new QQmlComponent(d->engine.get(), QUrl(QStringLiteral("qrc:/kcm/%1/main.qml").arg(id)), QQmlComponent::Asynchronous, this);
+    // (what it was made for stays with the engine)
+    if (component->isLoading()) {
+        connect(component, &QQmlComponent::statusChanged, component, &QObject::deleteLater);
+    } else {
+        component->deleteLater();
+    }
+}
+
+// The pages left by going back, when one does not go there in the end
+void SidebarMode::restoreHistory()
+{
+    while (!d->takenBack.isEmpty()) {
+        d->history.append(d->takenBack.takeLast());
+    }
+    Q_EMIT canGoBackChanged();
+}
+
+QString SidebarMode::pageName() const
+{
+    return d->pageName.isEmpty() ? d->moduleView->activeModuleName() : d->pageName;
+}
+
+void SidebarMode::selectRows(const QModelIndex &activeModule)
+{
+    auto mi = activeModule.data(MenuModel::MenuItemRole).value<MenuItem *>();
     d->openedFromSearch = false;
     if (activeModule.model() == d->categorizedModel) {
         const int newCategoryRow = activeModule.row();
@@ -732,6 +901,7 @@ void SidebarMode::initWidget()
             loadModule(index);
         } else {
             d->moduleView->loadModule(d->model->indexForItem(homeItem()), QStringList());
+            d->shown = d->moduleView->activeModuleMetadata().pluginId();
         }
     } else {
         initPlaceHolderWidget();
@@ -827,22 +997,30 @@ void SidebarMode::setAdvanced(bool advanced)
 
 bool SidebarMode::canGoBack() const
 {
-    return !d->history.isEmpty();
+    // (the page that is seen is one to go back to as soon as another is on its way: the button comes with the click, not
+    // later with the page)
+    return !d->history.isEmpty() || (d->turn && !d->turn->awaited().isEmpty() && !d->shown.isEmpty() && d->turn->awaited() != d->shown && d->takenBack.isEmpty());
 }
 
 void SidebarMode::goBack()
 {
+    // (another page was asked for, and is not begun: one goes back to the one that is still there)
+    if (!d->turn->awaited().isEmpty() && !d->turn->begun() && d->takenBack.isEmpty()) {
+        if (MenuItem *item = rootItem()->descendantForModule(d->moduleView->activeModuleMetadata().pluginId())) {
+            turnTo(d->model->indexForItem(item), {}, true);
+            return;
+        }
+    }
     while (!d->history.isEmpty()) {
         const QString id = d->history.constLast();
         MenuItem *item = rootItem()->descendantForModule(id);
         if (item) {
-            const QString shown = d->moduleView->activeModuleMetadata().pluginId();
-            d->goingBack = true;
-            loadModule(d->model->indexForItem(item));
-            d->goingBack = false;
-            // (still there, for the changes not applied: the way back stays too)
-            if (id == shown || d->moduleView->activeModuleMetadata().pluginId() != shown) {
+            // (one stays, for the changes not applied: the way back stays too)
+            if (turnTo(d->model->indexForItem(item), {}, true)) {
                 d->history.removeLast();
+                if (d->turn->awaited() == id && !d->turn->begun()) {
+                    d->takenBack.append(id);
+                }
             }
             break;
         }

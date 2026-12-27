@@ -36,7 +36,7 @@ Rectangle {
     Accessible.role: Accessible.Grouping
     Accessible.name: page.t("Where they show up", "Dove compaiono")
 
-    Tones { id: look; around: screen.page }
+    readonly property var look: screen.page.look
 
     // the panel, and in it the icon
     Rectangle {

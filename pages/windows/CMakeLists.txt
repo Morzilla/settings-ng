@@ -8,10 +8,8 @@ set(windows_logic rules.cpp rules.h edges.cpp edges.h effects.cpp effects.h layo
 kcmutils_add_qml_kcm(kcm_ngwindows SOURCES ngwindows.cpp ngwindows.h kwinlink.cpp kwinlink.h ${windows_logic})
 ng_use_common_qml(kcm_ngwindows)
 # (a choice among pictures as on the page "Look"; the chips and the keys of the page "Screen lock")
-qt_add_resources(kcm_ngwindows "nglook_kcm_ngwindows" PREFIX "/kcm/kcm_ngwindows" BASE "${CMAKE_SOURCE_DIR}/pages/look/ui"
-    FILES "${CMAKE_SOURCE_DIR}/pages/look/ui/Choice.qml" "${CMAKE_SOURCE_DIR}/pages/look/ui/Tones.qml")
-qt_add_resources(kcm_ngwindows "nglock_kcm_ngwindows" PREFIX "/kcm/kcm_ngwindows" BASE "${CMAKE_SOURCE_DIR}/pages/lock/ui"
-    FILES "${CMAKE_SOURCE_DIR}/pages/lock/ui/Chips.qml" "${CMAKE_SOURCE_DIR}/pages/lock/ui/KeyCaps.qml")
+ng_borrow_qml(kcm_ngwindows ${CMAKE_SOURCE_DIR}/pages/look/ui Choice.qml)
+ng_borrow_qml(kcm_ngwindows ${CMAKE_SOURCE_DIR}/pages/lock/ui Chips.qml KeyCaps.qml)
 target_link_libraries(kcm_ngwindows PRIVATE Qt::Quick Qt::DBus KF6::ConfigCore KF6::CoreAddons KF6::I18n KF6::KCMUtilsQuick)
 
 if(BUILD_TESTING)

@@ -32,7 +32,7 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: 8
 
-    Tones { id: look; around: panel.page }
+    readonly property var look: panel.page.look
 
     RowLayout {
         spacing: 8

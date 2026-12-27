@@ -19,7 +19,7 @@ QQC2.Button {
     Keys.onReturnPressed: click()
     Keys.onEnterPressed: click()
 
-    Tones { id: tones; around: button.around }
+    readonly property var tones: button.around.look
 
     background: Rectangle {
         radius: 9

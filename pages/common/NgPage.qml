@@ -11,7 +11,9 @@ import org.kde.kcmutils as KCM
 KCM.SimpleKCM {
     id: page
 
-    readonly property Look look: Look { around: page }
+    // The one of the whole page, for everything on it: what is made for this page (pages/common) says just "look", and finds
+    // this one, the page being around it. One for each card, row and line of text was a quarter of the time a page took
+    readonly property Look look: Tones { around: page }
     readonly property bool italian: Qt.locale().name.startsWith("it")
     function t(en, it) {
         return italian ? it : en;

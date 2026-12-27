@@ -30,8 +30,7 @@ Card {
     border.color: drop.containsDrag ? tones.edge : look.cardEdge
     border.width: drop.containsDrag ? 2 : 1
 
-    Look { id: look; around: card }
-    Tones { id: tones; around: card.page }
+    readonly property var tones: card.page.look
 
     RowLayout {
         Layout.fillWidth: true

@@ -125,7 +125,7 @@ ColumnLayout {
             }
         }
     }
-    Tones { id: look; around: chips.page }
+    readonly property var look: chips.page.look
     Hint { id: words; visible: text.length > 0 }
     Hint { visible: chips.locked; text: chips.page.t("Set by who manages this computer", "Fissato da chi gestisce questo computer") }
 }

@@ -21,7 +21,7 @@ Rectangle {
         GradientStop { position: 0; color: Qt.alpha(look.edge, look.dark ? 0.34 : 0.26) }
         GradientStop { position: 1; color: Qt.alpha(look.edge, look.dark ? 0.12 : 0.10) }
     }
-    Tones { id: look; around: picture.around }
+    readonly property var look: picture.around.look
 
     component Pane: Rectangle {
         id: pane
