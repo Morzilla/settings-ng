@@ -23,6 +23,8 @@ namespace NgScreens
 namespace
 {
 const QString Identity = u"uuid"_s;
+// whose picture a copy shows: the plug alone (copyOf) does not say it, if that screen comes back on another
+const QString SourceIdentity = u"copyOfId"_s;
 
 QString modeName(const KScreen::ModePtr &mode)
 {
@@ -73,7 +75,7 @@ Enum as(const QVariant &value)
 
 bool isRisky(const QString &setting)
 {
-    static const QStringList risky{u"on"_s,     u"mode"_s, u"x"_s,         u"y"_s,      u"scale"_s, u"rotation"_s, u"copyOf"_s, u"vrr"_s,      u"hdr"_s,
+    static const QStringList risky{u"on"_s,     u"mode"_s, u"x"_s,         u"y"_s,      u"scale"_s, u"rotation"_s, u"copyOf"_s, u"vrr"_s,      u"hdr"_s,   u"wcg"_s,
                                    u"source"_s, u"icc"_s,  u"hdrSource"_s, u"hdrIcc"_s, u"bits"_s,  u"power"_s,    u"range"_s,  u"overscan"_s};
     return risky.contains(setting);
 }
@@ -81,12 +83,12 @@ bool isRisky(const QString &setting)
 bool isTried(const QString &setting)
 {
     // (the main screen changes with the one that is turned off)
-    return setting == "priority"_L1 || isRisky(setting);
+    return setting == "priority"_L1 || setting == SourceIdentity || isRisky(setting);
 }
 
 bool isPlace(const QString &setting)
 {
-    return setting == "on"_L1 || setting == "x"_L1 || setting == "y"_L1 || setting == "priority"_L1 || setting == "copyOf"_L1;
+    return setting == "on"_L1 || setting == "x"_L1 || setting == "y"_L1 || setting == "priority"_L1 || setting == "copyOf"_L1 || setting == SourceIdentity;
 }
 
 bool moves(const State &some)
@@ -128,11 +130,14 @@ State stateOf(const KScreen::ConfigPtr &config)
                          {u"rotation"_s, int(output->rotation())},
                          {u"priority"_s, int(output->priority())},
                          {u"copyOf"_s, source ? source->name() : QString()},
+                         {SourceIdentity, source ? source->uuid() : QString()},
                          {u"autoRotate"_s, int(output->autoRotatePolicy())},
                          {u"overscan"_s, int(output->overscan())},
                          {u"vrr"_s, int(output->vrrPolicy())},
                          {u"range"_s, int(output->rgbRange())},
-                         {u"hdr"_s, output->isHdrEnabled() && output->isWcgEnabled()},
+                         // (the page turns them on and off together, another program may not)
+                         {u"hdr"_s, output->isHdrEnabled()},
+                         {u"wcg"_s, output->isWcgEnabled()},
                          {u"source"_s, int(output->colorProfileSource())},
                          {u"icc"_s, output->iccProfilePath()},
                          {u"hdrSource"_s, int(output->hdrColorProfileSource())},
@@ -248,7 +253,7 @@ bool assign(const KScreen::ConfigPtr &config, const State &state, bool triedOnly
                 output->setPriority(value.toUInt());
             } else if (setting == "copyOf"_L1) {
                 const QString of = value.toString();
-                const auto source = of.isEmpty() ? KScreen::OutputPtr() : find(config, of, state.value(of).value(Identity).toString());
+                const auto source = of.isEmpty() ? KScreen::OutputPtr() : find(config, of, values.value(SourceIdentity).toString());
                 output->setReplicationSource(source ? source->id() : 0);
             } else if (setting == "autoRotate"_L1) {
                 output->setAutoRotatePolicy(as<KScreen::Output::AutoRotatePolicy>(value));
@@ -260,6 +265,7 @@ bool assign(const KScreen::ConfigPtr &config, const State &state, bool triedOnly
                 output->setRgbRange(as<KScreen::Output::RgbRange>(value));
             } else if (setting == "hdr"_L1) {
                 output->setHdrEnabled(value.toBool());
+            } else if (setting == "wcg"_L1) {
                 output->setWcgEnabled(value.toBool());
             } else if (setting == "source"_L1) {
                 output->setColorProfileSource(as<KScreen::Output::ColorProfileSource>(value));

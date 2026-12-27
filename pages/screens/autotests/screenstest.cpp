@@ -273,6 +273,52 @@ private Q_SLOTS:
         QVERIFY(holds(was, stateOf(config)));
     }
 
+    // the two halves of HDR, that another program may have set apart
+    void halfOfHdr()
+    {
+        const auto config = desk({screen(1, One, {2560, 1440}, {0, 0}, 1)});
+        const auto one = of(config, One);
+        one->setCapabilities({KScreen::Output::Capability::HighDynamicRange, KScreen::Output::Capability::WideColorGamut});
+        one->setHdrEnabled(false);
+        one->setWcgEnabled(true);
+        const State before = stateOf(config);
+        auto way = tried(config, [&] {
+            one->setHdrEnabled(true);
+        });
+        QVERIFY(giveBack(way, config));
+        QVERIFY(!one->isHdrEnabled() && one->isWcgEnabled());
+        // (the page's switch turns off both, and only one of them was on)
+        way = tried(config, [&] {
+            one->setHdrEnabled(false);
+            one->setWcgEnabled(false);
+        });
+        QVERIFY(giveBack(way, config));
+        QVERIFY(difference(before, stateOf(config)).isEmpty());
+        QVERIFY(isRisky(u"wcg"_s));
+    }
+
+    // a copy is of a screen, not of a plug: only the copy was on trial, and its original comes back on another plug
+    void copyOfOneThatMoved()
+    {
+        const auto config = desk({screen(1, One, {2560, 1440}, {0, 0}, 1), screen(2, Two, {1920, 1080}, {2560, 0}, 2)});
+        of(config, Two)->setReplicationSource(1);
+        settle(config, {}, false);
+        auto way = tried(config, [&] {
+            of(config, Two)->setReplicationSource(0);
+            of(config, Two)->setPos({2560, 0});
+        });
+        way = WayBack::fromJson(way.toJson());
+        of(config, One)->setName(u"DP-9"_s);
+        QVERIFY(giveBack(way, config));
+        QCOMPARE(of(config, Two)->replicationSource(), 1);
+        // (and not of another one that is on that plug now)
+        of(config, Two)->setReplicationSource(1);
+        const State copy{{Two, stateOf(config).value(Two)}};
+        of(config, u"DP-9"_s)->setUuid(u"somebody else"_s);
+        put(config, copy);
+        QCOMPARE(of(config, Two)->replicationSource(), 0);
+    }
+
     void calm()
     {
         const auto config = desk({screen(1, One, {2560, 1440}, {0, 0}, 1)});
@@ -284,7 +330,7 @@ private Q_SLOTS:
         // (they change what goes through the cable)
         of(config, One)->setOverscan(3);
         QVERIFY(isRisky(difference(before, stateOf(config))));
-        for (const QString &setting : {u"power"_s, u"range"_s, u"bits"_s, u"hdr"_s}) {
+        for (const QString &setting : {u"power"_s, u"range"_s, u"bits"_s, u"hdr"_s, u"wcg"_s}) {
             QVERIFY(isRisky(setting));
         }
     }
