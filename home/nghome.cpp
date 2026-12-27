@@ -313,15 +313,8 @@ void NgHome::readFrequent()
                    || id == QLatin1String("kcm_kwinscreenedges") || id == QLatin1String("kcm_kwintabbox")) {
             id = QStringLiteral("kcm_ngwindows");
         }
-        bool known = false;
-        for (const QVariant &page : std::as_const(m_pages)) {
-            known = known || page.toMap().value(QStringLiteral("id")).toString() == id;
-        }
-        if (known && !found.contains(id)) {
+        if (!found.contains(id)) {
             found.append(id);
-        }
-        if (found.size() == 6) {
-            break;
         }
     }
     if (found != m_frequent) {

@@ -59,6 +59,7 @@ Q_SIGNALS:
     void valuesChanged();
 
 private:
+    void know(const QVariantList &all);
     void place();
     void readValues();
     void readScreens();

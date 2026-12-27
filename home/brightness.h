@@ -96,6 +96,8 @@ private:
     Screen *find(const QString &id);
     // what was said of a screen just now; most, if not below zero, too
     void take(const QString &id, int now, int most = -1);
+    // something has changed; before: the ids as they were
+    void tell(const QStringList &before);
     void put(QList<Screen> screens);
 
     QList<Screen> m_screens;

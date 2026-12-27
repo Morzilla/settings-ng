@@ -251,6 +251,13 @@ private Q_SLOTS:
         QCOMPARE(NgScreenNames::labelled(u"Dell U2720Q"_s, screens), -1);
         QCOMPARE(NgScreenNames::labelled(QString(), screens), -1);
         QCOMPARE(NgScreenNames::labelled(u"Dell U2720Q"_s, {{.plug = u"DP-1"_s, .vendor = u"Dell"_s, .model = u"U2720Q"_s}, {.plug = u"DP-2"_s, .vendor = u"Dell"_s, .model = u"U2720Q"_s}}), -1);
+        // (two without a maker: each fits twice)
+        const Screen plain{.plug = u"DP-1"_s, .vendor = {}, .model = u"Generic"_s};
+        QCOMPARE(NgScreenNames::labelled(u"Generic"_s, {plain, plain}), -1);
+        QCOMPARE(NgScreenNames::labelled(u"Generic"_s, {plain, plain, plain}), -1);
+        QCOMPARE(NgScreenNames::labelled(u"Generic"_s, {plain}), 0);
+        // (a longer one says more than the two)
+        QCOMPARE(NgScreenNames::labelled(u"Generic X"_s, {plain, plain, {.plug = u"DP-3"_s, .vendor = {}, .model = u"Generic X"_s}}), 2);
     }
 };
 

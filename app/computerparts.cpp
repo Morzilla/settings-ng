@@ -19,6 +19,7 @@
 #include <QPointer>
 
 #include <algorithm>
+#include <array>
 #include <memory>
 
 using namespace Qt::StringLiterals;
@@ -28,6 +29,7 @@ namespace
 const QString Properties = u"org.freedesktop.DBus.Properties"_s;
 const QString UPower = u"org.freedesktop.UPower"_s;
 const QString UPowerPath = u"/org/freedesktop/UPower"_s;
+const QString UPowerDevice = u"org.freedesktop.UPower.Device"_s;
 const QString KWin = u"org.kde.KWin"_s;
 const QString DevicesPath = u"/org/kde/KWin/InputDevice"_s;
 const QString DevicesManager = u"org.kde.KWin.InputDeviceManager"_s;
@@ -210,6 +212,8 @@ void ComputerParts::follow(Part part) const
     case Battery:
         system.connect(UPower, UPowerPath, UPower, u"DeviceAdded"_s, that, SLOT(later()));
         system.connect(UPower, UPowerPath, UPower, u"DeviceRemoved"_s, that, SLOT(later()));
+        // (from any of its devices: a bay stays there without its battery)
+        system.connect(UPower, QString(), Properties, u"PropertiesChanged"_s, that, SLOT(batteryNews(QString, QVariantMap, QStringList)));
         watch(UPower, system);
         that->askBattery();
         break;
@@ -240,6 +244,15 @@ void ComputerParts::later()
 {
     if (!m_soon.isActive()) {
         m_soon.start();
+    }
+}
+
+void ComputerParts::batteryNews(const QString &interface, const QVariantMap &changed, const QStringList &unsaid)
+{
+    if (interface == UPowerDevice && std::ranges::any_of(std::array{u"IsPresent"_s, u"Type"_s, u"PowerSupply"_s}, [&](const QString &property) {
+            return changed.contains(property) || unsaid.contains(property);
+        })) {
+        later();
     }
 }
 
@@ -333,7 +346,7 @@ void ComputerParts::askBattery()
             take(m_battery, batteryIn(m_root));
             return;
         }
-        askEach(bus, UPower, pathsOf(devices.value()), u"org.freedesktop.UPower.Device"_s, [this, turn](const QList<QVariantMap> &found, bool silent) {
+        askEach(bus, UPower, pathsOf(devices.value()), UPowerDevice, [this, turn](const QList<QVariantMap> &found, bool silent) {
             if (turn == m_turns[Battery]) {
                 take(m_battery, std::any_of(found.cbegin(), found.cend(), &ComputerParts::isOwnBattery) || (silent && batteryIn(m_root)));
             }
@@ -347,18 +360,23 @@ void ComputerParts::askPointers()
     const auto bus = QDBusConnection::sessionBus();
     ask(bus, question(KWin, DevicesPath, Properties, u"Get"_s, {DevicesManager, u"devicesSysNames"_s}), [this, turn, bus](const QDBusMessage &reply) {
         QStringList paths = reply.arguments().value(0).value<QDBusVariant>().variant().toStringList();
-        // (not a session of KWin's, or one that shows nothing: udev's word stays)
-        if (turn != m_turns[Pointing] || reply.type() != QDBusMessage::ReplyMessage || paths.isEmpty()) {
+        if (turn != m_turns[Pointing]) {
+            return;
+        }
+        // (not a session of KWin's, or one that shows nothing: udev's word, as it is now)
+        if (reply.type() != QDBusMessage::ReplyMessage || paths.isEmpty()) {
+            take(m_pointers, pointersIn(m_root));
             return;
         }
         for (QString &path : paths) {
             path.prepend(DevicesPath + u'/');
         }
         askEach(bus, KWin, paths, u"org.kde.KWin.InputDevice"_s, [this, turn](const QList<QVariantMap> &found, bool silent) {
-            if (turn == m_turns[Pointing] && !found.isEmpty()) {
+            if (turn == m_turns[Pointing]) {
                 Pointers now = pointersOf(found);
-                if (silent) { // (what was known of the one that says nothing stays)
-                    now = {.touchpad = now.touchpad || m_pointers.touchpad, .touchscreen = now.touchscreen || m_pointers.touchscreen};
+                if (silent || found.isEmpty()) { // (one that says nothing may have been plugged in just now: udev knows it)
+                    const Pointers seen = pointersIn(m_root);
+                    now = {.touchpad = now.touchpad || seen.touchpad, .touchscreen = now.touchscreen || seen.touchscreen};
                 }
                 take(m_pointers, now);
             }

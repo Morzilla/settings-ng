@@ -151,11 +151,16 @@ void Brightness::put(QList<Screen> screens)
     if (screens != m_screens) {
         const QStringList before = ids();
         m_screens = screens;
-        if (ids() != before) {
-            Q_EMIT idsChanged();
-        }
-        Q_EMIT changed();
+        tell(before);
     }
+}
+
+void Brightness::tell(const QStringList &before)
+{
+    if (ids() != before) {
+        Q_EMIT idsChanged();
+    }
+    Q_EMIT changed();
 }
 
 Brightness::Screen *Brightness::find(QList<Screen> &screens, const QString &id)
@@ -186,11 +191,12 @@ void Brightness::brightnessChanged(const QString &id, int value)
 {
     Screen *screen = find(id);
     const bool news = screen && screen->now != value;
+    const QStringList before = ids();
     take(id, value);
     if (news) {
         // (changed elsewhere after a refusal: that is over)
         screen->failed = false;
-        Q_EMIT changed();
+        tell(before);
     }
 }
 
@@ -199,10 +205,7 @@ void Brightness::rangeChanged(const QString &id, int most, int value)
     const QStringList before = ids();
     take(id, value, most);
     if (find(id)) {
-        if (ids() != before) {
-            Q_EMIT idsChanged();
-        }
-        Q_EMIT changed();
+        tell(before);
     }
 }
 
@@ -272,6 +275,7 @@ void Brightness::readBack(const QString &id, int asked)
         }
         const Screen read = screenOf(id, PowerSettings::mapOf(reply));
         screen->sending = false;
+        const QStringList before = ids();
         if (read.isUsable()) {
             take(id, read.now, read.most);
         }
@@ -280,7 +284,7 @@ void Brightness::readBack(const QString &id, int asked)
             screen->failed = true;
         }
         screen->wanted = -1;
-        Q_EMIT changed();
+        tell(before);
     });
 }
 

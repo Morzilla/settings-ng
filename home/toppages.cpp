@@ -35,7 +35,7 @@ const QString Screens = u"kcm_ngscreens"_s;
 TopPages::TopPages(const QVariantList &all, QObject *parent)
     : QObject(parent)
 {
-    setAll(all);
+    know(all);
     m_pinned = KSharedConfig::openConfig()->group(Group).readEntry(Key, QStringList());
 
     m_soon.setSingleShot(true);
@@ -83,16 +83,19 @@ void TopPages::place()
     Q_EMIT pagesChanged();
 }
 
-void TopPages::setAll(const QVariantList &all)
+void TopPages::know(const QVariantList &all)
 {
     m_all = all;
     m_ids.clear();
     for (const QVariant &page : all) {
         m_ids.append(page.toMap().value(u"id"_s).toString());
     }
-    if (!m_shown.isEmpty()) {
-        place();
-    }
+}
+
+void TopPages::setAll(const QVariantList &all)
+{
+    know(all);
+    place();
 }
 
 void TopPages::setFrequent(const QStringList &frequent)

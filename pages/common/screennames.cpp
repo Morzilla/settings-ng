@@ -194,7 +194,8 @@ qsizetype labelled(const QString &label, const QList<Screen> &screens)
         for (const QString &own : {QString(screens[i].vendor + u' ' + screens[i].model).simplified(), screens[i].model.simplified()}) {
             const bool fits = !own.isEmpty() && (said == own || said.startsWith(own + u' ') || said.endsWith(u' ' + own));
             if (fits && own.size() >= size) {
-                two = own.size() == size && found != i;
+                // (it says the same twice when it has no maker: that does not tell it from another)
+                two = own.size() == size && (two || found != i);
                 found = i;
                 size = own.size();
             }

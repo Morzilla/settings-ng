@@ -67,6 +67,8 @@ Q_SIGNALS:
 
 private Q_SLOTS:
     void later();
+    // (UPower tells of every per cent: only what makes it a battery of this computer, or not, counts)
+    void batteryNews(const QString &interface, const QVariantMap &changed, const QStringList &unsaid);
     // (BlueZ tells of every device it hears: only an adapter counts)
     void bluetoothNews(const QDBusMessage &message);
     // (NetworkManager tells of every step of a connection: only a device it takes or leaves counts)

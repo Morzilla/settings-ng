@@ -9,6 +9,7 @@
 #include "changes.h"
 #include "checks.h"
 #include "computer.h"
+#include "computerparts.h"
 #include "kwinlight.h"
 #include "netlink.h"
 #include "nightlight.h"
@@ -142,6 +143,39 @@ public:
         if (message.member() == "Undo"_L1) {
             undos.append(message.arguments());
             return connection.send(message.createReply(QString::fromUtf8(QJsonDocument(QJsonObject{{u"result"_s, result}}).toJson())));
+        }
+        return connection.send(message.createErrorReply(QDBusError::UnknownMethod, u"no"_s));
+    }
+};
+
+// UPower with one battery, and KWin with a keyboard and what is plugged in
+class Hardware : public QDBusVirtualObject
+{
+public:
+    QVariantMap battery{{u"Type"_s, 2U}, {u"PowerSupply"_s, true}, {u"IsPresent"_s, true}};
+    int enumerated = 0;
+    QStringList inputs{u"event1"_s};
+    QStringList mute; // (those that do not answer in time)
+
+    QString introspect(const QString &) const override
+    {
+        return {};
+    }
+    bool handleMessage(const QDBusMessage &message, const QDBusConnection &connection) override
+    {
+        const QString thing = message.path().section(u'/', -1);
+        if (message.member() == "EnumerateDevices"_L1) {
+            ++enumerated;
+            return connection.send(message.createReply(QVariant::fromValue(QList<QDBusObjectPath>{QDBusObjectPath(u"/org/freedesktop/UPower/devices/bay"_s)})));
+        }
+        if (message.member() == "Get"_L1) {
+            return connection.send(inputs.isEmpty() ? message.createErrorReply(QDBusError::UnknownObject, u"no"_s) : message.createReply(QVariant::fromValue(QDBusVariant(inputs))));
+        }
+        if (message.member() == "GetAll"_L1) {
+            if (mute.contains(thing)) {
+                return connection.send(message.createErrorReply(QDBusError::NoReply, u"later"_s));
+            }
+            return connection.send(message.createReply(thing == "bay"_L1 ? battery : QVariantMap{{u"touchpad"_s, false}, {u"touch"_s, false}}));
         }
         return connection.send(message.createErrorReply(QDBusError::UnknownMethod, u"no"_s));
     }
@@ -419,6 +453,28 @@ private Q_SLOTS:
         m_fake.asked.clear();
         m_fake.flags.clear();
         m_fake.value = 3000;
+    }
+
+    // a screen that did not answer once, and does when it is read again: it has a slider again
+    void brightnessSpeaksAgain()
+    {
+        m_fake.displays = {u"display0"_s, u"display1"_s};
+        Brightness brightness;
+        QTRY_COMPARE(brightness.ids().size(), 2);
+        m_fake.holdSecond = true;
+        brightness.setOf(u"display1"_s, 80);
+        QTRY_COMPARE(m_fake.heldSecond.size(), 1);
+        brightness.refresh();
+        QTRY_COMPARE(m_fake.heldSecond.size(), 2);
+        fake().send(m_fake.heldSecond.takeLast().createErrorReply(QDBusError::NoReply, u"later"_s));
+        QTRY_COMPARE(brightness.ids(), QStringList{u"display0"_s});
+        QSignalSpy ids(&brightness, &Brightness::idsChanged);
+        m_fake.holdSecond = false;
+        fake().send(m_fake.heldSecond.takeFirst().createReply(QVariantMap{{u"Label"_s, u"Dell"_s}, {u"MaxBrightness"_s, 10000}, {u"Brightness"_s, 8000}}));
+        QTRY_COMPARE(brightness.ids().size(), 2);
+        QCOMPARE(ids.size(), 1);
+        m_fake.asked.clear();
+        m_fake.flags.clear();
     }
 
     void brightnessFollowsAndSets()
@@ -865,6 +921,63 @@ private Q_SLOTS:
         QVERIFY(changes.items().isEmpty());
     }
 
+    // --- what this computer has
+
+    void hardwareComesAndGoes()
+    {
+        const auto udev = [this](const QByteArray &event, const QByteArray &number, const QByteArray &data) {
+            put(u"parts/sys/class/input/"_s + QString::fromLatin1(event) + u"/dev"_s, number);
+            put(u"parts/run/udev/data/c"_s + QString::fromLatin1(number), data);
+        };
+        udev("event1", "13:65", "E:ID_INPUT=1\nE:ID_INPUT_KEYBOARD=1");
+        QVERIFY(QDir().mkpath(in(u"parts/sys/class/power_supply"_s)));
+        Hardware hardware;
+        const QString name = u"hardware"_s;
+        QDBusConnection connection = QDBusConnection::connectToBus(qEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS"), name);
+        const auto off = qScopeGuard([&] {
+            QDBusConnection::disconnectFromBus(name);
+        });
+        QVERIFY(connection.registerVirtualObject(u"/"_s, &hardware, QDBusConnection::SubPath));
+        QVERIFY(connection.registerService(u"org.freedesktop.UPower"_s) && connection.registerService(u"org.kde.KWin"_s));
+
+        // the battery is taken out of its bay, which stays there; how full it is counts for nothing
+        ComputerParts parts(in(u"parts"_s));
+        QTRY_VERIFY(parts.battery());
+        const auto tell = [&](const QVariantMap &changed) {
+            hardware.battery.insert(changed);
+            QDBusMessage signal = QDBusMessage::createSignal(u"/org/freedesktop/UPower/devices/bay"_s, u"org.freedesktop.DBus.Properties"_s, u"PropertiesChanged"_s);
+            signal.setArguments({u"org.freedesktop.UPower.Device"_s, changed, QStringList()});
+            connection.send(signal);
+        };
+        QTest::qWait(400); // (the services have just come)
+        const int asked = hardware.enumerated;
+        tell({{u"Percentage"_s, 50.0}});
+        QTest::qWait(400);
+        QCOMPARE(hardware.enumerated, asked);
+        tell({{u"IsPresent"_s, false}});
+        QTRY_VERIFY(!parts.battery());
+        tell({{u"IsPresent"_s, true}});
+        QTRY_VERIFY(parts.battery());
+
+        // a screen to be touched is plugged in, and KWin does not say in time what it is: udev does
+        QVERIFY(!parts.touchscreen());
+        QTest::qWait(300);
+        const auto plugged = [&](const char *what) {
+            connection.send(QDBusMessage::createSignal(u"/org/kde/KWin/InputDevice"_s, u"org.kde.KWin.InputDeviceManager"_s, QString::fromLatin1(what)));
+        };
+        udev("event2", "13:66", "E:ID_INPUT=1\nE:ID_INPUT_TOUCHSCREEN=1");
+        hardware.inputs.append(u"event2"_s);
+        hardware.mute = {u"event2"_s};
+        plugged("deviceAdded");
+        QTRY_VERIFY(parts.touchscreen());
+        QVERIFY(!parts.touchpad());
+        // nor does it say what is there at all: the same
+        QVERIFY(QDir(in(u"parts/sys/class/input/event2"_s)).removeRecursively());
+        hardware.inputs.clear();
+        plugged("deviceRemoved");
+        QTRY_VERIFY(!parts.touchscreen());
+    }
+
     // --- the pages at hand
 
     void topPages()
@@ -913,6 +1026,13 @@ private Q_SLOTS:
         QCOMPARE(keysOf(pages.pages(), u"id"_s), (QStringList{u"kcm_touchpad"_s, u"kcm_ngpointer"_s}));
         pages.setAll({mouse});
         QCOMPARE(keysOf(pages.pages(), u"id"_s), QStringList{u"kcm_ngpointer"_s});
+        // (also when it was the only one)
+        pages.setAll({});
+        QVERIFY(pages.pages().isEmpty());
+        QSignalSpy told(&pages, &TopPages::pagesChanged);
+        pages.setAll({touch});
+        QCOMPARE(keysOf(pages.pages(), u"id"_s), QStringList{u"kcm_touchpad"_s});
+        QCOMPARE(told.size(), 1);
     }
 
     void shortcuts()
