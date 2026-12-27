@@ -543,6 +543,8 @@ NgPage {
                 Repeater {
                     id: lists
                     property Item holder
+                    // (none: nothing is shown, or the one that was set is not there any more)
+                    readonly property int current: root.values.layoutShown === false ? -1 : kcm.layouts.findIndex(one => one.id === root.values.layout)
                     model: kcm.layouts.length
                     delegate: Choice {
                         id: list
@@ -550,12 +552,12 @@ NgPage {
                         readonly property var its: kcm.layouts[index] ?? {}
                         around: root
                         text: root.layoutName(its.id ?? "")
-                        chosen: root.values.layoutShown !== false && root.values.layout === its.id
+                        chosen: index === lists.current
                         enabled: !tabs.fixed && !tabs.strict
                         dimmed: !enabled && !chosen
                         Layout.maximumWidth: 270
                         // (Tab goes past them, as with the other choices of one among many)
-                        activeFocusOnTab: lists.holder ? lists.holder === list : chosen || root.values.layoutShown === false && index === 0
+                        activeFocusOnTab: lists.holder ? lists.holder === list : index === Math.max(0, lists.current)
                         onActiveFocusChanged: lists.holder = activeFocus ? list : lists.holder === list ? null : lists.holder
                         step: by => lists.itemAt(index + by)?.forceActiveFocus(Qt.TabFocusReason)
                         onClicked: kcm.set("layout", its.id)
@@ -573,7 +575,7 @@ NgPage {
                 spacing: 12
                 Hint { color: root.look.hint; text: root.locked("layout") ? root.fixedWords : root.t("The sample has pretend windows: Tab goes on, Esc closes it.", "La prova ha finestre finte: Tab va avanti, Esc la chiude.") }
                 QQC2.Button {
-                    visible: kcm.canTry && !tabs.strict && root.values.layoutShown !== false
+                    visible: kcm.canTry && !tabs.strict && lists.current >= 0
                     icon.name: "media-playback-start-symbolic"
                     text: root.t("Try “%1”", "Prova «%1»").arg(root.layoutName(root.values.layout ?? ""))
                     Keys.onReturnPressed: click()
