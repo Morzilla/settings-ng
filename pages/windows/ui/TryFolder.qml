@@ -16,6 +16,19 @@ QQC2.AbstractButton {
     // "", "picked", "open"
     property string how
 
+    // Ctrl was down when it was pressed: it is only picked, as in Dolphin
+    property bool held
+    PointHandler { onActiveChanged: if (active) folder.held = (point.modifiers & Qt.ControlModifier) !== 0 }
+    onCanceled: held = false
+    function press(opens) {
+        if (opens && !held) {
+            open();
+        } else if (how !== "open") {
+            how = "picked";
+            close.restart();
+        }
+        held = false;
+    }
     function open() {
         how = "open";
         close.restart();
@@ -25,11 +38,11 @@ QQC2.AbstractButton {
     Layout.preferredWidth: 1
     padding: 6
     hoverEnabled: true
-    text: how === "open" ? page.t("It opened", "Si è aperta") : how === "picked" ? page.t("Picked: once more", "Scelta: ancora uno") : page.t("Try it here", "Provalo qui")
+    text: how === "open" ? page.t("It opened", "Si è aperta") : how === "picked" ? oneClick ? page.t("Picked, not opened", "Scelta, non aperta") : page.t("Picked: once more", "Scelta: ancora uno") : page.t("Try it here", "Provalo qui")
     Accessible.name: page.t("A folder to try it on", "Una cartella per provare")
     Accessible.description: text
-    onClicked: if (oneClick || visualFocus) open(); else if (how !== "open") { how = "picked"; close.restart(); }
-    onDoubleClicked: open()
+    onClicked: press(oneClick || visualFocus)
+    onDoubleClicked: press(true)
     Keys.onReturnPressed: open()
     Keys.onEnterPressed: open()
     onOneClickChanged: how = ""
