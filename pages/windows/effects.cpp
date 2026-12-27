@@ -163,6 +163,24 @@ Turn turnTo(const QString &what, bool on, const QList<Effect> &effects)
     return turn;
 }
 
+Turn leftOf(const Turn &wish, const QList<Effect> &effects)
+{
+    Turn turn;
+    bool alone = true;
+    for (const Effect &one : effects) {
+        if (one.loaded && wish.off.contains(one.id) && !(one.written && one.enabled)) {
+            turn.off.append(one.id);
+        } else if (one.loaded) {
+            alone = false;
+        }
+    }
+    const auto its = std::ranges::find(effects, wish.on, &Effect::id);
+    if (alone && its != effects.cend() && its->works && its->enabled) {
+        turn.on = its->id;
+    }
+    return turn;
+}
+
 QString memoryFile()
 {
     return QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + "/ng-settings/windowsrc"_L1;

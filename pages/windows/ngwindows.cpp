@@ -50,6 +50,21 @@ QString written(const QVariant &value)
 {
     return value.typeId() == QMetaType::Bool ? word(value.toBool()) : value.toString();
 }
+
+QString troubleOf(KWinLink::Answer answer)
+{
+    switch (answer) {
+    case KWinLink::Answer::Yes:
+        return {};
+    case KWinLink::Answer::Unsure:
+        return u"unsure"_s;
+    case KWinLink::Answer::Mixed:
+        return u"mixed"_s;
+    case KWinLink::Answer::No:
+        break;
+    }
+    return u"kwin"_s;
+}
 }
 
 NgWindowsPage::NgWindowsPage(QObject *parent, const KPluginMetaData &data)
@@ -65,6 +80,7 @@ NgWindowsPage::NgWindowsPage(QObject *parent, const KPluginMetaData &data)
         m_kwin.refresh();
     });
     connect(&m_kwin, &KWinLink::changed, this, [this] {
+        settle();
         forget();
         Q_EMIT changed();
     });
@@ -97,6 +113,7 @@ NgWindowsPage::NgWindowsPage(QObject *parent, const KPluginMetaData &data)
             m_soon.start();
         }
     });
+    settle();
     refresh();
 }
 
@@ -370,10 +387,13 @@ void NgWindowsPage::turnEffect(const QString &what, bool on)
         return;
     }
     // (KWin turns on by itself what its file says, but never off)
-    if (here && !m_kwin.turn(turn.off, turn.on)) {
-        NgWindows::undo(change.keys);
-        m_kwin.turn(turn.on.isEmpty() ? QStringList() : QStringList{turn.on}, turn.off.value(0));
-        failed(change.place, u"effect"_s);
+    if (!turnNow(what, turn).isEmpty() && here) {
+        const bool saved = NgWindows::undo(change.keys);
+        const QString wrong = turnNow(what, {.off = turn.on.isEmpty() ? QStringList() : QStringList{turn.on}, .on = turn.off.value(0), .entries = {}, .kept = {}});
+        if (!saved) {
+            s_late.remove(what);
+        }
+        failed(change.place, !saved ? u"half"_s : wrong.isEmpty() ? u"effect"_s : wrong);
         return;
     }
     tell(change.keys);
@@ -381,6 +401,21 @@ void NgWindowsPage::turnEffect(const QString &what, bool on)
         return turn.kept.contains(step.key);
     });
     done(change);
+}
+
+QString NgWindowsPage::turnNow(const QString &what, const Turn &turn)
+{
+    s_late.remove(what);
+    if (m_kwin.state() == "here"_L1 && m_kwin.effects()) {
+        if (m_kwin.turn(turn.off, turn.on)) {
+            return {};
+        }
+        if (m_kwin.effects()) {
+            return u"half"_s;
+        }
+    }
+    s_late.insert(what, turn);
+    return u"late"_s;
 }
 
 void NgWindowsPage::setCorner(int place, const QString &action)
@@ -404,9 +439,41 @@ void NgWindowsPage::setCorner(int place, const QString &action)
     done(change);
 }
 
-QString NgWindowsPage::addDesktop()
+bool NgWindowsPage::look()
 {
     if (!m_kwin.look()) {
+        return false;
+    }
+    settle();
+    return true;
+}
+
+bool NgWindowsPage::became(KWinLink::Answer answer, const Change &change, const QList<Desktop> &before)
+{
+    if (answer != KWinLink::Answer::Yes) {
+        if (answer == KWinLink::Answer::Unsure) {
+            s_awaited = Awaited{.change = change, .before = before};
+        }
+        failed(change.place, troubleOf(answer));
+        return false;
+    }
+    // (some of it is known only now)
+    Change its = change;
+    if (its.desk->kind == Desk::Added) {
+        its.desk->position = std::max(0, indexOf(its.desk->id));
+        its.name = its.desk->after = m_kwin.desktops().value(its.desk->position).name;
+    } else if (its.desk->kind == Desk::Removed) {
+        its.desk->rowsAfter = rows();
+        // (its windows have gone to the one that has taken its place, or to the last)
+        its.value = desktops().value(std::min(its.desk->position, int(m_kwin.desktops().size()) - 1)).toMap().value(u"name"_s).toString();
+    }
+    done(its);
+    return true;
+}
+
+QString NgWindowsPage::addDesktop()
+{
+    if (!look()) {
         failed(u"desktops"_s, u"kwin"_s);
         return {};
     }
@@ -415,15 +482,10 @@ QString NgWindowsPage::addDesktop()
         refresh();
         return {};
     }
-    const QString id = m_kwin.create(position, freeName(position));
-    const int at = indexOf(id);
-    if (at < 0) {
-        failed(u"desktops"_s, u"kwin"_s);
-        return {};
-    }
-    const QString name = m_kwin.desktops().at(at).name;
-    done({.what = u"added"_s, .value = {}, .name = name, .place = u"desktops"_s, .keys = {}, .desk = Desk{.kind = Desk::Added, .id = id, .before = {}, .after = name, .position = at, .rowsBefore = rows(), .rowsAfter = rows()}});
-    return id;
+    const QList<Desktop> before = m_kwin.desktops();
+    Desk desk{.kind = Desk::Added, .id = {}, .before = {}, .after = freeName(position), .position = position, .rowsBefore = rows(), .rowsAfter = rows()};
+    const KWinLink::Answer answer = m_kwin.create(position, desk.after, desk.id);
+    return became(answer, {.what = u"added"_s, .value = {}, .name = {}, .place = u"desktops"_s, .keys = {}, .desk = desk}, before) ? desk.id : QString();
 }
 
 void NgWindowsPage::keepName(const QString &id, const QString &name)
@@ -433,7 +495,7 @@ void NgWindowsPage::keepName(const QString &id, const QString &name)
 
 bool NgWindowsPage::renameDesktop(const QString &id, const QString &name)
 {
-    if (!m_kwin.look()) {
+    if (!look()) {
         failed(u"desktops"_s, u"kwin"_s);
         return false;
     }
@@ -450,18 +512,16 @@ bool NgWindowsPage::renameDesktop(const QString &id, const QString &name)
         refresh();
         return true;
     }
-    if (!m_kwin.rename(id, after)) {
-        failed(u"desktops"_s, u"kwin"_s);
+    if (!became(m_kwin.rename(id, after), {.what = u"renamed"_s, .value = before, .name = after, .place = u"desktops"_s, .keys = {}, .desk = Desk{.kind = Desk::Renamed, .id = id, .before = before, .after = after, .position = at, .rowsBefore = rows(), .rowsAfter = rows()}})) {
         return false;
     }
     keepName();
-    done({.what = u"renamed"_s, .value = before, .name = after, .place = u"desktops"_s, .keys = {}, .desk = Desk{.kind = Desk::Renamed, .id = id, .before = before, .after = after, .position = at, .rowsBefore = rows(), .rowsAfter = rows()}});
     return true;
 }
 
 void NgWindowsPage::removeDesktop(const QString &id)
 {
-    if (!m_kwin.look()) {
+    if (!look()) {
         failed(u"desktops"_s, u"kwin"_s);
         return;
     }
@@ -471,20 +531,13 @@ void NgWindowsPage::removeDesktop(const QString &id)
         return;
     }
     const QString name = desktops().at(at).toMap().value(u"name"_s).toString();
-    Desk desk{.kind = Desk::Removed, .id = id, .before = m_kwin.desktops().at(at).name, .after = {}, .position = at, .rowsBefore = rows(), .rowsAfter = 1};
-    if (!m_kwin.remove(id)) {
-        failed(u"desktops"_s, u"kwin"_s);
-        return;
-    }
-    desk.rowsAfter = rows();
-    // (its windows have gone to the one that has taken its place, or to the last)
-    const QString to = desktops().value(std::min(at, int(m_kwin.desktops().size()) - 1)).toMap().value(u"name"_s).toString();
-    done({.what = u"removed"_s, .value = to, .name = name, .place = u"desktops"_s, .keys = {}, .desk = desk});
+    const Desk desk{.kind = Desk::Removed, .id = id, .before = m_kwin.desktops().at(at).name, .after = {}, .position = at, .rowsBefore = rows(), .rowsAfter = 1};
+    became(m_kwin.remove(id), {.what = u"removed"_s, .value = {}, .name = name, .place = u"desktops"_s, .keys = {}, .desk = desk});
 }
 
 void NgWindowsPage::setRows(int wanted)
 {
-    if (!m_kwin.look()) {
+    if (!look()) {
         failed(u"desktops"_s, u"kwin"_s);
         return;
     }
@@ -493,11 +546,7 @@ void NgWindowsPage::setRows(int wanted)
         refresh();
         return;
     }
-    if (!m_kwin.setRows(wanted)) {
-        failed(u"desktops"_s, u"kwin"_s);
-        return;
-    }
-    done({.what = u"rows"_s, .value = QString::number(wanted), .name = {}, .place = u"desktops"_s, .keys = {}, .desk = Desk{.kind = Desk::Rows, .id = {}, .before = {}, .after = {}, .position = 0, .rowsBefore = before, .rowsAfter = wanted}});
+    became(m_kwin.setRows(wanted), {.what = u"rows"_s, .value = QString::number(wanted), .name = {}, .place = u"desktops"_s, .keys = {}, .desk = Desk{.kind = Desk::Rows, .id = {}, .before = {}, .after = {}, .position = 0, .rowsBefore = before, .rowsAfter = wanted}});
 }
 
 void NgWindowsPage::tryLayout(const QString &id)
@@ -603,41 +652,110 @@ void NgWindowsPage::failed(const QString &place, const QString &what)
     refresh();
 }
 
-bool NgWindowsPage::undoDesk(const Desk &desk)
+void NgWindowsPage::drop(int number)
 {
-    if (!m_kwin.look()) {
-        return false;
+    s_changes.removeIf([number](const Change &change) {
+        return change.number == number;
+    });
+}
+
+void NgWindowsPage::settle()
+{
+    const QString told = m_error.value(u"what"_s).toString();
+    if (s_awaited && m_kwin.state() == "here"_L1) {
+        using Answer = KWinLink::Answer;
+        Awaited awaited = *std::exchange(s_awaited, {});
+        Desk &desk = *awaited.change.desk;
+        const auto is = [](bool so) {
+            return so ? Answer::Yes : Answer::No;
+        };
+        if (awaited.undoing) {
+            QString id;
+            const Answer answer = m_kwin.made(awaited.before, desk.before, id);
+            const QString wrong = answer == Answer::Yes ? putBack(desk, id) : troubleOf(answer);
+            if (answer != Answer::No) {
+                drop(awaited.change.number);
+            }
+            if (wrong.isEmpty()) {
+                m_error.clear();
+            } else if (answer != Answer::No || told == "unsure"_L1) {
+                failed(u"undo"_s, wrong);
+            }
+        } else {
+            const Answer answer = desk.kind == Desk::Added ? m_kwin.made(awaited.before, desk.after, desk.id)
+                : desk.kind == Desk::Removed               ? is(indexOf(desk.id) < 0)
+                : desk.kind == Desk::Rows                  ? is(rows() == desk.rowsAfter)
+                                                           : is(m_kwin.desktops().contains(Desktop{desk.id, desk.after}));
+            if (answer != Answer::No || told == "unsure"_L1) {
+                became(answer, awaited.change);
+            }
+        }
+    } else if (told == "unsure"_L1 && m_kwin.state() == "here"_L1) {
+        m_error.clear(); // (it was an undo: whether it was done is seen from the changes that are left)
     }
-    switch (desk.kind) {
-    case Desk::Added:
-        return m_kwin.remove(desk.id);
-    case Desk::Renamed:
-        return m_kwin.rename(desk.id, desk.before);
-    case Desk::Rows:
-        return desk.rowsBefore > m_kwin.desktops().size() || m_kwin.setRows(desk.rowsBefore);
-    case Desk::Removed:
-        break;
+    if (!s_late.isEmpty() && m_kwin.effects()) {
+        bool well = true;
+        const auto late = std::exchange(s_late, {});
+        for (const auto &[what, wish] : late.asKeyValueRange()) {
+            const Turn turn = m_kwin.effects() ? leftOf(wish, effects(what)) : wish;
+            if (!turn.off.isEmpty() || !turn.on.isEmpty()) {
+                well = turnNow(what, turn) != "half"_L1 && well;
+            }
+        }
+        if (told == "late"_L1 && s_late.isEmpty()) {
+            well ? m_error.clear() : void(m_error.insert(u"what"_s, u"half"_s));
+        }
     }
-    const QString id = m_kwin.create(desk.position, desk.before);
-    if (id.isEmpty()) {
-        return false;
-    }
+}
+
+QString NgWindowsPage::putBack(const Desk &desk, const QString &id)
+{
     // (it is a new one for KWin: the changes made to it before are now of this)
     for (Change &change : s_changes) {
         if (change.desk && change.desk->id == desk.id) {
             change.desk->id = id;
         }
     }
-    if (desk.rowsBefore != desk.rowsAfter && rows() == desk.rowsAfter) {
-        m_kwin.setRows(desk.rowsBefore);
+    if (desk.rowsBefore == desk.rowsAfter || rows() != desk.rowsAfter || m_kwin.setRows(desk.rowsBefore) == KWinLink::Answer::Yes) {
+        return {};
     }
-    return true;
+    // (the desktop is not to be made again for them: they are a change of their own from now on)
+    s_changes.append({.what = u"rows"_s, .value = QString::number(desk.rowsAfter), .name = {}, .place = u"desktops"_s, .keys = {}, .desk = Desk{.kind = Desk::Rows, .id = {}, .before = {}, .after = {}, .position = 0, .rowsBefore = desk.rowsBefore, .rowsAfter = desk.rowsAfter}, .off = {}, .on = {}, .number = ++s_number});
+    return u"rows"_s;
+}
+
+QString NgWindowsPage::undoDesk(const Change &change)
+{
+    const Desk &desk = *change.desk;
+    switch (desk.kind) {
+    case Desk::Added:
+        return troubleOf(m_kwin.remove(desk.id));
+    case Desk::Renamed:
+        return troubleOf(m_kwin.rename(desk.id, desk.before));
+    case Desk::Rows:
+        return desk.rowsBefore > m_kwin.desktops().size() ? u"few"_s : troubleOf(m_kwin.setRows(desk.rowsBefore));
+    case Desk::Removed:
+        break;
+    }
+    const QList<Desktop> before = m_kwin.desktops();
+    QString id;
+    const KWinLink::Answer answer = m_kwin.create(desk.position, desk.before, id);
+    if (answer == KWinLink::Answer::Unsure) {
+        s_awaited = Awaited{.change = change, .before = before, .undoing = true};
+    }
+    return answer == KWinLink::Answer::Yes ? putBack(desk, id) : troubleOf(answer);
 }
 
 void NgWindowsPage::undo(int number)
 {
+    // (how things are now: what somebody else changed a moment ago is not to be written over, and one effect turned on
+    // elsewhere would be two with this one)
+    if (!s_changes.isEmpty() && s_changes.constLast().desk && !look()) {
+        failed(u"undo"_s, u"kwin"_s);
+        return;
+    }
     if (!s_changes.isEmpty() && EffectSwitches.contains(s_changes.constLast().what) && m_kwin.state() == "here"_L1) {
-        m_kwin.lookEffects(); // (one turned on elsewhere a moment ago: this one with it would be two)
+        m_kwin.lookEffects();
     }
     forget();
     if (s_changes.isEmpty() || s_changes.constLast().number != number) {
@@ -645,25 +763,30 @@ void NgWindowsPage::undo(int number)
         return;
     }
     const Change last = s_changes.constLast();
-    if (last.desk && !undoDesk(*last.desk)) {
+    if (const QString wrong = last.desk ? undoDesk(last) : QString(); !wrong.isEmpty()) {
         // (KWin is there and will not: it would say so again, and what was done before could never be taken back)
-        if (m_kwin.look()) {
-            s_changes.removeLast();
+        if (wrong != "unsure"_L1 && (wrong != "kwin"_L1 || m_kwin.look())) {
+            drop(last.number);
         }
-        failed(u"undo"_s, u"kwin"_s);
+        failed(u"undo"_s, wrong);
         return;
     }
     if (!NgWindows::undo(last.keys)) {
         failed(u"undo"_s, u"write"_s);
         return;
     }
-    if (EffectSwitches.contains(last.what) && m_kwin.effects() && !m_kwin.turn(last.on.isEmpty() ? QStringList() : QStringList{last.on}, last.off.value(0))) {
-        s_changes.removeLast();
-        failed(u"undo"_s, u"kwin"_s);
-        return;
+    if (EffectSwitches.contains(last.what)) {
+        const bool here = m_kwin.state() == "here"_L1;
+        const QString wrong = turnNow(last.what, {.off = last.on.isEmpty() ? QStringList() : QStringList{last.on}, .on = last.off.value(0), .entries = {}, .kept = {}});
+        if (here && !wrong.isEmpty()) {
+            tell(last.keys);
+            drop(last.number);
+            failed(u"undo"_s, wrong);
+            return;
+        }
     }
     tell(last.keys);
-    s_changes.removeLast();
+    drop(last.number);
     m_error.clear();
     refresh();
 }

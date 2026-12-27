@@ -12,6 +12,7 @@
 
 #include <KQuickConfigModule>
 
+#include <QHash>
 #include <QProcess>
 #include <QTimer>
 #include <QVariantList>
@@ -48,7 +49,9 @@ class NgWindowsPage : public KQuickConfigModule
     Q_PROPERTY(QVariantMap keys READ keys NOTIFY changed)
     // the last change that can be undone: "number", "what", "value", "name", "count"; empty: none
     Q_PROPERTY(QVariantMap undoable READ undoable NOTIFY changed)
-    // "place" ("open", "windows", "desktops", "corners", "tabs", "motion", "undo") and "what" ("write", "locked", "kwin", "effect")
+    // "place" ("open", "windows", "desktops", "corners", "tabs", "motion", "undo") and "what": "write", "locked", "kwin" (it did
+    // not do it), "unsure" and "mixed" (see KWinLink::Answer), "effect" (it cannot, and all is as before), "half" (not all of it
+    // is), "late" (the effect follows when KWin answers), "few" (desktops, for the rows of before), "rows" (they alone are not back)
     Q_PROPERTY(QVariantMap error READ error NOTIFY changed)
     Q_PROPERTY(int mostDesktops READ mostDesktops CONSTANT)
 
@@ -77,7 +80,7 @@ public:
 
     // the id of the new one
     Q_INVOKABLE QString addDesktop();
-    // empty: KWin's own name for its place. False: KWin did not do it
+    // empty: KWin's own name for its place. False: KWin did not do it, or did not say
     Q_INVOKABLE bool renameDesktop(const QString &id, const QString &name);
     // a name being typed: it is given if the page goes meanwhile. No id: nothing is
     Q_INVOKABLE void keepName(const QString &id = {}, const QString &name = {});
@@ -127,12 +130,30 @@ private:
         QString on = {};
         int number = 0;
     };
+    // asked of KWin, which did not answer
+    struct Awaited {
+        Change change;
+        QList<NgWindows::Desktop> before; // what there was
+        bool undoing = false; // it was the undo of a desktop that was removed
+    };
 
     void readFiles();
     QList<NgWindows::Effect> effects(const QString &what) const;
     void turnEffect(const QString &what, bool on);
+    // KWin turns them off and on, now or when it answers again. What went wrong; empty: nothing
+    QString turnNow(const QString &what, const NgWindows::Turn &turn);
     void tell(const NgWindows::Steps &steps);
-    bool undoDesk(const Desk &desk);
+    // what came of a change asked of KWin. True: it is done
+    bool became(NgWindows::KWinLink::Answer answer, const Change &change, const QList<NgWindows::Desktop> &before = {});
+    // what went wrong, as in "error"; empty: nothing
+    QString undoDesk(const Change &change);
+    // the desktop that was removed is there again, with another id
+    QString putBack(const Desk &desk, const QString &id);
+    // now, and what was awaited with it. False: KWin does not answer
+    bool look();
+    // KWin answers again: what it had not said, and what it has not heard
+    void settle();
+    void drop(int number);
     // what somebody else has changed since is not ours to take back
     void forget();
     void done(const Change &change);
@@ -155,6 +176,8 @@ private:
     // the oldest first. (They outlive the page, which goes when one looks at another)
     static inline QList<Change> s_changes;
     static inline int s_number = 0;
+    static inline std::optional<Awaited> s_awaited;
+    static inline QHash<QString, NgWindows::Turn> s_late;
     QTimer m_soon;
     QProcess m_sample;
     QString m_sampler;

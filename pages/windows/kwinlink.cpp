@@ -7,6 +7,7 @@
 #include <QDBusArgument>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
+#include <QDBusError>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
 #include <QDBusServiceWatcher>
@@ -183,35 +184,63 @@ void KWinLink::take(const QDBusMessage &reply)
     }
 }
 
-QString KWinLink::create(int position, const QString &name)
+KWinLink::Answer KWinLink::outcome(const QDBusMessage &reply, const std::function<bool()> &so)
 {
-    if (!look()) {
-        return {};
+    if (reply.type() != QDBusMessage::ReplyMessage) {
+        // (it said no, or was not there to be asked: anything else is silence, and it may have done it all the same)
+        const QDBusError::ErrorType error = QDBusError(reply).type();
+        if (error != QDBusError::NoReply && error != QDBusError::Timeout && error != QDBusError::TimedOut && error != QDBusError::Disconnected) {
+            return Answer::No;
+        }
     }
+    return !look() ? Answer::Unsure : so() ? Answer::Yes : Answer::No;
+}
+
+KWinLink::Answer KWinLink::create(int position, const QString &name, QString &id)
+{
     const QList<Desktop> before = m_desktops;
-    if (ask(Desktops, DesktopsInterface, u"createDesktop"_s, {uint(position), name}).type() != QDBusMessage::ReplyMessage || !look()) {
-        return {};
-    }
-    const auto made = std::ranges::find_if(m_desktops, [&before](const Desktop &desktop) {
-        return std::ranges::find(before, desktop.id, &Desktop::id) == before.cend();
+    Answer answer = Answer::No;
+    const Answer asked = outcome(ask(Desktops, DesktopsInterface, u"createDesktop"_s, {uint(position), name}), [&] {
+        answer = made(before, name, id);
+        return answer != Answer::No;
     });
-    return made != m_desktops.cend() ? made->id : QString();
+    return asked == Answer::Yes ? answer : asked;
 }
 
-bool KWinLink::rename(const QString &id, const QString &name)
+KWinLink::Answer KWinLink::made(const QList<Desktop> &before, const QString &name, QString &id) const
 {
-    return ask(Desktops, DesktopsInterface, u"setDesktopName"_s, {id, name}).type() == QDBusMessage::ReplyMessage && look() && m_desktops.contains(Desktop{id, name});
+    QStringList found;
+    for (const Desktop &desktop : m_desktops) {
+        if (std::ranges::find(before, desktop.id, &Desktop::id) == before.cend() && (name.isEmpty() || desktop.name == name)) {
+            found.append(desktop.id);
+        }
+    }
+    if (found.size() != 1) {
+        return found.isEmpty() ? Answer::No : Answer::Mixed;
+    }
+    id = found.constFirst();
+    return Answer::Yes;
 }
 
-bool KWinLink::remove(const QString &id)
+KWinLink::Answer KWinLink::rename(const QString &id, const QString &name)
 {
-    return ask(Desktops, DesktopsInterface, u"removeDesktop"_s, {id}).type() == QDBusMessage::ReplyMessage && look()
-        && std::ranges::find(m_desktops, id, &Desktop::id) == m_desktops.cend();
+    return outcome(ask(Desktops, DesktopsInterface, u"setDesktopName"_s, {id, name}), [&] {
+        return m_desktops.contains(Desktop{id, name});
+    });
 }
 
-bool KWinLink::setRows(int rows)
+KWinLink::Answer KWinLink::remove(const QString &id)
 {
-    return ask(Desktops, Properties, u"Set"_s, {DesktopsInterface, u"rows"_s, QVariant::fromValue(QDBusVariant(uint(rows)))}).type() == QDBusMessage::ReplyMessage && look() && m_rows == rows;
+    return outcome(ask(Desktops, DesktopsInterface, u"removeDesktop"_s, {id}), [&] {
+        return std::ranges::find(m_desktops, id, &Desktop::id) == m_desktops.cend();
+    });
+}
+
+KWinLink::Answer KWinLink::setRows(int rows)
+{
+    return outcome(ask(Desktops, Properties, u"Set"_s, {DesktopsInterface, u"rows"_s, QVariant::fromValue(QDBusVariant(uint(rows)))}), [&] {
+        return m_rows == rows;
+    });
 }
 
 void KWinLink::takeEffects(const QDBusMessage &reply)
@@ -267,7 +296,12 @@ bool KWinLink::lookEffects()
     ++m_askingEffects;
     const QDBusMessage reply = ask(Effects, Properties, u"GetAll"_s, {EffectsInterface});
     takeEffects(reply);
-    return reply.type() == QDBusMessage::ReplyMessage;
+    if (reply.type() != QDBusMessage::ReplyMessage) {
+        m_effects.reset();
+        soon();
+        return false;
+    }
+    return true;
 }
 
 bool KWinLink::turn(const QStringList &off, const QString &on)

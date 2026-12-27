@@ -516,6 +516,26 @@ private Q_SLOTS:
         QVERIFY(!QFile::exists(memoryFile()));
     }
 
+    // what KWin was not there to hear, once it answers
+    void leftToDo()
+    {
+        const auto left = [](const Turn &wish, const Running &now) {
+            const Turn turn = leftOf(wish, effectsFor(u"blur"_s, now));
+            return std::pair(turn.off, turn.on);
+        };
+        const QStringList both{u"blur"_s, u"better_blur_dx"_s};
+        const Turn wish{.off = {u"better_blur_dx"_s}, .on = u"blur"_s, .entries = {}, .kept = {}};
+        const std::pair<QStringList, QString> nothing;
+        put(u"config/kwinrc"_s, "[Plugins]\nbetter_blur_dxEnabled=false\nblurEnabled=true\n");
+        QCOMPARE(left(wish, with(both, {u"better_blur_dx"_s})), std::pair(wish.off, wish.on));
+        QCOMPARE(left(wish, with(both, {u"blur"_s})), nothing);
+        QCOMPARE(left(wish, with(both, {}, {u"blur"_s})), nothing);
+        // (chosen otherwise meanwhile: never two)
+        put(u"config/kwinrc"_s, "[Plugins]\nbetter_blur_dxEnabled=true\nblurEnabled=false\n");
+        QCOMPARE(left(wish, with(both, {u"better_blur_dx"_s})), nothing);
+        QCOMPARE(left(wish, with(both, {})), nothing);
+    }
+
     // --- Alt+Tab
 
     void pictures()

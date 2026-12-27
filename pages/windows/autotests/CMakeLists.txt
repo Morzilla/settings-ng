@@ -5,6 +5,11 @@ ecm_add_test(windowstest.cpp ../rules.cpp ../edges.cpp ../effects.cpp ../layouts
     LINK_LIBRARIES Qt::Test Qt::Gui KF6::ConfigCore KF6::CoreAddons)
 target_include_directories(windowstest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
+ecm_add_test(undotest.cpp ../ngwindows.cpp ../kwinlink.cpp ../rules.cpp ../edges.cpp ../effects.cpp ../layouts.cpp ../../access/settings.cpp
+    TEST_NAME windowsundotest
+    LINK_LIBRARIES Qt::Test Qt::Gui Qt::DBus KF6::ConfigCore KF6::CoreAddons KF6::I18n KF6::KCMUtilsQuick)
+target_include_directories(windowsundotest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
+
 # (an effect of KWin's to be found on the disk: its name and nothing else)
 add_library(ng_test_blur MODULE plugin/plugin.cpp)
 target_link_libraries(ng_test_blur PRIVATE Qt::Core)

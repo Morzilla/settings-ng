@@ -50,6 +50,9 @@ struct Turn {
 // To be done in this order: first off, then on, or there would be two for a moment. Nothing in it: it cannot be done
 Turn turnTo(const QString &what, bool on, const QList<Effect> &effects);
 
+// What is left to do of "wish" when KWin answers again: it may have done it meanwhile, or somebody may have chosen otherwise
+Turn leftOf(const Turn &wish, const QList<Effect> &effects);
+
 // the one that was turned off here last, and where that is remembered; empty: none
 QString lastOf(const QString &what);
 QString memoryFile();

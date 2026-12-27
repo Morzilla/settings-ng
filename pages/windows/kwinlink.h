@@ -11,6 +11,7 @@
 #include <QStringList>
 #include <QTimer>
 
+#include <functional>
 #include <optional>
 
 class QDBusMessage;
@@ -39,16 +40,26 @@ public:
     // the id of the one in use
     QString current() const;
 
-    // the id of the new one; empty: it was not made. "name": empty for KWin's own
-    QString create(int position, const QString &name);
-    bool rename(const QString &id, const QString &name);
-    bool remove(const QString &id);
-    bool setRows(int rows);
+    // What became of something asked of it. "Unsure": it did not answer, and may have done it: how things are tells it, once it
+    // answers again. "Mixed": it did it, but somebody else made a desktop too, and which is which cannot be told
+    enum class Answer {
+        No,
+        Yes,
+        Unsure,
+        Mixed,
+    };
+    // "name": empty for KWin's own. "id": of the new one
+    Answer create(int position, const QString &name, QString &id);
+    // the one made with that name since there were only those
+    Answer made(const QList<Desktop> &before, const QString &name, QString &id) const;
+    Answer rename(const QString &id, const QString &name);
+    Answer remove(const QString &id);
+    Answer setRows(int rows);
 
     // an effect is there and this computer can show it (taken for granted until KWin answers)
     bool can(const QString &effect) const;
     const std::optional<Running> &effects() const;
-    // now, and waiting for it. False: it does not answer
+    // now, and waiting for it. False: it does not answer, and how they are is not known any more
     bool lookEffects();
     // these off, and then this one on (empty: none); true: they are so
     bool turn(const QStringList &off, const QString &on);
@@ -68,6 +79,8 @@ private Q_SLOTS:
 private:
     QDBusMessage ask(const QString &path, const QString &interface, const QString &method, const QVariantList &arguments) const;
     void take(const QDBusMessage &reply);
+    // "so": what was asked for is there
+    Answer outcome(const QDBusMessage &reply, const std::function<bool()> &so);
     void askEffects();
     void takeEffects(const QDBusMessage &reply);
 

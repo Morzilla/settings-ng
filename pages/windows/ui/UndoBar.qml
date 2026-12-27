@@ -51,6 +51,19 @@ Item {
         return "";
     }
 
+    readonly property string trouble: {
+        switch (kcm.error.what) {
+        case "kwin": return page.t("It could not be put back: KWin, which looks after the windows, did not do it.", "Non si è potuto rimettere com'era: KWin, che si occupa delle finestre, non l'ha fatto.");
+        case "unsure": return page.t("KWin, which looks after the windows, is not answering. Whether it was put back is seen here as soon as it answers.", "KWin, che si occupa delle finestre, non risponde. Se è tornato com'era lo vedi qui appena risponde.");
+        case "mixed": return page.t("The desktop should be back, but another program made one at the same moment and they cannot be told apart: what was done to it before cannot be undone any more.", "La scrivania dovrebbe essere tornata, ma nello stesso momento un altro programma ne ha fatta una e non si distinguono: quello che le era stato fatto prima non si può più annullare.");
+        case "few": return page.t("The rows stay as they are: there are fewer desktops now than there were rows.", "Le file restano così: adesso le scrivanie sono meno delle file di prima.");
+        case "rows": return page.t("The desktop is back, but not the rows it was in: KWin did not put them back.", "La scrivania è tornata, ma le file no: KWin non le ha rimesse com'erano.");
+        case "late": return page.t("The setting is as before, but KWin is not answering: the effect follows as soon as it does.", "L'impostazione è come prima, ma KWin non risponde: l'effetto la segue appena risponde.");
+        case "half": return page.t("The setting is as before, but KWin did not do the same with the effect: the switch shows how it is now.", "L'impostazione è come prima, ma KWin non ha fatto lo stesso con l'effetto: l'interruttore mostra com'è adesso.");
+        }
+        return page.t("It could not be put back: the file cannot be written.", "Non si è potuto rimettere com'era: il file non si può scrivere.");
+    }
+
     // the keyboard was on a button, and the bar goes away
     signal leaving()
     function after(keyboard, deed) {
@@ -75,8 +88,7 @@ Item {
         anchors.bottomMargin: Kirigami.Units.largeSpacing
         icon: bar.wrong ? "dialog-warning-symbolic" : "checkmark-symbolic"
         tint: bar.wrong ? bar.page.look.bad : bar.page.look.accent
-        text: !bar.wrong ? bar.what : kcm.error.what === "kwin" ? bar.page.t("It could not be put back: KWin, which looks after the windows, did not do it.", "Non si è potuto rimettere com'era: KWin, che si occupa delle finestre, non l'ha fatto.")
-                                                                : bar.page.t("It could not be put back: the file cannot be written.", "Non si è potuto rimettere com'era: il file non si può scrivere.")
+        text: !bar.wrong ? bar.what : bar.trouble
         Hint {
             visible: (bar.last.count ?? 0) > 1 && !bar.wrong
             Layout.fillWidth: false
