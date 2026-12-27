@@ -337,7 +337,7 @@ void SettingsBase::loadCurrentView()
 
 void SettingsBase::viewChange(bool state)
 {
-    setCaption(view->moduleView()->activeModuleName(), state);
+    setCaption(view->pageName(), state);
 }
 
 void SettingsBase::slotGeometryChanged()

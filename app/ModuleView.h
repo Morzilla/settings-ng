@@ -20,6 +20,7 @@ class KCModule;
 class KPageWidgetItem;
 class KPluginMetaData;
 class MenuItem;
+class StandIn;
 
 /**
  * @brief Provides a convenient way to display modules
@@ -128,6 +129,19 @@ public:
     void requestActivation(const QVariantList &args);
 
     /**
+     * Settings NG: puts up, in place of the page that is open, what stands for the next one until it is made (see
+     * standin.h). The page that was open is only hidden: uncover() gives it back, if it has not been closed meanwhile.
+     */
+    void cover(const QString &title);
+    /**
+     * Settings NG: with the old page closed, the place of the new one is there again, under the stand-in: a page made in a
+     * hidden place would be laid out twice, there and when it is shown. The window is not painted from here to uncover().
+     */
+    void makeRoom();
+    void uncover();
+    StandIn *standIn() const;
+
+    /**
      * The active module's KPluginMetaData.
      */
     KPluginMetaData activeModuleMetadata() const;
@@ -165,6 +179,7 @@ public Q_SLOTS:
      * Reimplemented for internal reasons.\n
      */
     void keyPressEvent(QKeyEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
 
 private:
     bool resolveChanges(KCModule *currentProxy);
