@@ -177,7 +177,7 @@ NgPage {
             id: now
             visible: kcm.running
             // (with a Wi-Fi card its switch comes first, and says what the card is about)
-            title: !kcm.wifiCard && cable.ports.length === 0 && root.links.every(link => link.kind === "cable") ? root.t("By cable", "Via cavo") : ""
+            title: !kcm.wifiCard && cable.ports.length === 0 && root.links.length > 0 && root.links.every(link => link.kind === "cable") ? root.t("By cable", "Via cavo") : ""
             spacing: 14
             SwitchRow {
                 id: wifi
