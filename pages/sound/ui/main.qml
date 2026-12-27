@@ -164,7 +164,7 @@ NgPage {
                     }
                 }
                 Hint {
-                    text: PreferredDevice.source?.muted ? root.t("The microphone is off: nobody hears you.", "Il microfono è spento: nessuno ti sente.")
+                    text: PreferredDevice.source?.muted ? root.t("This microphone is off: whoever listens through it does not hear you.", "Questo microfono è spento: chi ascolta da qui non ti sente.")
                                                        : root.t("Speak: the bars move if the microphone hears you.", "Parla: le barre si muovono se il microfono ti sente.")
                 }
             }
