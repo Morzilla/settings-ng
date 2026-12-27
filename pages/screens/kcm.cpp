@@ -863,6 +863,10 @@ void KCMKScreen::refused(const QString &error)
         // (what was tried before this one is still there)
         showTried(true);
     }
+    if (m_trial && m_trial->early) {
+        // (it never came: the guard has put back all there was)
+        trialEnded(*m_trial->early);
+    }
     lookAgain();
 }
 
@@ -880,6 +884,11 @@ void KCMKScreen::sent(Step step)
                 });
                 it = it->size() < 2 ? state->erase(it) : std::next(it);
             }
+        }
+        if (std::exchange(m_trial->early, std::nullopt)) {
+            // (it came after the guard had looked: another one takes it back at once)
+            startGuard();
+            m_trial->guard->write("back\n");
         }
     }
     if (!step.before.isEmpty()) {
@@ -974,9 +983,17 @@ void KCMKScreen::undo(int number)
 void KCMKScreen::startTrial(const NgScreens::State &all, const NgScreens::State &was)
 {
     m_trial = std::make_unique<Trial>();
+    m_trial->all = all;
     m_trial->was = was;
+    m_trial->closed = m_lidClosed;
     m_trial->what = m_what;
     m_trial->name = m_name;
+    startGuard();
+    Q_EMIT questionChanged();
+}
+
+void KCMKScreen::startGuard()
+{
     m_trial->guard = std::make_unique<QProcess>();
     QProcess *guard = m_trial->guard.get();
     guard->setProcessChannelMode(QProcess::ForwardedErrorChannel);
@@ -999,13 +1016,12 @@ void KCMKScreen::startTrial(const NgScreens::State &all, const NgScreens::State 
         path = Guard;
     }
     guard->start(path, {QString::number(TrySeconds)});
-    guard->write(NgScreens::WayBack(all, was, m_lidClosed).toJson() + '\n');
-    Q_EMIT questionChanged();
+    guard->write(NgScreens::WayBack(m_trial->all, m_trial->was, m_trial->closed).toJson() + '\n');
 }
 
 void KCMKScreen::hear()
 {
-    while (m_trial && m_trial->guard->canReadLine()) {
+    while (m_trial && m_trial->guard && m_trial->guard->canReadLine()) {
         const QByteArray line = m_trial->guard->readLine().trimmed();
         if (line.startsWith("ready ")) {
             m_trial->until = line.mid(6).toLongLong();
@@ -1019,10 +1035,10 @@ void KCMKScreen::hear()
             m_send.stop();
             Q_EMIT questionChanged();
         } else if (line.startsWith("left ")) {
-            m_trial->was = NgScreens::WayBack::fromJson(line.mid(5)).was();
+            m_trial->left = NgScreens::WayBack::fromJson(line.mid(5)).was();
         } else if (line == "waiting") {
             // the rest is back; what is unplugged will be too, and there is nothing to wait for here
-            const Step rest{0, m_trial->what, m_trial->name, m_trial->was, {}, {}};
+            const Step rest{0, m_trial->what, m_trial->name, m_trial->left, {}, {}};
             QProcess *guard = m_trial->guard.get();
             trialEnded(NgScreens::Back);
             follow(guard, rest);
@@ -1076,14 +1092,25 @@ void KCMKScreen::trialEnded(int code)
     if (!m_trial) {
         return;
     }
-    const auto trial = std::move(m_trial);
-    trial->guard->disconnect(this);
-    if (QProcess *guard = trial->guard.release(); guard->state() == QProcess::NotRunning) {
-        guard->deleteLater();
-    } else {
-        guard->setParent(this);
+    if (QProcess *guard = m_trial->guard.release()) {
+        guard->disconnect(this);
+        if (guard->state() == QProcess::NotRunning) {
+            guard->deleteLater();
+        } else {
+            guard->setParent(this);
+        }
     }
     m_covered = false;
+    if (m_sending && code != NgScreens::Kept) {
+        // A slow system: the change is still to come, and nobody would be there to take it back. It is over when that is known
+        m_trial->early = code;
+        m_trial->back = true;
+        m_again = false;
+        m_send.stop();
+        Q_EMIT questionChanged();
+        return;
+    }
+    const auto trial = std::move(m_trial);
     if (code == NgScreens::Kept) {
         // what is still not as it was before
         const NgScreens::State was = NgScreens::difference(trial->was, m_real);
@@ -1098,7 +1125,7 @@ void KCMKScreen::trialEnded(int code)
         m_send.start(0);
         return;
     }
-    if (code == NgScreens::Unusable) {
+    if (code == NgScreens::Unusable && !trial->applied) {
         setTrouble(u"guard"_s);
     } else if (code == NgScreens::Partly) {
         setTrouble(u"gone"_s);

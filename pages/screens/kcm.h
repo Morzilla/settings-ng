@@ -113,8 +113,11 @@ private Q_SLOTS:
 
 private:
     struct Trial {
-        // what it has changed, as it was before
+        // how all was, and what it has changed, as it was before
+        NgScreens::State all;
         NgScreens::State was;
+        bool closed = false; // the lid, then
+        NgScreens::State left; // what the guard still waits for
         QString what;
         QString name;
         qint64 until = 0;
@@ -124,6 +127,8 @@ private:
         bool seen = false; // nothing of it is still on its way to the screens
         bool told = false; // one has said no
         bool unplugged = false;
+        // the guard is done, and a change is still on its way: how it ended
+        std::optional<int> early;
         std::unique_ptr<QProcess> guard;
     };
     struct Step {
@@ -163,6 +168,7 @@ private:
     void refused(const QString &error);
     void sent(Step step);
     void startTrial(const NgScreens::State &all, const NgScreens::State &was);
+    void startGuard();
     void showTried(bool seen);
     void keepAll();
     void giveBack();

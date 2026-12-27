@@ -283,6 +283,11 @@ private:
                 m_again.start(250);
                 return;
             }
+            if (!m_written && !m_waiting && ++m_looks <= 4) {
+                // (nothing has changed: what the page asked for just before it went may still be on its way)
+                m_again.start(250);
+                return;
+            }
             if (m_way.done(config, closed)) {
                 QCoreApplication::exit(m_way.lacks() ? Partly : Back);
                 return;
@@ -297,6 +302,7 @@ private:
             QCoreApplication::exit(Failed);
             return;
         }
+        m_written = true;
         auto *write = new KScreen::SetConfigOperation(wanted);
         // (it is believed when it is read again, not when it is said)
         connect(write, &KScreen::SetConfigOperation::finished, this, [this] {
@@ -309,6 +315,8 @@ private:
     QTimer m_again;
     QTimer m_silence;
     int m_tries = 0;
+    int m_looks = 0;
+    bool m_written = false;
     bool m_waiting = false;
 };
 
