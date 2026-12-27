@@ -49,7 +49,7 @@ class KCMKScreen : public KQuickConfigModule
     // the trial: { until (milliseconds; 0: not yet), seen (what is tried is on the screens, and can be kept), back (it is
     // going back), what, name }; empty: there is none
     Q_PROPERTY(QVariantMap question READ question NOTIFY questionChanged)
-    // { what, name, number, count }
+    // { what, name, number, count, news (another one each time something is added to the step) }
     Q_PROPERTY(QVariantMap undoable READ undoable NOTIFY undoableChanged)
     // "refused", "guard" (without it nothing risky is tried), "back" (it could not go back), "off" (the last one), "wentBack",
     // "unplugged" (it went back because a screen was unplugged), "gone" (all is back but a resolution that is there no more)
@@ -136,6 +136,8 @@ private:
         std::optional<bool> own;
         // the dragging it comes from (0: none)
         int drag = 0;
+        // when something was last added to it, among all the times
+        int news = 0;
     };
     using Change = std::function<bool(const KScreen::OutputPtr &)>;
     using Answer = std::function<void(const QString &error)>;
@@ -205,6 +207,7 @@ private:
     // what the guard could not put back: a step, once it is known how things are
     std::optional<Step> m_rest;
     int m_lastStep = 0;
+    int m_news = 0;
     QElapsedTimer m_sinceStep;
     QString m_trouble;
 };

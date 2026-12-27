@@ -479,7 +479,7 @@ QVariantMap KCMKScreen::undoable() const
         return {};
     }
     const Step &last = m_steps.last();
-    return {{u"what"_s, last.what}, {u"name"_s, last.name}, {u"number"_s, last.number}, {u"count"_s, m_steps.size()}};
+    return {{u"what"_s, last.what}, {u"name"_s, last.name}, {u"number"_s, last.number}, {u"count"_s, m_steps.size()}, {u"news"_s, last.news}};
 }
 
 QString KCMKScreen::trouble() const
@@ -904,6 +904,7 @@ void KCMKScreen::record(const Step &step, bool merge)
             m_steps.removeFirst();
         }
     }
+    m_steps.last().news = ++m_news;
     m_sinceStep.start();
     Q_EMIT undoableChanged();
 }

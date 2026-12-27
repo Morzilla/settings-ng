@@ -58,6 +58,8 @@ Item {
     }
 
     readonly property int number: last.number ?? 0
+    // (what follows at once is the same step, and is worth telling all the same)
+    readonly property int news: last.news ?? 0
     // the last one that was put away
     property int closed: -1
     // after a while the words go, and the button stays
@@ -69,7 +71,7 @@ Item {
     onVisibleChanged: small = false
 
     // (while one is asked whether to keep it, there is nothing to undo yet)
-    visible: kcm.question.until === undefined && (what.length > 0 && number !== closed || aside)
+    visible: kcm.question.until === undefined && (what.length > 0 && news !== closed || aside)
     implicitHeight: visible ? shown.implicitHeight + 2 * Kirigami.Units.largeSpacing : 0
     Timer { running: bar.visible && !bar.small && !bar.aside && !over.hovered && !undoing.visualFocus && !closing.visualFocus; interval: 20000; onTriggered: bar.small = true }
     HoverHandler { id: over }
@@ -84,7 +86,7 @@ Item {
         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
         Keys.onReturnPressed: click()
         Keys.onEnterPressed: click()
-        onClicked: bar.closed = bar.number
+        onClicked: bar.closed = bar.news
     }
     component Undo: QQC2.Button {
         icon.name: "edit-undo-symbolic"
