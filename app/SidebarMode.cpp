@@ -216,6 +216,7 @@ SidebarMode::SidebarMode(QObject *parent,
         d->moduleView->cover(d->pageName);
         d->moduleView->show();
         Q_EMIT viewChanged(false);
+        Q_EMIT canGoBackChanged();
     });
     connect(d->moduleView->standIn(), &StandIn::painted, d->turn, &PageTurn::covered);
     connect(d->turn, &PageTurn::uncover, this, [this] {
@@ -441,10 +442,13 @@ bool SidebarMode::turnTo(const QModelIndex &activeModule, const QStringList &arg
     if (same && !d->turn->begun()) {
         restoreHistory();
         d->turn->forget();
+        // (it may be one that was made and never seen, for the click on the other)
+        d->shown = wanted;
         d->pageName = d->moduleView->activeModuleName();
         selectRows(activeModule);
         d->moduleView->requestActivation(QVariantList(args.cbegin(), args.cend()));
         Q_EMIT viewChanged(false);
+        Q_EMIT canGoBackChanged();
         return true;
     }
 
@@ -482,7 +486,10 @@ bool SidebarMode::turnTo(const QModelIndex &activeModule, const QStringList &arg
                 d->moduleView->uncover(); // (which is when it is drawn: a good part of the time)
                 d->covered = false;
             }
-            d->remember(wanted, d->making + showing.elapsed() < SlowPage);
+            // (one that could not be made says nothing of how long it takes)
+            if (d->moduleView->activeModuleMetadata().pluginId() == wanted) {
+                d->remember(wanted, d->making + showing.elapsed() < SlowPage);
+            }
         },
         settle);
     return true;
@@ -987,11 +994,20 @@ void SidebarMode::setAdvanced(bool advanced)
 
 bool SidebarMode::canGoBack() const
 {
-    return !d->history.isEmpty();
+    // (the page that is seen is one to go back to as soon as another is on its way: the button comes with the click, not
+    // later with the page)
+    return !d->history.isEmpty() || (d->turn && !d->turn->awaited().isEmpty() && !d->shown.isEmpty() && d->turn->awaited() != d->shown && d->takenBack.isEmpty());
 }
 
 void SidebarMode::goBack()
 {
+    // (another page was asked for, and is not begun: one goes back to the one that is still there)
+    if (!d->turn->awaited().isEmpty() && !d->turn->begun() && d->takenBack.isEmpty()) {
+        if (MenuItem *item = rootItem()->descendantForModule(d->moduleView->activeModuleMetadata().pluginId())) {
+            turnTo(d->model->indexForItem(item), {}, true);
+            return;
+        }
+    }
     while (!d->history.isEmpty()) {
         const QString id = d->history.constLast();
         MenuItem *item = rootItem()->descendantForModule(id);
