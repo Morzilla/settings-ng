@@ -13,6 +13,15 @@
 // and no other, is there.
 namespace NgScreens
 {
+// how the guard ends (guard.cpp), for the page
+enum End {
+    Back = 0,
+    Failed = 1,
+    Unusable = 2, // it was not told what it needs
+    Kept = 3, // it was told to keep, in time
+    Partly = 4, // all is back but a resolution that its screen has no more
+};
+
 class WayBack
 {
 public:
@@ -27,9 +36,16 @@ public:
     // Puts on it what there is to put back now. "closed": the lid is, and the laptop's own screen is off for that. False:
     // there is nothing for these screens
     bool put(const KScreen::ConfigPtr &config, bool closed) const;
-    // these screens are as they were: forgets what is of them alone. True: nothing is left to wait for
+    // whether the screens that are there still have the resolution they are to go back to
+    bool isOffered(const KScreen::ConfigPtr &config, bool closed) const;
+    // these screens are as they were, as far as they can: forgets what is of them alone. True: nothing is left to wait for
     bool done(const KScreen::ConfigPtr &config, bool closed);
+    // one of them could not have its resolution back
+    bool lacks() const;
+    // what is still to be put back
+    const State &was() const;
 
+    // (with how far it has come: who goes on from here does not do again what is done, for it may have been changed since)
     QByteArray toJson() const;
     static WayBack fromJson(const QByteArray &json);
 
@@ -45,5 +61,6 @@ private:
     bool m_closed = false;
     // the first time is over: from now on the places wait for all the screens
     bool m_waits = false;
+    bool m_lacks = false;
 };
 }

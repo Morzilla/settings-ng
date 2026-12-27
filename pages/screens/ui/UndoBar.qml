@@ -18,6 +18,7 @@ Item {
         case "refused": return page.t("The computer did not take this change: everything is as before.", "Il computer non ha accettato questa modifica: tutto è rimasto com'era.");
         case "guard": return page.t("What puts the screens back if something goes wrong did not start, so nothing was changed.", "Non è partito quello che rimette tutto a posto se qualcosa va storto: per prudenza non è cambiato niente.");
         case "back": return page.t("It could not go back by itself.", "Non è riuscito a tornare com'era da solo.");
+        case "gone": return page.t("Everything is as before but the resolution: the screen no longer has the one it had.", "È tornato tutto com'era tranne la risoluzione: lo schermo non ha più quella di prima.");
         case "undo": return page.t("It could not be put back.", "Non si è potuto rimettere com'era.");
         case "off": return page.t("This is the only screen that is on: turn on another one first.", "È l'unico schermo acceso: prima accendine un altro.");
         }

@@ -40,6 +40,10 @@ bool holds(const State &some, const State &now);
 bool put(const KScreen::ConfigPtr &config, const State &state, bool triedOnly = false);
 // the same, and no more than what is said
 bool assign(const KScreen::ConfigPtr &config, const State &state, bool triedOnly = false);
+// the same, but it only says whether each screen that is there still has what is said of it
+bool offers(const KScreen::ConfigPtr &config, const State &state);
+// of one state, what another says something of
+State pick(const State &some, const State &from);
 // the names of the screens of a state that are not plugged in (another screen on the same plug is not it)
 QStringList missing(const KScreen::ConfigPtr &config, const State &state);
 

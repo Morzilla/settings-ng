@@ -8,8 +8,8 @@
 // (one line, wayback.h). It says "ready" and until when (milliseconds). Then it listens: "was ..." is more that will change,
 // "again" (another change of the same trial) starts the time anew, "keep" ends it, "back" gives back at once. When the time is
 // over, or as soon as the page is gone (closed, or crashed: its end of the pipe closes), it says "back" and puts the screens
-// back. One that was unplugged meanwhile is waited for ("waiting"). It ends with 0 if all is back, 3 if it was told to keep in
-// time.
+// back. One that was unplugged meanwhile is waited for ("waiting"), as long as it takes; "left ..." says what is still to be put
+// back then. How it ends: NgScreens::End (wayback.h).
 //
 // The page may be killed with its child processes, and KWin may go down with all who are connected to it: the waiting is
 // done by a process of its own that has no window system, the screens are put back by another that it starts ("restore").
@@ -37,6 +37,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <utility>
 
 #include <csignal>
 #include <sys/signalfd.h>
@@ -50,11 +51,6 @@ using namespace NgScreens;
 
 namespace
 {
-constexpr int Back = 0;
-constexpr int Failed = 1;
-constexpr int Unusable = 2;
-constexpr int Kept = 3;
-
 const QString UPower = u"org.freedesktop.UPower"_s;
 const QString UPowerPath = u"/org/freedesktop/UPower"_s;
 const QString Properties = u"org.freedesktop.DBus.Properties"_s;
@@ -82,18 +78,14 @@ public:
             sigemptyset(&none);
             sigprocmask(SIG_SETMASK, &none, nullptr);
         });
-        connect(&m_restore, &QProcess::readyReadStandardOutput, this, [this] {
-            if (m_restore.readAllStandardOutput().contains("waiting") && !m_waiting) {
-                m_waiting = true;
-                say("waiting");
-            }
-        });
+        connect(&m_restore, &QProcess::readyReadStandardOutput, this, &Guard::hearRestore);
         connect(&m_restore, &QProcess::finished, this, [this](int code, QProcess::ExitStatus status) {
-            ended(status == QProcess::NormalExit && code == Back);
+            hearRestore();
+            ended(status == QProcess::NormalExit ? code : Failed);
         });
         connect(&m_restore, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
             if (error == QProcess::FailedToStart) {
-                ended(false);
+                ended(Failed);
             }
         });
     }
@@ -139,7 +131,7 @@ public:
             return;
         }
         say("back");
-        m_until.setRemainingTime(90000);
+        m_until.setRemainingTime(Patience);
         restore();
     }
 
@@ -171,10 +163,34 @@ private:
         m_restore.closeWriteChannel();
     }
 
-    void ended(bool back)
+    // It waits for a screen, and says what is left for then. If it is started again (KWin may go down meanwhile), it goes on
+    // from there: the screens that are back belong to the user again, who may have changed them since
+    void hearRestore()
     {
-        if (back) {
-            QCoreApplication::exit(Back);
+        while (m_restore.canReadLine()) {
+            const QByteArray line = m_restore.readLine().trimmed();
+            const WayBack left = line.startsWith("left ") ? WayBack::fromJson(line.mid(5)) : WayBack();
+            if (!left.isValid()) {
+                continue;
+            }
+            m_way = left;
+            m_rested = true;
+            say(line.constData());
+            if (!m_waiting) {
+                m_waiting = true;
+                say("waiting");
+            }
+        }
+    }
+
+    void ended(int code)
+    {
+        if (std::exchange(m_rested, false)) {
+            // (the time is for a KWin that does not answer: a screen that is away does not use it up)
+            m_until.setRemainingTime(Patience);
+        }
+        if (code == Back || code == Partly) {
+            QCoreApplication::exit(code);
         } else if (m_until.hasExpired()) {
             QCoreApplication::exit(Failed);
         } else {
@@ -183,6 +199,8 @@ private:
             m_pause = std::min(m_pause * 2, 10000);
         }
     }
+
+    static constexpr int Patience = 90000;
 
     const int m_wait;
     QByteArray m_heard;
@@ -193,6 +211,8 @@ private:
     QDeadlineTimer m_until;
     bool m_giving = false;
     bool m_waiting = false;
+    // the one that is at it now has been waiting for a screen
+    bool m_rested = false;
 };
 
 class Restore : public QObject
@@ -207,11 +227,12 @@ public:
         connect(KScreen::ConfigMonitor::instance(), &KScreen::ConfigMonitor::configurationChanged, this, &Restore::lookAgain);
         QDBusConnection::systemBus().connect(UPower, UPowerPath, Properties, u"PropertiesChanged"_s, this, SLOT(lookAgain()));
         // (a compositor that does not answer)
-        QTimer::singleShot(20000, this, [this] {
-            if (!m_waiting) {
-                QCoreApplication::exit(Failed);
-            }
+        m_silence.setSingleShot(true);
+        m_silence.setInterval(20000);
+        connect(&m_silence, &QTimer::timeout, this, [] {
+            QCoreApplication::exit(Failed);
         });
+        m_silence.start();
         attempt();
     }
 
@@ -222,6 +243,9 @@ private Q_SLOTS:
         if (m_waiting) {
             m_tries = 0;
             m_again.start(400);
+            if (!m_silence.isActive()) {
+                m_silence.start();
+            }
         }
     }
 
@@ -254,13 +278,19 @@ private:
         const bool closed = lidClosed();
         const auto wanted = config->clone();
         if (!m_way.put(wanted, closed) || difference(stateOf(wanted), stateOf(config)).isEmpty()) {
-            if (m_way.done(config, closed)) {
-                QCoreApplication::exit(Back);
-            } else if (!m_waiting) {
-                // what is there is as it was; the rest when its screens are
-                m_waiting = true;
-                say("waiting");
+            if (!m_way.isOffered(config, closed) && ++m_tries <= 8) {
+                // (a screen that has just come back may not have told all of its resolutions yet)
+                m_again.start(250);
+                return;
             }
+            if (m_way.done(config, closed)) {
+                QCoreApplication::exit(m_way.lacks() ? Partly : Back);
+                return;
+            }
+            // what is there is as it was; the rest when its screens are
+            m_waiting = true;
+            m_silence.stop();
+            say(QByteArray("left " + m_way.toJson()).constData());
             return;
         }
         if (++m_tries > 8) {
@@ -277,6 +307,7 @@ private:
     WayBack m_way;
     KScreen::ConfigPtr m_config;
     QTimer m_again;
+    QTimer m_silence;
     int m_tries = 0;
     bool m_waiting = false;
 };

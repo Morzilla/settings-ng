@@ -21,6 +21,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 
 class ConfigHandler;
 class OutputModel;
@@ -50,7 +51,7 @@ class KCMKScreen : public KQuickConfigModule
     // { what, name, number, count }
     Q_PROPERTY(QVariantMap undoable READ undoable NOTIFY undoableChanged)
     // "refused", "guard" (without it nothing risky is tried), "back" (it could not go back), "off" (the last one), "wentBack",
-    // "unplugged" (it went back because a screen was unplugged)
+    // "unplugged" (it went back because a screen was unplugged), "gone" (all is back but a resolution that is there no more)
     Q_PROPERTY(QString trouble READ trouble NOTIFY troubleChanged)
     Q_PROPERTY(bool xwaylandScales READ xwaylandScales WRITE setXwaylandScales NOTIFY globalChanged)
     Q_PROPERTY(bool tearing READ tearing WRITE setTearing NOTIFY globalChanged)
@@ -162,6 +163,8 @@ private:
     void giveBack();
     void hear();
     void trialEnded(int code);
+    // the guard waits for a screen: the page goes on, and hears how it ends
+    void follow(QProcess *guard, const Step &rest);
     void record(const Step &step, bool merge);
     void globalStep(const QString &what, bool was);
     void readLid();
@@ -196,6 +199,8 @@ private:
 
     std::unique_ptr<Trial> m_trial;
     QList<Step> m_steps;
+    // what the guard could not put back: a step, once it is known how things are
+    std::optional<Step> m_rest;
     int m_lastStep = 0;
     QElapsedTimer m_sinceStep;
     QString m_trouble;

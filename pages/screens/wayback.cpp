@@ -119,8 +119,24 @@ bool WayBack::put(const KScreen::ConfigPtr &config, bool closed) const
     return true;
 }
 
+bool WayBack::isOffered(const KScreen::ConfigPtr &config, bool closed) const
+{
+    return offers(config, due(config, closed));
+}
+
+bool WayBack::lacks() const
+{
+    return m_lacks;
+}
+
+const State &WayBack::was() const
+{
+    return m_was;
+}
+
 bool WayBack::done(const KScreen::ConfigPtr &config, bool closed)
 {
+    m_lacks = m_lacks || !isOffered(config, closed);
     if (isWhole(config, closed)) {
         m_was.clear();
         return true;
@@ -140,12 +156,15 @@ bool WayBack::done(const KScreen::ConfigPtr &config, bool closed)
 
 QByteArray WayBack::toJson() const
 {
-    return QJsonDocument(QJsonObject{{u"all"_s, object(m_all)}, {u"was"_s, object(m_was)}, {u"closed"_s, m_closed}}).toJson(QJsonDocument::Compact);
+    return QJsonDocument(QJsonObject{{u"all"_s, object(m_all)}, {u"was"_s, object(m_was)}, {u"closed"_s, m_closed}, {u"waits"_s, m_waits}, {u"lacks"_s, m_lacks}}).toJson(QJsonDocument::Compact);
 }
 
 WayBack WayBack::fromJson(const QByteArray &json)
 {
     const QJsonObject way = QJsonDocument::fromJson(json).object();
-    return {state(way.value("all"_L1)), state(way.value("was"_L1)), way.value("closed"_L1).toBool()};
+    WayBack back(state(way.value("all"_L1)), state(way.value("was"_L1)), way.value("closed"_L1).toBool());
+    back.m_waits = way.value("waits"_L1).toBool();
+    back.m_lacks = way.value("lacks"_L1).toBool();
+    return back;
 }
 }

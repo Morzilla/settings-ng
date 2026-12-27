@@ -316,6 +316,23 @@ bool put(const KScreen::ConfigPtr &config, const State &state, bool triedOnly)
     return all;
 }
 
+bool offers(const KScreen::ConfigPtr &config, const State &state)
+{
+    return assign(config->clone(), state, true);
+}
+
+State pick(const State &some, const State &from)
+{
+    State picked;
+    for (const auto &[name, values] : some.asKeyValueRange()) {
+        const QVariantMap there = from.value(name);
+        for (const QString &setting : values.keys()) {
+            picked[name].insert(setting, there.value(setting));
+        }
+    }
+    return picked;
+}
+
 QStringList missing(const KScreen::ConfigPtr &config, const State &state)
 {
     QStringList names;

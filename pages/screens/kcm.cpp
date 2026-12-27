@@ -207,12 +207,7 @@ void KCMKScreen::adopt(bool fresh)
         Step &last = m_steps.last();
         if (m_own) {
             // (as they have become: the system may have rounded a size)
-            for (const auto &[name, values] : last.after.asKeyValueRange()) {
-                const QVariantMap now = seen.value(name);
-                for (auto it = values.begin(); it != values.end(); ++it) {
-                    it.value() = now.value(it.key());
-                }
-            }
+            last.after = NgScreens::pick(last.after, seen);
             if (NgScreens::difference(last.before, seen).isEmpty()) {
                 m_steps.removeLast();
             }
@@ -225,6 +220,16 @@ void KCMKScreen::adopt(bool fresh)
         }
     }
     m_own = false;
+    if (m_rest && !m_trial) {
+        // (one can still do it by hand)
+        Step rest = *std::exchange(m_rest, std::nullopt);
+        rest.before = NgScreens::difference(rest.before, seen);
+        rest.after = NgScreens::pick(rest.before, seen);
+        if (!rest.before.isEmpty()) {
+            record(rest, false);
+            m_sinceStep.invalidate();
+        }
+    }
 
     if (m_real.contains(m_lost)) {
         m_chosen = m_lost;
@@ -924,6 +929,7 @@ void KCMKScreen::undo(int number)
     const NgScreens::State back = m_steps.last().before;
     const auto target = fresh();
     const NgScreens::State now = NgScreens::stateOf(target);
+    const bool offered = NgScreens::offers(target, back);
     for (const auto &config : {target, m_handler->config()}) {
         if (NgScreens::moves(back)) {
             NgScreens::put(config, back);
@@ -931,7 +937,7 @@ void KCMKScreen::undo(int number)
             NgScreens::assign(config, back);
         }
     }
-    apply(target, NgScreens::stateOf(m_handler->config()), NgScreens::difference(NgScreens::stateOf(target), now), [this, number](const QString &error) {
+    apply(target, NgScreens::stateOf(m_handler->config()), NgScreens::difference(NgScreens::stateOf(target), now), [this, number, offered](const QString &error) {
         m_sinceStep.invalidate();
         if (!error.isEmpty()) {
             setTrouble(u"undo"_s);
@@ -942,6 +948,9 @@ void KCMKScreen::undo(int number)
             return step.number == number;
         });
         Q_EMIT undoableChanged();
+        if (!offered) {
+            setTrouble(u"gone"_s);
+        }
         if (m_again) {
             m_again = false;
             send();
@@ -1000,9 +1009,14 @@ void KCMKScreen::hear()
             m_again = false;
             m_send.stop();
             Q_EMIT questionChanged();
+        } else if (line.startsWith("left ")) {
+            m_trial->was = NgScreens::WayBack::fromJson(line.mid(5)).was();
         } else if (line == "waiting") {
             // the rest is back; what is unplugged will be too, and there is nothing to wait for here
-            trialEnded(0);
+            const Step rest{0, m_trial->what, m_trial->name, m_trial->was, {}, {}};
+            QProcess *guard = m_trial->guard.get();
+            trialEnded(NgScreens::Back);
+            follow(guard, rest);
         }
     }
 }
@@ -1046,20 +1060,17 @@ void KCMKScreen::trialEnded(int code)
     }
     const auto trial = std::move(m_trial);
     trial->guard->disconnect(this);
-    trial->guard.release()->deleteLater();
-    m_covered = false;
-    // what is still not as it was before
-    NgScreens::State was = NgScreens::difference(trial->was, m_real);
-    NgScreens::State after;
-    for (const auto &[name, values] : was.asKeyValueRange()) {
-        for (const QString &setting : values.keys()) {
-            after[name].insert(setting, m_real.value(name).value(setting));
-        }
+    if (QProcess *guard = trial->guard.release(); guard->state() == QProcess::NotRunning) {
+        guard->deleteLater();
+    } else {
+        guard->setParent(this);
     }
-    const Step step{0, trial->what, trial->name, was, after, {}};
-    if (code == 3) {
+    m_covered = false;
+    if (code == NgScreens::Kept) {
+        // what is still not as it was before
+        const NgScreens::State was = NgScreens::difference(trial->was, m_real);
         if (!was.isEmpty()) {
-            record(step, false);
+            record({0, trial->what, trial->name, was, NgScreens::pick(was, m_real), {}}, false);
             m_sinceStep.invalidate();
             m_own = true;
         }
@@ -1069,14 +1080,14 @@ void KCMKScreen::trialEnded(int code)
         m_send.start(0);
         return;
     }
-    if (code == 2) {
+    if (code == NgScreens::Unusable) {
         setTrouble(u"guard"_s);
-    } else if (code != 0) {
-        // the guard could not: one can still do it by hand
+    } else if (code == NgScreens::Partly) {
+        setTrouble(u"gone"_s);
+    } else if (code != NgScreens::Back) {
+        // the guard could not
         setTrouble(u"back"_s);
-        if (!was.isEmpty()) {
-            record(step, false);
-        }
+        m_rest = Step{0, trial->what, trial->name, trial->was, {}, {}};
     } else if (trial->unplugged) {
         setTrouble(u"unplugged"_s);
     } else if (!trial->told) {
@@ -1084,6 +1095,36 @@ void KCMKScreen::trialEnded(int code)
     }
     Q_EMIT questionChanged();
     lookAgain();
+}
+
+// (it goes on also without the page; what it says here is only for who is looking)
+void KCMKScreen::follow(QProcess *guard, const Step &rest)
+{
+    const auto left = std::make_shared<Step>(rest);
+    const auto listen = [guard, left] {
+        while (guard->canReadLine()) {
+            if (const QByteArray line = guard->readLine().trimmed(); line.startsWith("left ")) {
+                left->before = NgScreens::WayBack::fromJson(line.mid(5)).was();
+            }
+        }
+    };
+    const auto ended = [this, guard, left, listen] {
+        listen();
+        guard->deleteLater();
+        const int code = guard->exitStatus() == QProcess::NormalExit ? guard->exitCode() : int(NgScreens::Failed);
+        if (code == NgScreens::Partly) {
+            setTrouble(u"gone"_s);
+        } else if (code != NgScreens::Back) {
+            setTrouble(u"back"_s);
+            m_rest = *left;
+            m_settle.start(60);
+        }
+    };
+    connect(guard, &QProcess::readyReadStandardOutput, this, listen);
+    connect(guard, &QProcess::finished, this, ended);
+    if (guard->state() == QProcess::NotRunning) {
+        ended();
+    }
 }
 
 // What is no screen's

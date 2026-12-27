@@ -455,6 +455,68 @@ private Q_SLOTS:
         QVERIFY(inOrder({QRect(of(config, One)->pos(), config->logicalSizeForOutputInt(*of(config, One))), QRect(of(config, Two)->pos(), QSize(1920, 1080))}));
     }
 
+    // the restorer is started again (KWin went down) while it waits: it goes on from where it was
+    void startedAgainWhileItWaits()
+    {
+        Desk desk({screen(1, One, {2560, 1440}, {0, 0}, 1), screen(2, Two, {1920, 1080}, {2560, 0}, 2)});
+        const auto config = desk.config;
+        auto way = tried(config, [&] {
+            of(config, One)->setScale(2);
+            settle(config, {}, true);
+        });
+        desk.unplug(Two);
+        QVERIFY(!giveBack(way, config));
+        QCOMPARE(of(config, One)->scale(), 1.0);
+        QVERIFY(!way.was().value(One).contains(u"scale"_s));
+        // (the user goes on with the one that is left)
+        of(config, One)->setScale(1.5);
+        way = WayBack::fromJson(way.toJson());
+        QVERIFY(!giveBack(way, config));
+        QCOMPARE(of(config, One)->scale(), 1.5);
+        desk.plug(Two);
+        QVERIFY(giveBack(way, config));
+        QCOMPARE(of(config, One)->scale(), 1.5);
+        QVERIFY(!way.lacks());
+    }
+
+    // a resolution that the screen has no more is told, not taken for done
+    void modeThatIsGone_data()
+    {
+        QTest::addColumn<bool>("unplugged");
+        QTest::newRow("there all the time") << false;
+        QTest::newRow("unplugged meanwhile") << true;
+    }
+    void modeThatIsGone()
+    {
+        QFETCH(bool, unplugged);
+        Desk desk({screen(1, One, {2560, 1440}, {0, 0}, 1), screen(2, Two, {1920, 1080}, {2560, 0}, 2)});
+        const auto config = desk.config;
+        const auto two = of(config, Two);
+        auto way = tried(config, [&] {
+            two->setCurrentModeId(u"22"_s);
+            two->setRotation(KScreen::Output::Left);
+            settle(config, {}, true);
+        });
+        KScreen::ModeList modes = two->modes();
+        modes.remove(u"20"_s);
+        modes.remove(u"21"_s);
+        if (unplugged) {
+            desk.unplug(Two);
+            QVERIFY(!giveBack(way, config));
+            QVERIFY(!way.lacks());
+        }
+        two->setModes(modes);
+        if (unplugged) {
+            desk.plug(Two);
+        }
+        QVERIFY(!way.isOffered(config, false));
+        QVERIFY(giveBack(way, config));
+        QVERIFY(way.lacks());
+        QVERIFY(WayBack::fromJson(way.toJson()).lacks());
+        QCOMPARE(two->currentModeId(), u"22"_s);
+        QCOMPARE(two->rotation(), KScreen::Output::None); // (the rest is back)
+    }
+
     void anotherIsPlugged()
     {
         // a third one comes during the trial, and goes later
