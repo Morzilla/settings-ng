@@ -244,7 +244,7 @@ NgPage {
                 Layout.bottomMargin: 4
                 text: root.t("They can be turned off, not removed. If you do not know what one is for, leave it on.", "Si possono spegnere, non togliere. Se non sai a cosa serve una, lasciala accesa.")
                       // (listed only where Plasma does not start them by other ways)
-                      + (root.parts.some(one => one.id === "org.kde.plasmashell") ? "" : root.t(" The panel, the battery and the saved passwords are not here: the desktop always starts them.", " Il pannello, la batteria e le password salvate non sono qui: il desktop li avvia sempre."))
+                      + (root.parts.some(one => one.id === "org.kde.plasmashell") ? "" : root.t(" The panel, the power settings and the saved passwords are not here: the desktop always starts them.", " Il pannello, l'energia e le password salvate non sono qui: il desktop li avvia sempre."))
             }
             Repeater {
                 id: partRows
@@ -450,22 +450,21 @@ NgPage {
         }
 
         Card {
-            LinkRow {
-                steady: true
+            GoRow {
+                page: root
                 hint: root.t("Scripts at log-out, the messages of each program", "Script all'uscita, i messaggi di ogni programma")
                 text: root.t("Advanced autostart", "Avvio avanzato")
                 onClicked: kcm.openPage("kcm_autostart")
             }
-            Divider {}
-            LinkRow {
-                steady: true
+            GoRow {
+                page: root
                 hint: root.t("Restart into the settings of the firmware (BIOS)", "Riavvio nelle impostazioni del firmware (BIOS)")
                 text: root.t("Advanced session", "Sessione avanzata")
                 onClicked: kcm.openPage("kcm_smserver")
             }
-            Divider {}
-            LinkRow {
-                steady: true
+            GoRow {
+                page: root
+                symbol: "system-run-symbolic"
                 hint: root.t("The small helpers of the desktop, one by one", "I piccoli aiutanti del desktop, uno per uno")
                 text: root.t("Background services", "Servizi in background")
                 onClicked: kcm.openPage("kcm_kded")

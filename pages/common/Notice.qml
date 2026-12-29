@@ -27,7 +27,6 @@ Rectangle {
     Accessible.role: Accessible.AlertMessage
     Accessible.name: spoken
 
-    Look { id: look; around: notice }
     GridLayout {
         id: row
         columns: notice.stacked ? 2 : 3

@@ -164,8 +164,9 @@ QtObject {
         const value = kcm.topPages.values[id];
         switch (id) {
         case "kcm_ngscreens":
-            return !value ? "" : "%1 × %2, %3".arg(value.width).arg(value.height).arg(at(value.scale))
-                 + (value.count === 2 ? t(", and one more", ", e un altro") : value.count > 2 ? t(", and %1 more", ", e altri %1").arg(value.count - 1) : "");
+            // (of several, what they have in common: the rest would be cut)
+            return !value ? "" : value.count > 1 ? t("%1 screens", "%1 schermi").arg(value.count) + (value.alike ? ", " + at(value.scale) : "")
+                 : "%1 × %2, %3".arg(value.width).arg(value.height).arg(at(value.scale));
         case "kcm_ngsound":
             return !sound.sink ? "" : sound.muted ? t("Muted", "Muto") : t("Comes out of: %1", "Esce da: %1").arg(sound.whose);
         case "kcm_ngnetwork":
@@ -203,13 +204,17 @@ QtObject {
         kcm_ngnight: "weather-clear-night-symbolic", kcm_ngpower: "battery-symbolic", kcm_ngnotifications: "notifications-symbolic", kcm_ngpointer: "input-mouse-symbolic", kcm_ngkeyboard: "input-keyboard-symbolic",
         kcm_mouse: "input-mouse-symbolic", kcm_touchpad: "input-touchpad-symbolic", kcm_printer_manager: "printer-symbolic", kcm_nglock: "system-lock-screen-symbolic",
         kcm_wallpaper: "preferences-desktop-wallpaper-symbolic", kcm_baloofile: "search-symbolic", kcm_plasmasearch: "search-symbolic", kcm_keys: "input-keyboard-symbolic",
-        kcm_updates: "system-software-update-symbolic", kcm_users: "system-users-symbolic", kcm_ngcontrol: "checkmark-symbolic", kcm_ngaccess: "zoom-in-symbolic", kcm_access: "zoom-in-symbolic", kcm_ngsession: "system-run-symbolic", kcm_autostart: "system-run-symbolic", kcm_smserver: "system-run-symbolic", kcm_ngclock: "preferences-system-time-symbolic", kcm_clock: "preferences-system-time-symbolic", "kcm_about-distro": "help-about-symbolic"
+        kcm_updates: "system-software-update-symbolic", kcm_users: "system-users-symbolic", kcm_ngcontrol: "checkmark-symbolic", kcm_ngaccess: "zoom-in-symbolic", kcm_access: "zoom-in-symbolic", kcm_ngsession: "system-run-symbolic", kcm_autostart: "system-run-symbolic", kcm_smserver: "system-run-symbolic", kcm_ngclock: "preferences-system-time-symbolic", kcm_clock: "preferences-system-time-symbolic", kcm_ngwindows: "window-symbolic", "kcm_about-distro": "help-about-symbolic"
     })
     readonly property var glyphOfTint: ({
         "#3f8fd9": "network-wireless-symbolic", "#6a5ad8": "video-display-symbolic", "#d9772f": "audio-volume-high-symbolic", "#c2509a": "preferences-desktop-theme-global-symbolic",
         "#4a55c9": "window-symbolic", "#7085b0": "input-keyboard-symbolic", "#2f9e6a": "view-app-grid-symbolic", "#b04848": "security-high-symbolic", "#8583a8": "preferences-system-symbolic"
     })
     function glyphOf(one) {
-        return glyphs[one?.id] ?? glyphOfTint[one?.tint] ?? "preferences-system-symbolic";
+        // (the page of the battery, where there is none, is about the power alone)
+        if (one?.id === "kcm_ngnetwork" && one.icon === "network-wired") {
+            return "network-wired-symbolic";
+        }
+        return one?.id === "kcm_ngpower" && !hasBattery && kcm.computer.ready ? Qt.resolvedUrl("glyphs/bolt.svg") : glyphs[one?.id] ?? glyphOfTint[one?.tint] ?? "preferences-system-symbolic";
     }
 }

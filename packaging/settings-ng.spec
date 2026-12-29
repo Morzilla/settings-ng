@@ -74,7 +74,8 @@ Requires:       knighttime
 Requires:       bluedevil
 # (KDE's pages for the keyboard, the mouse, the touchpad, the clock and the session, one click away from ours)
 Requires:       plasma-desktop
-# (what enlarges the screen, inverts and corrects the colours, and takes the keys one at a time)
+# (what enlarges the screen, inverts and corrects the colours, and takes the keys one at a time; the desktops, the corners
+# and Alt+Tab, with its sample and KDE's pages for them)
 Requires:       kwin
 # (the screen reader and a voice for it: the page "Accessibility" says so when they are missing)
 Recommends:     orca
@@ -118,8 +119,9 @@ KDE's System Settings, reorganised for the NG desktop: a program of its own,
   has asked for the theme's: the page says so before).
 - New pages for sound (Devices & volumes), screens, the night light, the screen
   lock, the notifications, Bluetooth, the keyboard, mouse and touchpad, power
-  and battery, the default apps, accessibility, date and time, and what starts
-  by itself or opens again at login.
+  and battery, the default apps, accessibility, date and time, windows and
+  desktops (with the corners and Alt+Tab), and what starts by itself or opens
+  again at login.
 - Check-up: how the computer is doing, and a history of the settings that
   changed, each with an undo. The history is off until it is switched on there.
 - A plainer sidebar, shorter names, and a way back to the page shown before.
@@ -140,6 +142,7 @@ test -f %{buildroot}%{ngplugins}/plasma/kcms/systemsettings/kcm_ngsettingshome.s
 grep -qF 'ExecStart="%{_libexecdir}/ng-settings-history"' %{buildroot}%{_userunitdir}/ng-settings-history.service
 test -x %{buildroot}%{_libexecdir}/ng-settings-pointer-guard
 test -x %{buildroot}%{_libexecdir}/ng-settings-access-guard
+test -x %{buildroot}%{_libexecdir}/ng-settings-screens-guard
 # (the launchers KDE's build makes for each page would open them in the system's System Settings)
 rm -f %{buildroot}%{_datadir}/applications/kcm_ng*.desktop
 
@@ -162,6 +165,7 @@ rm -f %{buildroot}%{_datadir}/applications/kcm_ng*.desktop
 %{_libexecdir}/ng-settings-history
 %{_libexecdir}/ng-settings-pointer-guard
 %{_libexecdir}/ng-settings-access-guard
+%{_libexecdir}/ng-settings-screens-guard
 %{_userunitdir}/ng-settings-history.service
 
 %changelog

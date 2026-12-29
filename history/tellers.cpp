@@ -303,6 +303,19 @@ bool askForShortcuts(const QList<Change> &changes, bool take)
     return true;
 }
 
+QStringList effectsOf(const QList<Change> &changes)
+{
+    static const auto Prefix = "Effect-"_L1;
+    QStringList effects;
+    for (const Change &change : changes) {
+        const QString group = change.group.section(GroupSeparator, 0, 0);
+        if (Policy::baseName(change.file) == "kwinrc"_L1 && group.startsWith(Prefix) && !effects.contains(group.mid(Prefix.size()))) {
+            effects.append(group.mid(Prefix.size()));
+        }
+    }
+    return effects;
+}
+
 bool tellPrograms(const QList<Change> &changes)
 {
     qDBusRegisterMetaType<QByteArrayList>();
@@ -375,8 +388,16 @@ bool tellPrograms(const QList<Change> &changes)
     }
     if (files.contains(u"kwinrc"_s) || files.contains(u"breezengrc"_s) || files.contains(u"kdeglobals"_s)) {
         signal(u"/KWin"_s, u"org.kde.KWin"_s, u"reloadConfig"_s);
-        for (auto it = effects.cbegin(); it != effects.cend(); ++it) {
-            call(u"org.kde.KWin"_s, u"/Effects"_s, u"org.kde.kwin.Effects"_s, it.value() ? u"loadEffect"_s : u"unloadEffect"_s, {it.key()});
+        // (first the ones that go: two that do the same thing, as two blurs, are never on together)
+        for (const bool on : {false, true}) {
+            const QStringList its = effects.keys(on);
+            for (const QString &effect : its) {
+                call(u"org.kde.KWin"_s, u"/Effects"_s, u"org.kde.kwin.Effects"_s, on ? u"loadEffect"_s : u"unloadEffect"_s, {effect});
+            }
+        }
+        const QStringList changed = effectsOf(changes);
+        for (const QString &effect : changed) {
+            call(u"org.kde.KWin"_s, u"/Effects"_s, u"org.kde.kwin.Effects"_s, u"reconfigureEffect"_s, {effect});
         }
     }
     if (files.contains(u"kscreenlockerrc"_s)) {

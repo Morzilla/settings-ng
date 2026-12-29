@@ -110,8 +110,8 @@ constexpr Name table[] = {
     {"kdeglobals", "General", "accentColorFromWallpaper", "Accent colour from the wallpaper", "Colore principale preso dallo sfondo", "kcm_nglook", Switch, "false"},
     {"kdeglobals", "Icons", "Theme", "Icons", "Icone", "kcm_icons", Icons},
     {"kdeglobals", "KDE", "widgetStyle", "Style of buttons and fields", "Stile di pulsanti e campi", "kcm_style", WidgetStyle},
-    {"kdeglobals", "KDE", "SingleClick", "Open with a single click", "Aprire con un clic solo", "kcm_workspace", Switch, "false"},
-    {"kdeglobals", "KDE", "AnimationDurationFactor", "Length of the animations", "Durata delle animazioni", "kcm_ngaccess", Speed, "1"},
+    {"kdeglobals", "KDE", "SingleClick", "Open with a single click", "Aprire con un clic solo", "kcm_ngwindows", Switch, "false"},
+    {"kdeglobals", "KDE", "AnimationDurationFactor", "Length of the animations", "Durata delle animazioni", "kcm_ngwindows", Speed, "1"},
     {"kdeglobals", "KDE", "contrast", "Contrast of the colours", "Contrasto dei colori", "kcm_colors", OutOfTen},
     {"kdeglobals", "General", "BrowserApplication", "Browser", "Browser", "kcm_ngapps", App},
     {"kdeglobals", "General", "TerminalApplication", "Terminal", "Terminale", "kcm_ngapps", App},
@@ -130,16 +130,41 @@ constexpr Name table[] = {
     {"kxkbrc", "Layout", "SwitchMode", "Where a language of the keyboard holds", "Dove vale la lingua della tastiera", "kcm_ngkeyboard", Words, "Global"},
     {"kxkbrc", "Layout", "*", "Keyboard layouts", "Lingue della tastiera", "kcm_ngkeyboard"},
     {"plasmarc", "Theme", "name", "Style of the panel", "Stile del pannello", "kcm_desktoptheme", PanelStyle},
+    {"kwinrc", "Compositing", "AllowTearing", "Fastest answer in full screen", "Risposta più pronta a schermo intero", "kcm_ngscreens", Switch, "true"},
+    {"kdeglobals", "KScreen", "XwaylandClientsScale", "Older programs (X11) grow by themselves", "I programmi più vecchi (X11) si ingrandiscono da soli", "kcm_ngscreens", Switch, "true"},
     {"kwinrc", "org.kde.kdecoration2", "theme", "Window frames", "Cornici delle finestre", "kcm_kwindecoration", Unsaid},
     {"kwinrc", "org.kde.kdecoration2", "library", "Window frames", "Cornici delle finestre", "kcm_kwindecoration", Unsaid},
     {"kwinrc", "org.kde.kdecoration2", "BorderSize", "Borders of the windows", "Bordi delle finestre", "kcm_kwindecoration", Words, "Normal"},
     {"kwinrc", "org.kde.kdecoration2", "ButtonsOnLeft", "Buttons at the left of the title", "Pulsanti a sinistra del titolo", "kcm_kwindecoration", TitleButtons, "MSE"},
     {"kwinrc", "org.kde.kdecoration2", "ButtonsOnRight", "Buttons at the right of the title", "Pulsanti a destra del titolo", "kcm_kwindecoration", TitleButtons, "HIAX"},
     {"kwinrc", "org.kde.kdecoration2", "*", "Window frames", "Cornici delle finestre", "kcm_kwindecoration"},
-    {"kwinrc", "Windows", "FocusPolicy", "How a window becomes active", "Come si attiva una finestra", "kcm_kwinoptions", Words, "ClickToFocus"},
-    {"kwinrc", "Windows", "Placement", "Where new windows open", "Dove si aprono le finestre", "kcm_kwinoptions", Words, "Centered"},
-    {"kwinrc", "TabBox", "LayoutName", "Look of Alt+Tab", "Aspetto di Alt+Tab", "kcm_kwintabbox", TabLook, "thumbnail_grid"},
-    {"kwinrc", "ElectricBorders", "*", "Screen corners and edges", "Angoli e bordi dello schermo", "kcm_kwinscreenedges"},
+    {"kwinrc", "Windows", "FocusPolicy", "How a window becomes active", "Come si attiva una finestra", "kcm_ngwindows", Words, "ClickToFocus"},
+    {"kwinrc", "Windows", "AutoRaise", "The window under the pointer comes in front", "La finestra sotto il puntatore viene davanti", "kcm_ngwindows", Switch, "false"},
+    {"kwinrc", "Windows", "ElectricBorderMaximize", "A window dragged to the top fills the screen", "Una finestra trascinata in alto riempie lo schermo", "kcm_ngwindows", Switch, "true"},
+    {"kwinrc", "Windows", "ElectricBorderTiling", "A window dragged to a side takes half", "Una finestra trascinata di lato ne prende metà", "kcm_ngwindows", Switch, "true"},
+    {"kwinrc", "Windows", "TitlebarDoubleClickCommand", "Double click on the title", "Doppio clic sul titolo", "kcm_ngwindows", Words, "Maximize"},
+    {"kwinrc", "Windows", "Placement", "Where new windows open", "Dove si aprono le finestre", "kcm_ngwindows", Words, "Centered"},
+    {"kwinrc", "TabBox", "LayoutName", "Look of Alt+Tab", "Aspetto di Alt+Tab", "kcm_ngwindows", TabLook, "thumbnail_grid"},
+    {"kwinrc", "TabBox", "ShowTabBox", "Windows shown with Alt+Tab", "Finestre che si vedono con Alt+Tab", "kcm_ngwindows", Switch, "true"},
+    {"kwinrc", "TabBox", "MinimizedMode", "Minimised windows with Alt+Tab", "Finestre ridotte a icona con Alt+Tab", "kcm_ngwindows", Words, "0"},
+    {"kwinrc", "TabBox", "DesktopMode", "Windows with Alt+Tab", "Finestre con Alt+Tab", "kcm_ngwindows", Words, "1"},
+    {"kwinrc", "TabBox", "BorderActivate", "Screen corners and edges", "Angoli e bordi dello schermo", "kcm_ngwindows", Unsaid},
+    {"kwinrc", "TabBox", "BorderAlternativeActivate", "Screen corners and edges", "Angoli e bordi dello schermo", "kcm_ngwindows", Unsaid},
+    {"kwinrc", "Effect-overview", "BorderActivate", "Screen corners and edges", "Angoli e bordi dello schermo", "kcm_ngwindows", Unsaid},
+    {"kwinrc", "Effect-overview", "GridBorderActivate", "Screen corners and edges", "Angoli e bordi dello schermo", "kcm_ngwindows", Unsaid},
+    {"kwinrc", "Effect-windowview", "BorderActivate", "Screen corners and edges", "Angoli e bordi dello schermo", "kcm_ngwindows", Unsaid},
+    {"kwinrc", "Effect-windowview", "BorderActivateAll", "Screen corners and edges", "Angoli e bordi dello schermo", "kcm_ngwindows", Unsaid},
+    {"kwinrc", "Effect-windowview", "BorderActivateClass", "Screen corners and edges", "Angoli e bordi dello schermo", "kcm_ngwindows", Unsaid},
+    {"kwinrc", "Plugins", "wobblywindowsEnabled", "Windows that wobble when moved", "Finestre che ondeggiano quando le sposti", "kcm_ngwindows", Switch, "false"},
+    {"kwinrc", "Plugins", "diminactiveEnabled", "Windows behind made darker", "Finestre dietro più scure", "kcm_ngwindows", Switch, "false"},
+    {"kwinrc", "Plugins", "blurEnabled", "Blur behind the glass", "Sfocatura dietro al vetro", "kcm_ngwindows", Switch, "true"},
+    // (the others that do the same: see pages/windows/effects.cpp)
+    {"kwinrc", "Plugins", "better_blur_dxEnabled", "Blur behind the glass (Better Blur DX)", "Sfocatura dietro al vetro (Better Blur DX)", "kcm_ngwindows", Switch},
+    {"kwinrc", "Plugins", "better_blur_dx_woapiEnabled", "Blur behind the glass (Better Blur DX+)", "Sfocatura dietro al vetro (Better Blur DX+)", "kcm_ngwindows", Switch},
+    {"kwinrc", "Plugins", "forceblurEnabled", "Blur behind the glass (Better Blur)", "Sfocatura dietro al vetro (Better Blur)", "kcm_ngwindows", Switch},
+    {"kwinrc", "Plugins", "glassEnabled", "Blur behind the glass (Glass)", "Sfocatura dietro al vetro (Glass)", "kcm_ngwindows", Switch},
+    {"kwinrc", "Plugins", "blurplusEnabled", "Blur behind the glass (Blur Plus)", "Sfocatura dietro al vetro (Blur Plus)", "kcm_ngwindows", Switch},
+    {"kwinrc", "ElectricBorders", "*", "Screen corners and edges", "Angoli e bordi dello schermo", "kcm_ngwindows", Words, "None"},
     {"powerdevilrc", "*/Display", "TurnOffDisplayIdleTimeoutSec", "The screen goes off after", "Lo schermo si spegne dopo", "kcm_ngpower", Seconds},
     {"powerdevilrc", "*/Display", "TurnOffDisplayWhenIdle", "Screen off when unused", "Schermo spento quando non lo usi", "kcm_ngpower", Switch},
     {"powerdevilrc", "*/Display", "DimDisplayIdleTimeoutSec", "The screen dims after", "Lo schermo si attenua dopo", "kcm_powerdevilprofilesconfig", Seconds},
@@ -204,6 +229,8 @@ constexpr Name table[] = {
     // the whole file, for what has no name of its own
     {"kwinrc", "NightColor", "*", nullptr, nullptr, "kcm_nightlight"},
     {"kwinrc", "Plugins", "*", nullptr, nullptr, "kcm_kwin_effects"},
+    {"kwinrc", "Effect-overview", "*", nullptr, nullptr, "kcm_kwin_effects"},
+    {"kwinrc", "Effect-windowview", "*", nullptr, nullptr, "kcm_kwin_effects"},
     {"kwinrc", "*", "*", nullptr, nullptr, "kcm_kwinoptions"},
     {"kaccessrc", "*", "*", nullptr, nullptr, "kcm_access"},
     {"breezengrc", "*", "*", nullptr, nullptr, "kcm_style"},
@@ -254,6 +281,15 @@ constexpr Word words[] = {
     {"Placement", "UnderMouse", "under the pointer", "sotto il puntatore"},
     {"Placement", "ZeroCornered", "in the corner", "nell'angolo"},
     {"Placement", "OnMainWindow", "over the program's window", "sopra la finestra del programma"},
+    {"TitlebarDoubleClickCommand", "Maximize", "fills the screen", "riempie lo schermo"},
+    {"TitlebarDoubleClickCommand", "Minimize", "is minimised", "si riduce a icona"},
+    {"TitlebarDoubleClickCommand", "Nothing", "nothing", "niente"},
+    {"MinimizedMode", "0", "shown", "si vedono"},
+    {"MinimizedMode", "1", "left out", "escluse"},
+    {"MinimizedMode", "2", "only those", "solo quelle"},
+    {"DesktopMode", "0", "of all the desktops", "di tutte le scrivanie"},
+    {"DesktopMode", "1", "of this desktop", "di questa scrivania"},
+    {"DesktopMode", "2", "of the other desktops", "delle altre scrivanie"},
     {"XftHintStyle", "hintnone", "none", "nessuna"},
     {"XftHintStyle", "hintslight", "slight", "leggera"},
     {"XftHintStyle", "hintmedium", "medium", "media"},
@@ -635,7 +671,7 @@ QString shortcutText(const Value &value, const Value &other)
 }
 }
 
-QVariantMap NgNames::describe(const Change &change)
+QVariantMap NgNames::describe(const Change &change, bool battery)
 {
     const QString file = Policy::baseName(change.file);
     const QString technical = change.file + u" › "_s + QString(change.group).replace(GroupSeparator, " › "_L1) + u" › "_s + change.key;
@@ -720,7 +756,7 @@ QVariantMap NgNames::describe(const Change &change)
         title = t(found->en, found->it);
         if (file == "powerdevilrc"_L1) {
             const QString when = group.section(u'/', 0, 0);
-            title += when == "AC"_L1 ? t(" (plugged in)", " (collegato)") : when == "Battery"_L1 ? t(" (on battery)", " (a batteria)") : t(" (battery low)", " (batteria scarica)");
+            title += when == "AC"_L1 ? (battery ? t(" (plugged in)", " (collegato)") : QString()) : when == "Battery"_L1 ? t(" (on battery)", " (a batteria)") : t(" (battery low)", " (batteria scarica)");
             if (when == "LowBattery"_L1) {
                 map.insert(u"page"_s, u"kcm_powerdevilprofilesconfig"_s); // (our page leaves the low battery to KDE's)
             }

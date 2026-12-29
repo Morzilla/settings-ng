@@ -4,6 +4,8 @@
 */
 #pragma once
 
+#include "computerparts.h"
+
 #include <KQuickConfigModule>
 
 #include <QMap>
@@ -22,6 +24,8 @@ class QProcess;
 class NgAccessPage : public KQuickConfigModule
 {
     Q_OBJECT
+    // what this computer has: a battery, a touchpad…
+    Q_PROPERTY(ComputerParts *parts READ parts CONSTANT)
     // whether KWin answers: "asking", "here", "away" (it was here, and is starting again), "none"
     Q_PROPERTY(QString state READ state NOTIFY changed)
     // each thing: whether it is on; and "kind", "holds", "slowDelay", "bounceDelay", "animations" (in hundredths), "pointerSize"
@@ -74,6 +78,7 @@ public:
     // what KWin does is only known by asking: again and again, while the page is in sight
     Q_INVOKABLE void watch(bool seen);
     Q_INVOKABLE void openPage(const QString &pluginId, const QString &argument = {});
+    ComputerParts *parts() const;
 
 Q_SIGNALS:
     void changed();

@@ -15,7 +15,13 @@ target_sources(systemsettings PRIVATE
     kcmmetadatahelpers.h
     MenuItem.cpp
     MenuItem.h
+    computerparts.cpp
+    computerparts.h
     ngcategories.h
+    pageturn.cpp
+    pageturn.h
+    standin.cpp
+    standin.h
     windowplace.cpp
     windowplace.h
     MenuModel.cpp
@@ -59,6 +65,7 @@ target_link_libraries(systemsettings PRIVATE
     KF6::I18nQml
     KF6::ColorScheme
     Plasma::Activities
+    Qt::DBus
     Qt::QuickWidgets
     Qt::Qml
     Qt::Quick
@@ -79,3 +86,7 @@ install(TARGETS systemsettings ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
 install(PROGRAMS org.ng.settings.desktop DESTINATION ${KDE_INSTALL_APPDIR})
 
 ecm_finalize_qml_module(systemsettings)
+
+if(BUILD_TESTING)
+    add_subdirectory(autotests)
+endif()

@@ -547,7 +547,9 @@ NgPage {
         }
 
         Card {
-            LinkRow {
+            GoRow {
+                page: root
+                symbol: "preferences-desktop-theme-global-symbolic"
                 hint: root.t("Get themes from the internet, remove one, save yours", "Scaricare temi da internet, toglierne uno, salvare il tuo")
                 text: root.t("Get or remove themes", "Scarica o rimuovi temi")
                 onClicked: kcm.openPage("kcm_lookandfeel")

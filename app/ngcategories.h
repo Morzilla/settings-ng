@@ -8,7 +8,9 @@
 // Category in their metadata). Settings NG has categories of its own, named for what one wants to do (nine of them,
 // see categories/), so the place of a page is taken from the table below; a page that is not in it (a new one, one
 // from another project) goes by the category it names, through the second table, from KDE's categories to ours.
-// The order of the pages in a category is the order in the table.
+// The order of the pages in a category is the order in the table, in three groups: the pages of Settings NG, the others of
+// KDE's, and last those of KDE's that Settings NG has drawn again in a plainer page ("advanced": more to choose from, for who
+// looks for it).
 
 #pragma once
 
@@ -16,6 +18,7 @@
 
 #include <QHash>
 #include <QLocale>
+#include <QSet>
 #include <QString>
 
 namespace NgCategories
@@ -25,14 +28,46 @@ struct Place {
     int weight = 100;
 };
 
+// What the computer has, for the names: a page is not called after a battery that is not there. Where nothing is known yet
+// everything is taken to be there, and nothing is lost
+struct Has {
+    bool battery = true;
+    bool touchpad = true;
+    bool wifi = true;
+    bool operator==(const Has &) const = default;
+};
+
+// KDE's own page on a matter that a page of Settings NG shows plainly: kept, and listed after the others
+inline bool isAdvanced(const QString &pluginId)
+{
+    static const QSet<QString> twins = {
+        QStringLiteral("kcm_networkmanagement"), QStringLiteral("kcm_bluetooth"), QStringLiteral("kcm_nightlight"), QStringLiteral("kcm_pulseaudio"),
+        QStringLiteral("kcm_lookandfeel"), QStringLiteral("kcm_notifications"), QStringLiteral("kcm_keyboard"), QStringLiteral("kcm_mouse"),
+        QStringLiteral("kcm_touchpad"), QStringLiteral("kcm_componentchooser"), QStringLiteral("kcm_autostart"), QStringLiteral("kcm_smserver"),
+        QStringLiteral("kcm_screenlocker"), QStringLiteral("kcm_access"), QStringLiteral("kcm_clock"), QStringLiteral("kcm_powerdevilprofilesconfig"),
+        // (those that the page "Using windows" shows the plain part of)
+        QStringLiteral("kcm_kwinoptions"), QStringLiteral("kcm_kwin_virtualdesktops"), QStringLiteral("kcm_kwinscreenedges"), QStringLiteral("kcm_kwintabbox"),
+        QStringLiteral("kcm_kwin_effects"),
+        // (and those for who writes programs)
+        QStringLiteral("kcm_qtquicksettings"), QStringLiteral("kcm_debugsettings"), QStringLiteral("kcm_kded"),
+    };
+    return twins.contains(pluginId);
+}
+
+// the weights of the three groups; a page that is not in the table comes after the second one (see placeOf)
+constexpr int KdeWeight = 500;
+constexpr int AdvancedWeight = 5000;
+
 inline const QHash<QString, Place> &pages()
 {
     static const QHash<QString, Place> table = [] {
         QHash<QString, Place> t;
         const auto add = [&t](const char *category, std::initializer_list<const char *> ids) {
             int weight = 10;
-            for (const char *id : ids) {
-                t.insert(QString::fromLatin1(id), Place{QString::fromLatin1(category), weight});
+            for (const char *name : ids) {
+                const QString id = QString::fromLatin1(name);
+                const int group = isAdvanced(id) ? AdvancedWeight : id.startsWith(QLatin1String("kcm_ng")) ? 0 : KdeWeight;
+                t.insert(id, Place{QString::fromLatin1(category), group + weight});
                 weight += 10;
             }
         };
@@ -45,7 +80,7 @@ inline const QHash<QString, Place> &pages()
             {"kcm_nglook", "kcm_lookandfeel", "kcm_colors", "kcm_wallpaper", "kcm_fonts", "kcm_fontinst", "kcm_icons", "kcm_cursortheme", "kcm_style",
              "kcm_desktoptheme", "kcm_kwindecoration", "kcm_splashscreen", "kcm_animations", "kcm_gtk"});
         add("ng-windows",
-            {"kcm_workspace", "kcm_kwinoptions", "kcm_kwin_virtualdesktops", "kcm_activities", "kcm_kwinscreenedges", "kcm_kwintabbox",
+            {"kcm_ngwindows", "kcm_workspace", "kcm_kwinoptions", "kcm_kwin_virtualdesktops", "kcm_activities", "kcm_kwinscreenedges", "kcm_kwintabbox",
              "kcm_kwin_effects", "kcm_kwinrules", "kcm_kwin_scripts", "kcm_ngnotifications", "kcm_notifications", "kcm_kwinxwayland"});
         add("ng-devices",
             {"kcm_ngkeyboard", "kcm_keyboard", "kcm_ngpointer", "kcm_mouse", "kcm_touchpad", "kcm_printer_manager", "kcm_device_automounter", "kcm_solid_actions", "kcm_kamera",
@@ -99,7 +134,7 @@ inline QString fromKdeCategory(const QString &kde)
 }
 
 // Settings NG's own name for a page, shorter or plainer than KDE's (as in the mock-up of 2026-12-21); empty: KDE's
-inline QString nameOf(const QString &pluginId)
+inline QString nameOf(const QString &pluginId, const Has &has = {})
 {
     struct Names {
         const char *en;
@@ -107,6 +142,10 @@ inline QString nameOf(const QString &pluginId)
     };
     static const QHash<QString, Names> names = {
         {QStringLiteral("kcm_ngscreens"), {"Screens", "Schermi"}},
+        // (what is true of every computer; of one with more, see below)
+        {QStringLiteral("kcm_ngpower"), {"Power", "Energia"}},
+        {QStringLiteral("kcm_ngpointer"), {"Mouse", "Mouse"}},
+        {QStringLiteral("kcm_ngnetwork"), {"Network", "Rete"}},
         {QStringLiteral("kcm_networkmanagement"), {"Advanced connections", "Connessioni avanzate"}},
         {QStringLiteral("kcm_bluetooth"), {"Advanced Bluetooth", "Bluetooth avanzato"}},
         {QStringLiteral("kcm_keyboard"), {"Advanced keyboard", "Tastiera avanzata"}},
@@ -125,24 +164,55 @@ inline QString nameOf(const QString &pluginId)
         {QStringLiteral("kcm_kwindecoration"), {"Window frames", "Cornici delle finestre"}},
         {QStringLiteral("kcm_desktoptheme"), {"Panel style", "Stile del pannello"}},
         {QStringLiteral("kcm_splashscreen"), {"Start picture", "Schermata di avvio"}},
+        {QStringLiteral("kcm_workspace"), {"Clicks and scrolling", "Clic e scorrimento"}},
+        {QStringLiteral("kcm_kwinoptions"), {"Advanced windows", "Finestre avanzate"}},
+        {QStringLiteral("kcm_kwin_virtualdesktops"), {"Advanced desktops", "Scrivanie avanzate"}},
+        {QStringLiteral("kcm_kwinscreenedges"), {"Advanced corners", "Angoli avanzati"}},
+        {QStringLiteral("kcm_kwintabbox"), {"Advanced Alt+Tab", "Alt+Tab avanzato"}},
+        {QStringLiteral("kcm_kwin_effects"), {"All the effects", "Tutti gli effetti"}},
+        {QStringLiteral("kcm_kwin_scripts"), {"Window scripts", "Script per le finestre"}},
         {QStringLiteral("kcm_powerdevilprofilesconfig"), {"Advanced power", "Energia avanzata"}},
         {QStringLiteral("kcm_screenlocker"), {"Lock: look and keys", "Blocco: aspetto e tasti"}},
         {QStringLiteral("kcm_notifications"), {"Advanced notifications", "Notifiche avanzate"}},
-        {QStringLiteral("kcm_componentchooser"), {"Advanced default apps", "App predefinite avanzate"}},
+        {QStringLiteral("kcm_componentchooser"), {"Advanced apps", "App avanzate"}},
         {QStringLiteral("kcm_access"), {"Advanced accessibility", "Accessibilità avanzata"}},
-        {QStringLiteral("kcm_clock"), {"Advanced date and time", "Data e ora avanzate"}},
+        {QStringLiteral("kcm_clock"), {"Advanced clock", "Data e ora avanzate"}},
         {QStringLiteral("kcm_autostart"), {"Advanced autostart", "Avvio avanzato"}},
         {QStringLiteral("kcm_smserver"), {"Advanced session", "Sessione avanzata"}},
         {QStringLiteral("kcm_kwallet"), {"Passwords", "Password"}},
         {QStringLiteral("kcm_feedback"), {"Reports to KDE", "Segnalazioni a KDE"}},
         {QStringLiteral("kcm_regionandlang"), {"Language & region", "Lingua e regione"}},
         {QStringLiteral("kcm_about-distro"), {"Overview", "Panoramica"}},
+        // (short enough for the sidebar)
+        {QStringLiteral("kcm_updates"), {"Updates", "Aggiornamenti"}},
+        {QStringLiteral("kcm_app-permissions"), {"App permissions", "Permessi delle app"}},
+        {QStringLiteral("kcm_device_automounter"), {"USB sticks & drives", "Chiavette e dischi"}},
+        {QStringLiteral("kcm_webshortcuts"), {"Web searches", "Ricerche sul web"}},
+        {QStringLiteral("kcm_kwintouchscreen"), {"Touch gestures", "Gesti tattili"}},
+        {QStringLiteral("kcm_kwinxwayland"), {"Older apps (X11)", "App vecchie (X11)"}},
+        {QStringLiteral("kcm_kamera"), {"Cameras", "Fotocamere"}},
     };
     const auto found = names.constFind(pluginId);
     if (found == names.constEnd()) {
         return QString();
     }
-    return QString::fromUtf8(QLocale().language() == QLocale::Italian ? found->it : found->en);
+    Names name = *found;
+    if (has.battery && pluginId == QLatin1String("kcm_ngpower")) {
+        name = {"Power & battery", "Energia e batteria"};
+    } else if (has.touchpad && pluginId == QLatin1String("kcm_ngpointer")) {
+        name = {"Mouse & touchpad", "Mouse e touchpad"};
+    } else if (has.wifi && pluginId == QLatin1String("kcm_ngnetwork")) {
+        name = {"Wi‑Fi & networks", "Wi‑Fi e reti"};
+    }
+    return QString::fromUtf8(QLocale().language() == QLocale::Italian ? name.it : name.en);
+}
+
+// Settings NG's own icon for a page, where it is not always the same; empty: the page's
+inline QString iconOf(const QString &pluginId, const Has &has = {})
+{
+    return pluginId == QLatin1String("kcm_ngpower") && has.battery ? QStringLiteral("battery-symbolic")
+        : pluginId == QLatin1String("kcm_ngnetwork") && !has.wifi  ? QStringLiteral("network-wired")
+                                                                   : QString();
 }
 
 // the category of a page in Settings NG, and its weight in it

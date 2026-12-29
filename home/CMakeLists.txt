@@ -29,9 +29,10 @@ kcmutils_add_qml_kcm(kcm_ngsettingshome SOURCES nghome.cpp nghome.h reading.cpp 
     ${CMAKE_SOURCE_DIR}/pages/look/themes.cpp ${CMAKE_SOURCE_DIR}/pages/look/themes.h
     ${CMAKE_SOURCE_DIR}/pages/look/lookundo.cpp ${CMAKE_SOURCE_DIR}/pages/look/lookundo.h)
 ng_use_common_qml(kcm_ngsettingshome)
+ng_use_computer_parts(kcm_ngsettingshome)
+ng_use_screen_names(kcm_ngsettingshome)
 # (what a Bluetooth device is, to the eye: the page "Bluetooth" has it already, with its tests)
-qt_add_resources(kcm_ngsettingshome "kinds_kcm_ngsettingshome" PREFIX "/kcm/kcm_ngsettingshome" BASE "${CMAKE_SOURCE_DIR}/pages/bluetooth/ui"
-    FILES "${CMAKE_SOURCE_DIR}/pages/bluetooth/ui/kinds.mjs")
+ng_borrow_qml(kcm_ngsettingshome ${CMAKE_SOURCE_DIR}/pages/bluetooth/ui kinds.mjs)
 target_include_directories(kcm_ngsettingshome PRIVATE ${CMAKE_SOURCE_DIR}/app ${CMAKE_BINARY_DIR}/app ${CMAKE_SOURCE_DIR}/pages/control ${CMAKE_SOURCE_DIR}/pages/look ${CMAKE_SOURCE_DIR}/pages/power
     ${CMAKE_SOURCE_DIR}/pages/night ${CMAKE_SOURCE_DIR}/pages/notifications)
 target_link_libraries(kcm_ngsettingshome PRIVATE

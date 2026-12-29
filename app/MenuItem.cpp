@@ -10,6 +10,7 @@
 
 #include "MenuItem.h"
 
+#include "computerparts.h"
 #include "kcmmetadatahelpers.h"
 
 #include <QList>
@@ -47,6 +48,7 @@ public:
     QString comment;
     QString iconName;
     QString systemsettingsCategoryModule;
+    bool isRelevant = true;
     bool isSystemsettingsCategory = false;
     bool isSystemsettingsRootCategory = false;
     bool isExternalAppModule = false;
@@ -91,7 +93,8 @@ QStringList MenuItem::keywords(bool doesRemoveDuplicates) const
         listOfKeywords << d->metaData.value(QStringLiteral("X-KDE-Keywords"), QString()).split(QLatin1String(","));
     }
     listOfKeywords << KJsonUtils::readTranslatedString(rawData, QStringLiteral("X-KDE-Keywords")).split(QStringLiteral(","));
-    listOfKeywords << d->name;
+    // (Settings NG: a page with a name of ours is found by the one KDE gives it, too)
+    listOfKeywords << d->name << d->metaData.name();
     for (MenuItem *child : std::as_const(d->children)) {
         listOfKeywords << child->keywords(false);
     }
@@ -167,6 +170,24 @@ void MenuItem::setWeight(int weight)
 void MenuItem::setName(const QString &name)
 {
     d->name = name;
+}
+
+bool MenuItem::fitTo(const ComputerParts &parts)
+{
+    const QString id = d->metaData.pluginId();
+    const QString name = NgCategories::nameOf(id, parts.has());
+    const QString icon = NgCategories::iconOf(id, parts.has());
+    const auto before = std::tuple(d->name, d->iconName, d->isRelevant);
+    d->name = name.isEmpty() ? d->metaData.name() : name;
+    d->iconName = icon.isEmpty() ? d->metaData.iconName() : icon;
+    // (KDE's page of the gestures says nothing itself of whether there is a screen to make them on)
+    d->isRelevant = id != QLatin1String("kcm_kwintouchscreen") || parts.touchscreen();
+    return before != std::tuple(d->name, d->iconName, d->isRelevant);
+}
+
+bool MenuItem::isRelevant() const
+{
+    return d->isRelevant && (!d->moduleData || d->moduleData->isRelevant());
 }
 
 bool MenuItem::menu() const

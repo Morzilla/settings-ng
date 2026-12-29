@@ -20,6 +20,8 @@ Rectangle {
     // what this computer has: the rest is not shown (and a thing asked whether it is seen would say no while all are hidden)
     readonly property bool hears: sound.sink !== null
     readonly property bool shines: kcm.brightness.available
+    // (each screen has its own light: with two or more, a slider for each)
+    readonly property bool several: kcm.brightness.ids.length > 1
     readonly property var switches: [["wifi", kcm.network.running && kcm.network.card], ["bluetooth", bluetooth.there],
                                      ["night", ["asking", "here", "away"].includes(kcm.night.state)], ["quiet", kcm.silence.server === "plasma"]].filter(one => one[1]).map(one => one[0])
     // turning Bluetooth off would stop what one is holding: it is asked first
@@ -200,9 +202,9 @@ Rectangle {
 
             GridLayout {
                 Layout.fillWidth: true
-                visible: hero.hears || hero.shines
+                visible: hero.hears || hero.shines && !hero.several
                 // (a single one takes the whole row; not by a span, that uniform cells do not count well)
-                columns: hero.hears && hero.shines ? side.columns : 1
+                columns: hero.hears && hero.shines && !hero.several ? side.columns : 1
                 uniformCellWidths: true
                 columnSpacing: 20
                 rowSpacing: 14
@@ -223,15 +225,41 @@ Rectangle {
                 ThickSlider {
                     id: light
                     objectName: "light"
-                    visible: hero.shines
+                    visible: hero.shines && !hero.several
                     Layout.fillWidth: true
                     page: hero.page
                     name: hero.page.t("Brightness", "Luminosità")
                     whose: kcm.brightness.failed ? hero.page.t("Not accepted", "Non accettata")
-                         : kcm.brightness.internal ? hero.page.t("The laptop’s screen", "Schermo del portatile") : kcm.brightness.label
+                         : kcm.brightness.screens.find(one => one.id === kcm.brightness.current)?.name ?? ""
                     percent: kcm.brightness.percent
                     glyph: "display-brightness-high-symbolic"
                     onMoved: percent => kcm.brightness.set(percent)
+                }
+            }
+            GridLayout {
+                Layout.fillWidth: true
+                visible: hero.several
+                columns: side.columns
+                uniformCellWidths: true
+                columnSpacing: 20
+                rowSpacing: 14
+                Repeater {
+                    model: hero.several ? kcm.brightness.ids : []
+                    delegate: ThickSlider {
+                        id: oneLight
+                        required property string modelData
+                        required property int index
+                        readonly property var its: kcm.brightness.screens.find(one => one.id === modelData) ?? {}
+                        objectName: "light" + index
+                        Layout.fillWidth: true
+                        page: hero.page
+                        name: hero.page.t("Brightness", "Luminosità")
+                        whose: its.failed ? hero.page.t("%1: not accepted", "%1: non accettata").arg(its.name) : its.name ?? ""
+                        spoken: its.name ? name + ", " + its.name : name
+                        percent: its.percent ?? 0
+                        glyph: "display-brightness-high-symbolic"
+                        onMoved: percent => kcm.brightness.setOf(modelData, percent)
+                    }
                 }
             }
 

@@ -24,7 +24,6 @@ QQC2.AbstractButton {
     Keys.onReturnPressed: click()
     Keys.onEnterPressed: click()
 
-    Look { id: look; around: piece }
 
     background: Rectangle {
         radius: 12

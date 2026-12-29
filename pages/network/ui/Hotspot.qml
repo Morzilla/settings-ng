@@ -33,7 +33,6 @@ Card {
         return page.t(en, it);
     }
 
-    Look { id: look; around: card }
 
     SwitchRow {
         icon: "network-wireless-hotspot-symbolic"

@@ -14,12 +14,22 @@ ColumnLayout {
     required property var page
     property string name
     property string whose
+    // its name for a screen reader: of two that are called the same, whose it is as well
+    property string spoken: name
     // how much there is now (it may be more than all: a volume can), and how to say it if not in per cent
     property int percent
     property string amount: percent + "%"
     property string glyph
     // it is there, and does nothing now (muted)
     property bool still
+    // (another measure than from nothing to all)
+    property int from: 0
+    property int to: 100
+    property int step: 5
+    // where it may stop: anywhere, or only at the steps
+    property bool steps
+    property var said: value => value + "%"
+    readonly property alias dragging: slider.pressed
     readonly property var look: page.paint
     signal moved(int percent)
 
@@ -41,7 +51,7 @@ ColumnLayout {
             QQC2.ToolTip.text: text
             HoverHandler { id: over }
         }
-        QQC2.Label { text: slider.pressed ? Math.round(slider.value) + "%" : thing.amount; color: thing.look.ink; font.weight: Font.DemiBold; textFormat: Text.PlainText }
+        QQC2.Label { text: slider.pressed ? thing.said(Math.round(slider.value)) : thing.amount; color: thing.look.ink; font.weight: Font.DemiBold; textFormat: Text.PlainText }
     }
     QQC2.Slider {
         id: slider
@@ -51,19 +61,19 @@ ColumnLayout {
         padding: 0
         leftPadding: 3 // (the handle keeps inside the track)
         rightPadding: 3
-        from: 0
-        to: 100
-        stepSize: 5 // (of the keys: the pointer goes anywhere)
-        snapMode: QQC2.Slider.NoSnap
+        from: thing.from
+        to: thing.to
+        stepSize: thing.step // (of the keys: the pointer goes anywhere)
+        snapMode: thing.steps ? QQC2.Slider.SnapAlways : QQC2.Slider.NoSnap
         // (one scrolls the page with the pointer over it: that changes nothing)
         wheelEnabled: false
-        Accessible.name: thing.name
+        Accessible.name: thing.spoken
         Accessible.description: [thing.whose, thing.amount].filter(s => s).join(", ")
         onMoved: thing.moved(Math.round(value))
         Binding {
             target: slider
             property: "value"
-            value: Math.min(100, thing.percent)
+            value: Math.min(thing.to, thing.percent)
             when: !slider.pressed
             restoreMode: Binding.RestoreNone
         }

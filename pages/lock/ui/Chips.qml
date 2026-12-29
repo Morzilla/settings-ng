@@ -19,6 +19,7 @@ ColumnLayout {
     property int value
     property bool locked
     property alias note: words.text
+    property alias noteColor: words.color
     // the name in sight, not only for who hears it
     property bool titled: true
     signal picked(int value)
@@ -64,11 +65,11 @@ ColumnLayout {
                     Qt.callLater(chips.giveBack);
                 }
             }
-            delegate: QQC2.AbstractButton {
+            delegate: OneOfMany {
                 id: chip
                 required property int index
                 readonly property var option: chips.options[index] ?? {}
-                readonly property bool chosen: index === chips.current
+                chosen: index === chips.current
                 function go(by) {
                     let next = index + by;
                     while (chips.options[next]?.off) {
@@ -84,11 +85,8 @@ ColumnLayout {
                 activeFocusOnTab: chips.holder ? chips.holder === chip : index === Math.max(0, chips.current)
                 hoverEnabled: true
                 text: option.text ?? ""
-                Accessible.role: Accessible.RadioButton
                 Accessible.name: chips.name + ": " + (option.spoken ?? text)
                 Accessible.description: chosen ? words.text : ""
-                Accessible.checkable: true
-                Accessible.checked: chosen
                 onActiveFocusChanged: chips.holder = activeFocus ? chip : chips.holder === chip ? null : chips.holder
                 Keys.onRightPressed: go(1)
                 Keys.onLeftPressed: go(-1)
@@ -127,7 +125,7 @@ ColumnLayout {
             }
         }
     }
-    Tones { id: look; around: chips.page }
+    readonly property var look: chips.page.look
     Hint { id: words; visible: text.length > 0 }
     Hint { visible: chips.locked; text: chips.page.t("Set by who manages this computer", "Fissato da chi gestisce questo computer") }
 }

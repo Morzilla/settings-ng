@@ -91,7 +91,7 @@ ColumnLayout {
         Layout.minimumHeight: 26
         Layout.bottomMargin: 3
         spacing: 10
-        QQC2.Label { Layout.fillWidth: true; text: half.t("Worth a look", "Da sistemare"); color: half.look.ink; font.weight: Font.DemiBold; font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.08; elide: Text.ElideRight; Accessible.role: Accessible.Heading }
+        QQC2.Label { Layout.fillWidth: true; text: half.t("Worth a look", "Da sistemare"); color: half.look.ink; font.weight: Font.DemiBold; elide: Text.ElideRight; Accessible.role: Accessible.Heading }
         Row {
             visible: half.state.ready
             spacing: 3
@@ -101,7 +101,7 @@ ColumnLayout {
                 Rectangle { required property int index; width: 9; height: 6; radius: 3; color: index < half.state.good ? half.look.well : half.look.amber }
             }
         }
-        QQC2.Label { text: half.state.ready ? half.t("%1 of %2 in order", "%1 su %2 a posto").arg(half.state.good).arg(half.state.total) : half.t("Checking…", "Controllo in corso…"); font: half.look.small; color: half.look.soft }
+        QQC2.Label { text: half.state.ready ? half.t("%1 of %2 in order", "%1 su %2 a posto").arg(half.state.good).arg(half.state.total) : half.t("Checking…", "Controllo in corso…"); font: half.look.small; color: half.look.hint }
     }
     Repeater {
         model: 2 // (always the same rows: one made anew would take the keyboard away from its button)
@@ -167,7 +167,7 @@ ColumnLayout {
             readonly property bool wrong: half.state.stillIgnored
             text: wrong ? half.t("Could not be saved", "Non è stato salvato") : back.visible || half.state.ignored.length === 1 ? half.t("You ignore: %1", "Ignori: %1").arg(half.shortName(half.state.justIgnored || half.state.ignored[0])) : half.t("You ignore %1 things", "Ignori %1 cose").arg(half.state.ignored.length)
             font: half.look.small
-            color: wrong ? half.look.bad : half.look.soft
+            color: wrong ? half.look.bad : half.look.hint
             elide: Text.ElideRight
             Accessible.role: wrong ? Accessible.AlertMessage : Accessible.StaticText
             Accessible.name: text

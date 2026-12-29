@@ -13,7 +13,7 @@ Card {
     required property NgPage page
     readonly property var modes: kcm.modes
     readonly property var words: ({
-        "power-saver": { icon: "glyphs/leaf.svg", tint: "#2f9e6a", name: page.t("Saving", "Risparmio"), note: page.t("Lasts longer, a little slower", "Dura di più, un po' più lento") },
+        "power-saver": { icon: "glyphs/leaf.svg", tint: "#2f9e6a", name: page.t("Saving", "Risparmio"), note: page.portable ? page.t("Lasts longer, a little slower", "Dura di più, un po' più lento") : page.t("Uses less, a little slower", "Consuma meno, un po' più lento") },
         "balanced": { icon: "glyphs/gauge.svg", tint: "#3f8fd9", name: page.t("Balanced", "Bilanciata"), note: page.t("For every day", "Per tutti i giorni") },
         "performance": { icon: "glyphs/bolt.svg", tint: "#d9772f", name: page.t("Performance", "Prestazioni"), note: page.t("Faster, and it uses more", "Più veloce, consuma di più") }
     })

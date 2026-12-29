@@ -36,7 +36,7 @@ Rectangle {
     Accessible.role: Accessible.Grouping
     Accessible.name: page.t("Where they show up", "Dove compaiono")
 
-    Tones { id: look; around: screen.page }
+    readonly property var look: screen.page.look
 
     // the panel, and in it the icon
     Rectangle {
@@ -71,11 +71,11 @@ Rectangle {
         Repeater {
             id: places
             model: 6
-            delegate: QQC2.AbstractButton {
+            delegate: OneOfMany {
                 id: place
                 required property int index
                 readonly property int its: index + 1
-                readonly property bool chosen: screen.value === its
+                chosen: screen.value === its
                 readonly property bool lit: screen.shown === its
                 // (where "near the icon" leads, which is not a choice of this place)
                 readonly property bool led: lit && !chosen
@@ -90,10 +90,6 @@ Rectangle {
                 hoverEnabled: true
                 activeFocusOnTab: screen.holder ? screen.holder === place : index === screen.shown - 1
                 text: screen.names[its]
-                Accessible.role: Accessible.RadioButton
-                Accessible.checkable: true
-                Accessible.checked: chosen
-                Accessible.name: text
                 Accessible.description: led ? screen.page.t("They show up here now, near the icon", "Compaiono qui adesso, vicino all'icona") : ""
                 onActiveFocusChanged: screen.holder = activeFocus ? place : screen.holder === place ? null : screen.holder
                 Keys.onRightPressed: go(1)

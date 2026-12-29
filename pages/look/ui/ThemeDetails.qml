@@ -35,8 +35,7 @@ Rectangle {
     Accessible.role: Accessible.Grouping
     Accessible.name: theme.name ?? ""
 
-    Look { id: look; around: details }
-    Tones { id: tones; around: details.page }
+    readonly property var tones: details.page.look
 
     // (a yes to losing the panels is for this theme and this time)
     readonly property string themeId: theme.id ?? ""

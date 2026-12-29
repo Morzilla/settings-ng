@@ -25,7 +25,7 @@ class TopPages : public QObject
     // no more can be pinned
     Q_PROPERTY(bool full READ full NOTIFY pagesChanged)
     // by id, what is set now; no entry: it is not known here. "kind": "screen" (width, height: in pixels; scale: per cent; count:
-    // the screens in use, of which this is the first), "font" (name, size), "browser" (name), "shortcuts" (count), "theme"
+    // the screens in use, of which this is the first; alike: they all have that scale), "font" (name, size), "browser" (name), "shortcuts" (count), "theme"
     // (name). Of the pages whose state the home has already (sound, network, night light…) nothing is said here
     Q_PROPERTY(QVariantMap values READ values NOTIFY valuesChanged)
 
@@ -45,6 +45,8 @@ public:
     QVariantMap values() const;
 
     void setFrequent(const QStringList &frequent);
+    // (a page may come or go, or be called something else, with what is plugged in)
+    void setAll(const QVariantList &all);
 
     // "" (done, and saved), "full" (six already), "write" (it could not be saved: nothing changed) or "unknown" (no such page)
     Q_INVOKABLE QString pin(const QString &id, bool on);
@@ -57,6 +59,7 @@ Q_SIGNALS:
     void valuesChanged();
 
 private:
+    void know(const QVariantList &all);
     void place();
     void readValues();
     void readScreens();

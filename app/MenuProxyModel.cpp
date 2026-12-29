@@ -69,8 +69,11 @@ bool MenuProxyModel::filterAcceptsRow(int source_row, const QModelIndex &source_
     const QRegularExpression filterRegExp = KCategorizedSortFilterProxyModel::filterRegularExpression();
     auto mItem = index.data(Qt::UserRole).value<MenuItem *>();
 
-    // Search can find irrelevant modules.
+    // Settings NG: the search finds what this computer has, as the list does; the others with "Show Inapplicable Pages"
     if (!filterRegExp.pattern().isEmpty()) {
+        if (!m_showIrrelevantModules && !index.data(MenuModel::IsRelevantRole).toBool()) {
+            return false;
+        }
         return KCategorizedSortFilterProxyModel::filterAcceptsRow(source_row, source_parent);
     }
 
@@ -119,6 +122,16 @@ void MenuProxyModel::setShowIrrelevantModules(bool show)
 bool MenuProxyModel::showIrrelevantModules() const
 {
     return m_showIrrelevantModules;
+}
+
+bool MenuProxyModel::startsAdvanced(int row) const
+{
+    const QModelIndex here = index(row, 0);
+    if (!here.data(MenuModel::AdvancedRole).toBool()) {
+        return false;
+    }
+    const QModelIndex before = index(row - 1, 0);
+    return !before.data(MenuModel::AdvancedRole).toBool() || before.data(CategoryDisplayRole) != here.data(CategoryDisplayRole);
 }
 
 Qt::ItemFlags MenuProxyModel::flags(const QModelIndex &index) const

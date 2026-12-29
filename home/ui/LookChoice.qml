@@ -34,10 +34,10 @@ Rectangle {
                 { mode: "dark", name: choice.page.t("Dark", "Scuro"), glyph: "weather-clear-night-symbolic", other: "" },
                 { mode: "auto", name: choice.page.t("Auto", "Auto"), glyph: "preferences-desktop-theme-global-symbolic", other: "" }
             ]
-            delegate: QQC2.AbstractButton {
+            delegate: OneOfMany {
                 id: one
                 required property var modelData
-                readonly property bool chosen: choice.chosen === modelData.mode
+                chosen: choice.chosen === modelData.mode
                 objectName: "look-" + modelData.mode
                 Layout.fillWidth: true
                 implicitWidth: inside.implicitWidth + 24
@@ -47,9 +47,6 @@ Rectangle {
                 Keys.onReturnPressed: click()
                 Keys.onEnterPressed: click()
                 Accessible.name: modelData.name
-                Accessible.role: Accessible.RadioButton
-                Accessible.checkable: true
-                Accessible.checked: chosen
                 background: Item {
                     Rectangle { anchors.fill: parent; radius: height / 2; visible: one.hovered && !one.chosen; color: choice.look.line }
                     Glow {

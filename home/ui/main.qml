@@ -31,14 +31,18 @@ NgPage {
     function goal(en, it, metaEn, metaIt, tint, icon, pageId, words, path) {
         return { path: path ?? "", title: t(en, it), meta: t(metaEn, metaIt), tint: tint, icon: icon, page: pageId, words: (en + " " + it + " " + words).toLowerCase() };
     }
+    // (the screens in use: with two already, the question is how they are arranged)
+    readonly property int screensOn: Qt.application.screens.length
     readonly property var allGroups: [
         { name: t("Connect", "Collegare"), goals: [
             goal("Bluetooth headphones or speakers", "Cuffie o altoparlanti Bluetooth", "pair them, find them again", "associarle, ritrovarle", "#4a55c9", "network-bluetooth-symbolic", "kcm_ngbluetooth",
                  "bluetooth headset earbuds pair associa cuffie auricolari non si sentono audio", "Headphones.qml"),
             goal("Add a printer", "Aggiungere una stampante", "also on the network", "anche in rete", "#7085b0", "printer-symbolic", "kcm_printer_manager",
                  "printer print stampa stampare scanner"),
-            goal("Use a second screen", "Usare un secondo schermo", "beside, the same, or only that one", "accanto, uguale o solo quello", "#6a5ad8", "video-display-symbolic", "kcm_ngscreens",
-                 "monitor display projector proiettore tv televisore hdmi duplica estendi schermo esterno", "SecondScreen.qml"),
+            goal(screensOn < 2 ? "Use a second screen" : screensOn === 2 ? "Arrange the two screens" : "Arrange the screens",
+                 screensOn < 2 ? "Usare un secondo schermo" : screensOn === 2 ? "Disporre i due schermi" : "Disporre gli schermi",
+                 "side by side, one above the other, the same", "accanto, uno sopra l'altro, uguali", "#6a5ad8", "video-display-symbolic", "kcm_ngscreens",
+                 "monitor display projector proiettore tv televisore hdmi duplica duplicate estendi extend schermo esterno second secondo two due arrange move above below left right disporre disposizione spostare sopra sotto destra sinistra", "SecondScreen.qml"),
             goal("Connect to a network", "Collegarsi a una rete", "Wi‑Fi, cable, phone hotspot", "Wi‑Fi, cavo, hotspot del telefono", "#3f8fd9", "network-wireless-symbolic", "kcm_ngnetwork",
                  "wifi wi-fi internet rete password hotspot ethernet cavo vpn non va internet")
         ] },
@@ -54,11 +58,16 @@ NgPage {
             goal("Write and point with less effort", "Scrivere e puntare con meno fatica", "keys one at a time, number pad", "tasti uno alla volta, tastierino", "#8583a8", "input-keyboard-symbolic", "kcm_ngaccess",
                  "accessibility sticky slow bounce keys tremor one hand number pad mouse keys deaf hearing visual bell flash accessibilità tasti permanenti lenti rimbalzo tremano mano tastierino numerico muovere puntatore senza mouse sordo sento suono lampo avviso"),
             goal("Make the battery last longer", "Far durare di più la batteria", "what uses it, what to change", "cosa consuma, cosa cambiare", "#2f9e6a", "battery-symbolic", "kcm_ngpower",
-                 "battery power energy sleep suspend batteria energia dura poco consumo sospensione spegnimento", "BatteryLonger.qml")
-        ] },
+                 "battery power energy sleep suspend batteria energia dura poco consumo consumare risparmiare sospensione spegnimento", "BatteryLonger.qml"),
+            goal("Use less electricity", "Consumare meno corrente", "when the screen goes off, when it sleeps", "quando si spegne lo schermo, quando si sospende", "#2f9e6a", "system-suspend-symbolic", "kcm_ngpower",
+                 "power energy sleep suspend save saving bill energia consumo consuma consumi bolletta luce elettricità risparmiare risparmio sospensione spegnimento")
+        // (one or the other: a battery to make last, or only the power that is used)
+        ].filter(one => one.page !== "kcm_ngpower" || (one.path.length > 0) === words.hasBattery) },
         { name: t("Work faster", "Lavorare più veloce"), goals: [
             goal("Keyboard shortcuts", "Scorciatoie da tastiera", "learn and change them", "impararle e cambiarle", "#7085b0", "input-keyboard-symbolic", "kcm_keys",
                  "shortcut keys keyboard combination scorciatoie tasti combinazione tastiera"),
+            goal("Handle windows and desktops", "Gestire finestre e scrivanie", "one click, corners, Alt+Tab", "un clic, angoli, Alt+Tab", "#4a55c9", "window-symbolic", "kcm_ngwindows",
+                 "single click double click virtual desktop workspace hot corner edge snap half screen maximise alt tab switch windows focus animation effect blur clic singolo doppio clic scrivania desktop virtuale angolo angoli bordo metà schermo affiancare ingrandire cambiare finestra animazioni effetti ondeggiano sfocatura"),
             goal("Find my programs open already", "Trovare i programmi già aperti", "what starts by itself, what opens again", "cosa parte da solo, cosa si riapre", "#6a5ad8", "system-run-symbolic", "kcm_ngsession",
                  "autostart startup start by itself login items log in log out session restore open again reopen slow start script avvio automatico parte partono da solo da soli si apre all'avvio accensione accesso sessione riaprire riapre uscire spegnere chiede conferma avvio lento script"),
             goal("Open files with the right app", "Aprire i file con l'app giusta", "photos, PDF, music, links", "foto, PDF, musica, link", "#2f9e6a", "document-open-symbolic", "kcm_ngapps",
@@ -107,7 +116,8 @@ NgPage {
     }
     // How well a word is answered, 0: not at all. In the name first of all, whole or as another form of it ("volume",
     // "volumi"), then as a word of its own among those it goes by, then anywhere in them.
-    // A short word only counts whole: "tv" is not in "attività"
+    // A short word only counts whole, or at the start of one while it is still being typed: "tv" is not in "attività",
+    // nor "due" in "individuare"
     function fit(word, name, others) {
         if (name.includes(word)) {
             return 7;
@@ -116,7 +126,7 @@ NgPage {
         if (word.length > 2 && name.some(one => one.startsWith(root))) {
             return 6;
         }
-        return others.list.includes(word) ? 3 : word.length > 2 && others.text.includes(word) ? 1 : 0;
+        return others.list.includes(word) ? 3 : word.length > 3 && others.text.includes(word) || word.length === 3 && others.list.some(one => one.startsWith(word)) ? 1 : 0;
     }
     // (made once, not at every key)
     readonly property var answers: {
@@ -130,7 +140,8 @@ NgPage {
         }
         for (const p of kcm.pages) {
             const others = p.name + " " + p.keywords.replace(/;/g, " ") + " " + p.description + " " + p.category;
-            list.push({ first: 0, name: wordsOf(p.name), others: { list: wordsOf(others), text: words.plain(others) },
+            // (of two that do as well, the advanced one comes second)
+            list.push({ first: p.advanced ? -0.5 : 0, name: wordsOf(p.name), others: { list: wordsOf(others), text: words.plain(others) },
                         shown: { kind: "page", title: p.name, meta: p.category, tint: p.tint, icon: words.glyphOf(p), page: p.id } });
         }
         return list;
@@ -171,7 +182,7 @@ NgPage {
     // the guided paths, on the last line
     readonly property var paths: [
         { text: t("read text better", "leggere meglio il testo"), file: "ReadBetter.qml", shown: true },
-        { text: t("use a second screen", "usare un secondo schermo"), file: "SecondScreen.qml", shown: true },
+        { text: screensOn < 2 ? t("use a second screen", "usare un secondo schermo") : screensOn === 2 ? t("arrange the two screens", "disporre i due schermi") : t("arrange the screens", "disporre gli schermi"), file: "SecondScreen.qml", shown: true },
         { text: t("connect headphones", "collegare le cuffie"), file: "Headphones.qml", shown: true },
         { text: t("make the battery last", "far durare la batteria"), file: "BatteryLonger.qml", shown: words.hasBattery }
     ].filter(one => one.shown)
@@ -341,9 +352,10 @@ NgPage {
             visible: searchField.text.length === 0
             Layout.fillWidth: true
             implicitHeight: halves.implicitHeight + 26
-            radius: 20
-            color: root.paint.panel
-            border.color: root.paint.edge
+            // (a card as those of the other pages)
+            radius: 14
+            color: root.paint.cardColor
+            border.color: root.paint.cardEdge
             GridLayout {
                 id: halves
                 readonly property bool beside: parent.width >= 720
@@ -370,7 +382,7 @@ NgPage {
                 Layout.leftMargin: 20
                 Layout.rightMargin: 20
                 spacing: 10
-                QQC2.Label { Layout.fillWidth: true; text: root.t("The pages you open most", "Le pagine che apri di più"); color: root.paint.ink; font.weight: Font.DemiBold; font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.08; elide: Text.ElideRight; Accessible.role: Accessible.Heading }
+                QQC2.Label { Layout.fillWidth: true; text: root.t("The pages you open most", "Le pagine che apri di più"); color: root.paint.ink; font.weight: Font.DemiBold; elide: Text.ElideRight; Accessible.role: Accessible.Heading }
                 WordLink { id: choosePins; page: root; objectName: "choosePins"; text: root.t("Choose which to keep here", "Scegli quali tenere qui"); more: true; onClicked: pins.open() }
             }
             GridLayout {

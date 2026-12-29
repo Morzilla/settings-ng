@@ -4,6 +4,8 @@
 */
 #pragma once
 
+#include "computerparts.h"
+
 #include <KQuickConfigModule>
 
 #include <QDBusError>
@@ -26,6 +28,8 @@ class QProcess;
 class NgPointer : public KQuickConfigModule
 {
     Q_OBJECT
+    // what this computer has: a battery, a touchpad…
+    Q_PROPERTY(ComputerParts *parts READ parts CONSTANT)
     // "asking" (the first answer has not come), "here", "away" (KWin was here, and is starting again), "none" (this
     // session has no such interface: X11, another compositor)
     Q_PROPERTY(QString state READ state NOTIFY changed)
@@ -73,6 +77,7 @@ public:
     Q_INVOKABLE void takeBack();
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void openPage(const QString &pluginId);
+    ComputerParts *parts() const;
 
 Q_SIGNALS:
     void changed();

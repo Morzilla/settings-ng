@@ -604,5 +604,10 @@ void NgAccessPage::openPage(const QString &pluginId, const QString &argument)
     QProcess::startDetached(QCoreApplication::applicationFilePath(), argument.isEmpty() ? QStringList{pluginId} : QStringList{u"--args"_s, argument, pluginId});
 }
 
+ComputerParts *NgAccessPage::parts() const
+{
+    return ComputerParts::self();
+}
+
 #include "moc_ngaccess.cpp"
 #include "ngaccess.moc"

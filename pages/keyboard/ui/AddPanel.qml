@@ -29,7 +29,7 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: 8
 
-    Tones { id: look; around: panel.page }
+    readonly property var look: panel.page.look
 
     RowLayout {
         spacing: 8
@@ -97,14 +97,16 @@ ColumnLayout {
                     text: one.its.name ?? ""
                     Accessible.name: text
                     Accessible.description: [one.its.note, one.its.there ? panel.page.t("You have it already", "Ce l'hai già") : ""].filter(part => part).join(". ")
-                    Accessible.checkable: true
-                    Accessible.checked: one.open
+                    // (the button's own, which it writes over "Accessible.checked": see OneOfMany.qml)
+                    checkable: true
+                    checked: one.open
+                    Accessible.onToggleAction: click()
                     Keys.onReturnPressed: click()
                     Keys.onEnterPressed: click()
                     Keys.onEscapePressed: field.forceActiveFocus(Qt.TabFocusReason)
                     Keys.onDownPressed: list.itemAt(one.index + 1)?.takeFocus()
                     Keys.onUpPressed: one.index > 0 ? list.itemAt(one.index - 1).takeFocus() : field.forceActiveFocus(Qt.TabFocusReason)
-                    onClicked: panel.picked = one.open ? "" : one.its.id
+                    onClicked: { checked = Qt.binding(() => one.open); panel.picked = one.open ? "" : one.its.id; }
                     contentItem: RowLayout {
                         spacing: 12
                         ColumnLayout {

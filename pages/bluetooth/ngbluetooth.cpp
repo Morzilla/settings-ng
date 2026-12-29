@@ -1032,4 +1032,9 @@ QVariantMap NgBluetooth::added() const
     return m_added;
 }
 
+ComputerParts *NgBluetooth::parts() const
+{
+    return ComputerParts::self();
+}
+
 #include "ngbluetooth.moc"

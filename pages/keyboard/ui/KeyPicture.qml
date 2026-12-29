@@ -162,5 +162,5 @@ ColumnLayout {
         Key { visible: picture.third; text: picture.page.t("With the right Alt (AltGr)", "Con Alt destro (AltGr)") }
         Key { visible: picture.waiting; boxed: true; text: picture.page.t("Waits for a letter to put it on", "Aspetta la lettera su cui andare") }
     }
-    Tones { id: tones; around: picture.page }
+    readonly property var tones: picture.page.look
 }

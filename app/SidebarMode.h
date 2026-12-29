@@ -139,6 +139,12 @@ public:
     Q_INVOKABLE void loadModule(const QModelIndex &activeModule, const QStringList &args = QStringList());
 
     /**
+     * Settings NG: the pointer rests on the page's row, or the keyboard is on it: what does not run anything of the page is
+     * done now, so that it comes up sooner if it is opened (its plugin is read, its QML is loaded, in another thread).
+     */
+    Q_INVOKABLE void prepare(const QModelIndex &index);
+
+    /**
      * Helper function to move focus to the next/previous QQuickWidget
      */
     Q_INVOKABLE void focusNext();
@@ -147,6 +153,9 @@ public:
     bool advanced() const;
     void setAdvanced(bool advanced);
     Q_INVOKABLE void focusPrevious();
+
+    // Settings NG: what the page that is open, or on its way, is called
+    QString pageName() const;
 
     void setStartupModule(const QString &startupModule);
     QString startupModule() const;
@@ -166,7 +175,14 @@ private Q_SLOTS:
 
 private:
     void initPlaceHolderWidget();
+    // Settings NG: goes to a page (see pageturn.h); false if one stays where one is, for the changes not applied
+    bool turnTo(const QModelIndex &activeModule, const QStringList &args, bool back = false);
+    void makePage(const QPersistentModelIndex &index, const QString &id, const QStringList &args, bool back);
+    void selectRows(const QModelIndex &activeModule);
+    void restoreHistory();
     void updateModelMenuItem(MenuItem *item);
+    void fitToComputer(MenuItem *item);
+    void followActiveRow();
     void updateCategoryModel(const QModelIndex &categoryIdx);
     void refreshDefaults();
     void setActionMenuVisible(bool visible);

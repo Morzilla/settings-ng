@@ -37,7 +37,7 @@ Item {
     implicitWidth: all.implicitWidth
     implicitHeight: all.implicitHeight
 
-    Tones { id: look; around: row.page }
+    readonly property var look: row.page.look
 
     // (what belongs to the open one)
     Rectangle {

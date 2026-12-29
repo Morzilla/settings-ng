@@ -88,7 +88,6 @@ Rectangle {
     border.color: open ? look.cardEdge : "transparent"
     opacity: gone ? 0.6 : 1
 
-    Look { id: look; around: row }
 
     ColumnLayout {
         id: column
@@ -131,7 +130,7 @@ Rectangle {
                     }
                     Hint { text: row.what.length > 0 && !row.gone ? row.what + " · " + row.words : row.words; wrapMode: Text.NoWrap; elide: Text.ElideRight; color: row.connected || row.action.length > 0 ? look.accent : look.hint }
                 }
-                QQC2.BusyIndicator { visible: row.action.length > 0; implicitWidth: 22; implicitHeight: 22 }
+                Busy { turning: row.action.length > 0; size: 22 }
                 RowLayout {
                     visible: row.battery >= 0
                     spacing: 4

@@ -174,6 +174,22 @@ QVariant OutputModel::data(const QModelIndex &index, int role) const
         return output->abmLevel();
     case NumberByConnectorRole:
         return numberByConnector(output);
+    case ResolutionSizesRole: {
+        QVariantList sizes;
+        const auto all = resolutions(output);
+        for (const QSize &size : all) {
+            sizes << size;
+        }
+        return sizes;
+    }
+    case RefreshRateValuesRole: {
+        QVariantList rates;
+        const auto all = refreshRates(output);
+        for (const float rate : all) {
+            rates << rate;
+        }
+        return rates;
+    }
     }
     return QVariant();
 }

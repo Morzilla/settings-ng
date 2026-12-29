@@ -197,15 +197,15 @@ NgPage {
         }
 
         Card {
-            LinkRow {
-                steady: true
+            GoRow {
+                page: root
                 hint: root.t("Phone numbers, maps, calendars, archives", "Numeri di telefono, mappe, calendari, archivi")
-                text: root.t("Advanced default apps", "App predefinite avanzate")
+                text: root.t("Advanced apps", "App avanzate")
                 onClicked: kcm.openPage("kcm_componentchooser")
             }
-            Divider {}
-            LinkRow {
-                steady: true
+            GoRow {
+                page: root
+                symbol: "document-open-symbolic"
                 hint: root.t("All the kinds of file, one by one, with their extensions", "Tutti i tipi di file, uno per uno, con le loro estensioni")
                 text: root.t("File associations", "Associazioni dei file")
                 onClicked: kcm.openPage("kcm_filetypes")

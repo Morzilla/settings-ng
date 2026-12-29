@@ -29,7 +29,7 @@ Rectangle {
     Accessible.role: Accessible.AlertMessage
     Accessible.name: title.text + " " + how
 
-    Tones { id: look; around: ask.page }
+    readonly property var look: ask.page.look
 
     onUntilChanged: seconds = until > 0 ? Math.max(0, (until - Date.now()) / 1000) : 15
     onVisibleChanged: {

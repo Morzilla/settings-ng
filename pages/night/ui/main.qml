@@ -285,12 +285,15 @@ NgPage {
         }
 
         Card {
-            LinkRow {
+            GoRow {
+                page: root
                 hint: root.t("The colour by day, the exact warmth", "Il colore di giorno, il calore esatto")
                 text: root.advancedName
                 onClicked: kcm.openPage("kcm_nightlight")
             }
-            LinkRow {
+            GoRow {
+                page: root
+                symbol: "preferences-system-time-symbolic"
                 hint: root.t("Your place on the map, how long the change takes", "Il tuo posto sulla mappa, quanto dura il cambio")
                 text: root.hoursName
                 onClicked: kcm.openPage("kcm_nighttime")

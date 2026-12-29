@@ -8,10 +8,9 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 
-QQC2.AbstractButton {
+OneOfMany {
     id: choice
     required property var page
-    property bool chosen
 
     Layout.fillWidth: true
     Layout.fillHeight: true
@@ -19,10 +18,6 @@ QQC2.AbstractButton {
     padding: 14
     hoverEnabled: true
     opacity: enabled ? 1 : 0.8
-    Accessible.role: Accessible.RadioButton
-    Accessible.name: text
-    Accessible.checkable: true
-    Accessible.checked: chosen
     background: Rectangle {
         radius: 14
         color: choice.chosen || choice.hovered ? Qt.rgba(1, 1, 1, choice.page?.dark ? 0.12 : 0.5) : choice.page?.cardColor ?? "transparent"

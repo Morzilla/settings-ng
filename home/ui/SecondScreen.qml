@@ -2,7 +2,8 @@
     SPDX-FileCopyrightText: 2026 Morzilla
     SPDX-License-Identifier: GPL-2.0-or-later
 */
-// The guided path "Use a second screen": which one, how, a try that goes back by itself unless it is kept.
+// The guided path "Use a second screen": which one, how, a try that goes back by itself unless it is kept. Where the
+// screens are in use already it is about arranging them, and starts from how they are now.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -11,33 +12,60 @@ import org.kde.kirigami as Kirigami
 
 GuidedPath {
     id: path
-    title: t("A second screen", "Un secondo schermo")
-    steps: [t("Plug it in", "Collegalo"), t("How to use it", "Come usarlo"), t("Done", "Fatto")]
+    title: !arranging ? t("A second screen", "Un secondo schermo") : onlyTwo ? t("The two screens", "I due schermi") : t("The screens", "Gli schermi")
+    steps: arranging ? [t("The screens", "Gli schermi"), t("How to arrange them", "Come disporli"), t("Done", "Fatto")]
+                     : [t("Plug it in", "Collegalo"), t("How to use it", "Come usarlo"), t("Done", "Fatto")]
 
     readonly property var screens: kcm.secondScreen
     readonly property bool found: screens.ready && screens.second.length > 0
     readonly property string firstName: screens.firstIsPanel ? t("The computer's screen", "Lo schermo del computer") : (screens.firstTitle || t("The main screen", "Lo schermo principale"))
     readonly property string secondName: {
         const other = screens.others.find(s => s.name === screens.second);
-        return other ? titleOf(other) : "";
+        return other ? other.title : "";
     }
-    function titleOf(screen) {
-        const title = screen.title || t("External screen", "Schermo esterno");
-        // (two of the same kind: the plug tells them apart)
-        return screens.others.some(s => s.name !== screen.name && s.title === screen.title) ? title + " (" + plugOf(screen.name) + ")" : title;
+    readonly property bool onlyTwo: screens.others.length === 1
+
+    // They are both in use already: nothing to plug in, the question is how they are arranged. Decided once, as the page
+    // opens: a second screen that is turned on from here does not change what the page is about
+    property bool arranging: false
+    property bool known: false
+    function begin() {
+        if (known || !screens.ready) {
+            return;
+        }
+        known = true;
+        arranging = found && screens.now !== "off" && screens.now !== "only";
+        if (arranging && onlyTwo) {
+            choose();
+        }
     }
-    function plugOf(name) {
-        const parts = /^(HDMI|DP|DVI|VGA)(?:-[A-Z]+)?-(\d+)$/.exec(name);
-        return parts ? t("%1 port %2", "presa %1 %2").arg(parts[1] === "DP" ? "DisplayPort/USB‑C" : parts[1]).arg(parts[2]) : name;
+    // the step where one chooses: how it is now is what is chosen, until another one is
+    function choose() {
+        asked = false;
+        use = screens.now === "off" ? "" : screens.now;
+        step = 1;
+    }
+    Connections {
+        target: path.screens
+        function onChanged() {
+            path.begin();
+            // (somebody has arranged them otherwise meanwhile, and nothing else was chosen here)
+            if (path.step === 1 && !path.asked && path.screens.trying === 0 && !path.screens.busy || path.use === "other" && path.screens.now !== "other") {
+                path.use = path.screens.now === "off" ? "" : path.screens.now;
+            }
+        }
     }
 
     property string use: ""      // what is asked; empty until it is chosen
+    property bool asked: false   // it was chosen here: until then it is how they are
     property string kept: ""     // what was kept at the end
 
     function nameOf(use) {
         switch (use) {
         case "right": return t("Beside, on the right", "Accanto, a destra");
         case "left": return t("Beside, on the left", "Accanto, a sinistra");
+        case "above": return t("Above", "Sopra");
+        case "below": return t("Below", "Sotto");
         case "same": return t("The same picture on both", "La stessa immagine su tutti e due");
         case "only": return t("Only the second screen", "Solo il secondo schermo");
         case "off": return t("The second screen is off", "Il secondo schermo è spento");
@@ -45,12 +73,20 @@ GuidedPath {
         }
     }
 
-    Component.onCompleted: screens.load()
+    Component.onCompleted: {
+        screens.load();
+        begin();
+    }
     // left in the middle of a try: the screens go back at once
     Component.onDestruction: kcm.secondScreen.leave()
 
     // unplugged after having chosen how to use it: back to the beginning
-    onFoundChanged: if (!found && step === 1) step = 0
+    onFoundChanged: {
+        if (!found && step === 1) {
+            arranging = false;
+            step = 0;
+        }
+    }
 
     // (a second press, given without seeing, must be the one that goes back)
     readonly property bool inTry: screens.trying > 0
@@ -67,8 +103,9 @@ GuidedPath {
         property string label
         property bool on: true
         property bool second
-        width: Kirigami.Units.gridUnit * 4
-        height: Kirigami.Units.gridUnit * 2.6
+        property bool small
+        width: Kirigami.Units.gridUnit * (small ? 2.6 : 4)
+        height: Kirigami.Units.gridUnit * (small ? 1.6 : 2.6)
         radius: 5
         color: on ? Qt.alpha(path.accent, second ? 0.30 : 0.14) : "transparent"
         border.color: on ? path.accent : path.hint
@@ -78,12 +115,25 @@ GuidedPath {
     component Sketch: Item {
         id: sketch
         property string use
-        readonly property real beside: Kirigami.Units.gridUnit * 4.2
-        implicitHeight: Kirigami.Units.gridUnit * 2.8
-        implicitWidth: Kirigami.Units.gridUnit * 8.2
+        readonly property bool stacked: use === "above" || use === "below"
+        readonly property real unit: Kirigami.Units.gridUnit
+        implicitHeight: unit * 3.4
+        implicitWidth: unit * 8.2
         Accessible.ignored: true
-        SmallScreen { label: "1"; on: sketch.use !== "only"; x: sketch.use === "left" ? sketch.beside : 0 }
-        SmallScreen { label: sketch.use === "same" ? "1" : "2"; second: true; x: sketch.use === "left" ? 0 : sketch.beside }
+        SmallScreen {
+            label: "1"
+            small: sketch.stacked
+            on: sketch.use !== "only"
+            x: sketch.stacked ? (parent.width - width) / 2 : sketch.use === "left" ? sketch.unit * 4.2 : sketch.use === "other" ? sketch.unit * 1.2 : 0
+            y: sketch.stacked ? (sketch.use === "above" ? sketch.unit * 1.8 : 0) : sketch.use === "other" ? 0 : sketch.unit * 0.4
+        }
+        SmallScreen {
+            label: sketch.use === "same" ? "1" : "2"
+            second: true
+            small: sketch.stacked
+            x: sketch.stacked ? (parent.width - width) / 2 : sketch.use === "left" ? 0 : sketch.use === "other" ? sketch.unit * 3 : sketch.unit * 4.2
+            y: sketch.stacked ? (sketch.use === "above" ? 0 : sketch.unit * 1.8) : sketch.use === "other" ? sketch.unit * 0.8 : sketch.unit * 0.4
+        }
     }
 
     ColumnLayout {
@@ -115,7 +165,7 @@ GuidedPath {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: !path.found ? path.t("Plug in the second screen", "Collega il secondo schermo")
-                    : path.screens.others.length > 1 ? path.t("Which screen do you want to use?", "Quale schermo vuoi usare?") : path.t("Here it is", "Eccolo")
+                    : path.screens.others.length > 1 ? path.arranging ? path.t("Which screen do you want to move?", "Quale schermo vuoi spostare?") : path.t("Which screen do you want to use?", "Quale schermo vuoi usare?") : path.t("Here it is", "Eccolo")
             }
             PathHint {
                 page: path
@@ -131,7 +181,7 @@ GuidedPath {
                     Layout.fillHeight: false
                     chosen: path.screens.second === modelData.name
                     onClicked: path.screens.choose(modelData.name)
-                    text: path.titleOf(modelData)
+                    text: modelData.title
                     contentItem: RowLayout {
                         spacing: 12
                         Kirigami.Icon { implicitWidth: 28; implicitHeight: 28; source: "video-display-symbolic"; isMask: true; color: path.accent }
@@ -161,17 +211,23 @@ GuidedPath {
             visible: path.step === 1
             Layout.fillWidth: true
             spacing: Kirigami.Units.largeSpacing
-            Kirigami.Heading { level: 2; text: path.t("How do you want to use it?", "Come vuoi usarlo?"); wrapMode: Text.Wrap; Layout.fillWidth: true }
+            Kirigami.Heading { level: 2; text: path.arranging ? path.t("How do you want to arrange them?", "Come vuoi disporli?") : path.t("How do you want to use it?", "Come vuoi usarlo?"); wrapMode: Text.Wrap; Layout.fillWidth: true }
             PathHint { page: path; text: "1: " + path.firstName + "    2: " + path.secondName }
             GridLayout {
+                id: ways
                 Layout.fillWidth: true
-                columns: path.screens.trying > 0 || path.width < Kirigami.Units.gridUnit * 24 ? 1 : path.width > Kirigami.Units.gridUnit * 52 ? 4 : 2
+                // (six: in rows of three or two, that leave none alone)
+                columns: path.screens.trying > 0 || path.width < Kirigami.Units.gridUnit * 24 ? 1 : path.width > Kirigami.Units.gridUnit * 42 ? 3 : 2
                 columnSpacing: 12
                 rowSpacing: 12
                 Repeater {
                     model: [
+                        // (one that is none of the others: it is there to be left as it is)
+                        { use: "other", text: "" },
                         { use: "right", text: path.t("More room: the pointer goes over by the right edge", "Più spazio: il puntatore passa dal bordo destro") },
                         { use: "left", text: path.t("More room: the pointer goes over by the left edge", "Più spazio: il puntatore passa dal bordo sinistro") },
+                        { use: "above", text: path.t("More room: the pointer goes over by the top edge", "Più spazio: il puntatore passa dal bordo in alto") },
+                        { use: "below", text: path.t("More room: the pointer goes over by the bottom edge", "Più spazio: il puntatore passa dal bordo in basso") },
                         { use: "same", text: path.t("To show something to others", "Per far vedere qualcosa agli altri") },
                         { use: "only", text: path.screens.canOnly ? path.t("The other one goes dark", "L'altro si spegne") : path.t("Not here: the other one cannot be turned off", "Qui no: l'altro non si può spegnere") }
                     ]
@@ -181,15 +237,17 @@ GuidedPath {
                         readonly property bool isNow: path.screens.trying === 0 && path.screens.now === modelData.use
                         page: path
                         chosen: path.use === modelData.use
-                        visible: path.screens.trying === 0 || chosen
+                        visible: modelData.use === "other" ? path.screens.now === "other" && path.screens.trying === 0 : path.screens.trying === 0 || chosen
+                        Layout.columnSpan: modelData.use === "other" ? ways.columns : 1
                         enabled: modelData.use !== "only" || path.screens.canOnly || chosen
                         onClicked: {
                             if (path.screens.trying === 0 && !path.screens.busy) {
                                 path.use = modelData.use;
+                                path.asked = true;
                             }
                         }
                         text: path.nameOf(modelData.use)
-                        Accessible.description: modelData.text
+                        Accessible.description: isNow ? path.t("As it is now", "Com'è ora") : modelData.text
                         contentItem: ColumnLayout {
                             spacing: 6
                             Sketch { Layout.alignment: Qt.AlignHCenter; use: way.modelData.use }
@@ -261,7 +319,7 @@ GuidedPath {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 16
-                    Sketch { visible: path.found && ["right", "left", "same", "only"].includes(path.screens.now); use: path.screens.now }
+                    Sketch { visible: path.found && path.screens.now !== "off"; use: path.screens.now }
                     ColumnLayout {
                         spacing: 2
                         QQC2.Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: path.found ? path.nameOf(path.screens.now) : path.t("In use: %1", "In uso: %1").arg(path.firstName); font.weight: Font.DemiBold }
@@ -271,7 +329,8 @@ GuidedPath {
             }
             PathHint {
                 page: path
-                text: (path.found ? path.t("Unplug it whenever you like: the computer goes on with its own screen. ", "Puoi staccarlo quando vuoi: il computer continua con il suo schermo. ") : "")
+                text: (path.found ? path.screens.firstIsPanel ? path.t("Unplug it whenever you like: the computer goes on with its own screen. ", "Puoi staccarlo quando vuoi: il computer continua con il suo schermo. ")
+                                                                    : path.t("Unplug it whenever you like: the computer goes on with the other screen. ", "Puoi staccarlo quando vuoi: il computer continua con l'altro schermo. ") : "")
                     + path.t("Resolution, size and exact position are on the page Screens.", "Risoluzione, dimensione e posizione precisa sono nella pagina Schermi.")
             }
             Kirigami.LinkButton { text: path.t("Open Screens", "Apri Schermi"); onClicked: kcm.open("kcm_ngscreens") }
@@ -283,7 +342,8 @@ GuidedPath {
             Layout.topMargin: Kirigami.Units.largeSpacing
             spacing: 10
             QQC2.Button {
-                visible: path.step === 1 && path.screens.trying === 0
+                // (with two that are in use already there is nothing to go back to)
+                visible: path.step === 1 && path.screens.trying === 0 && !(path.arranging && path.onlyTwo)
                 text: path.t("Back", "Indietro")
                 onClicked: path.step = 0
             }
@@ -304,14 +364,12 @@ GuidedPath {
                 highlighted: true
                 readonly property bool same: path.step === 1 && path.use === path.screens.now
                 enabled: path.step === 0 ? path.found : path.step === 1 ? path.use.length > 0 && !path.screens.busy : true
-                text: path.step === 0 ? path.t("Next: how to use it", "Avanti: come usarlo")
+                text: path.step === 0 ? path.arranging ? path.t("Next: how to arrange them", "Avanti: come disporli") : path.t("Next: how to use it", "Avanti: come usarlo")
                     : path.step === 2 || same ? path.t("Close", "Chiudi")
                     : path.t("Try it for 15 seconds", "Prova per 15 secondi")
                 onClicked: {
                     if (path.step === 0) {
-                        const now = path.screens.now;
-                        path.use = ["right", "left", "same", "only"].includes(now) ? now : "";
-                        path.step = 1;
+                        path.choose();
                     } else if (path.step === 2 || same) {
                         kcm.pop();
                     } else {

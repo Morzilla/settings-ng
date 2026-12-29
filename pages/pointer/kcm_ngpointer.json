@@ -1,10 +1,10 @@
 {
     "KPlugin": {
-        "Description": "Speed, scrolling and taps of the mouse, the touchpad and the TrackPoint",
-        "Description[it]": "Velocità, scorrimento e tocchi di mouse, touchpad e TrackPoint",
+        "Description": "Speed, scrolling and buttons of what moves the pointer",
+        "Description[it]": "Velocità, scorrimento e tasti di ciò che muove il puntatore",
         "Icon": "input-mouse",
-        "Name": "Mouse & touchpad",
-        "Name[it]": "Mouse e touchpad"
+        "Name": "Mouse",
+        "Name[it]": "Mouse"
     },
     "X-KDE-Keywords": "mouse,touchpad,trackpad,trackpoint,pointer,speed,sensitivity,scroll,natural scrolling,tap,click,left hand,wheel",
     "X-KDE-Keywords[it]": "mouse,touchpad,trackpad,trackpoint,puntatore,velocità,sensibilità,scorrimento,scorrere,naturale,tocco,clic,mancino,mano sinistra,rotella",

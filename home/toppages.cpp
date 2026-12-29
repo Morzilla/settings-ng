@@ -14,6 +14,7 @@
 #include <KScreen/Mode>
 #include <KScreen/Output>
 
+#include <QSet>
 #include <QStandardPaths>
 
 #include <algorithm>
@@ -33,11 +34,8 @@ const QString Screens = u"kcm_ngscreens"_s;
 
 TopPages::TopPages(const QVariantList &all, QObject *parent)
     : QObject(parent)
-    , m_all(all)
 {
-    for (const QVariant &page : all) {
-        m_ids.append(page.toMap().value(u"id"_s).toString());
-    }
+    know(all);
     m_pinned = KSharedConfig::openConfig()->group(Group).readEntry(Key, QStringList());
 
     m_soon.setSingleShot(true);
@@ -83,6 +81,21 @@ void TopPages::place()
         m_soon.start(); // (once, also when several things are being told at the opening)
     }
     Q_EMIT pagesChanged();
+}
+
+void TopPages::know(const QVariantList &all)
+{
+    m_all = all;
+    m_ids.clear();
+    for (const QVariant &page : all) {
+        m_ids.append(page.toMap().value(u"id"_s).toString());
+    }
+}
+
+void TopPages::setAll(const QVariantList &all)
+{
+    know(all);
+    place();
 }
 
 void TopPages::setFrequent(const QStringList &frequent)
@@ -215,9 +228,11 @@ void TopPages::readScreens()
         const auto outputs = config ? config->connectedOutputs() : KScreen::OutputList();
         KScreen::OutputPtr first;
         int count = 0;
+        QSet<int> scales;
         for (const auto &output : outputs) {
             if (output->isEnabled() && output->currentMode()) {
                 ++count;
+                scales.insert(qRound(output->scale() * 100));
                 if (!first || output->priority() < first->priority()) {
                     first = output;
                 }
@@ -225,7 +240,7 @@ void TopPages::readScreens()
         }
         if (first) {
             const QSize size = first->currentMode()->size();
-            value = {{u"kind"_s, u"screen"_s}, {u"width"_s, size.width()}, {u"height"_s, size.height()}, {u"scale"_s, qRound(first->scale() * 100)}, {u"count"_s, count}};
+            value = {{u"kind"_s, u"screen"_s}, {u"width"_s, size.width()}, {u"height"_s, size.height()}, {u"scale"_s, qRound(first->scale() * 100)}, {u"count"_s, count}, {u"alike"_s, scales.size() == 1}};
         }
         setValue(Screens, value);
     });

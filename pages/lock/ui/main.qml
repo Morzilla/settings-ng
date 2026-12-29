@@ -71,7 +71,7 @@ NgPage {
         const place = plug === "battery" ? t("On battery", "A batteria") : plug === "plugged" ? t("Plugged in", "Con la corrente") : "";
         return place.length > 0 ? place + ", " + sentence.charAt(0).toLowerCase() + sentence.slice(1) : sentence;
     }
-    readonly property string atOnce: set.resume ? t("After sleep, or if you lock it, it asks at once.", "Dopo la sospensione, o se lo blocchi tu, la chiede subito.") : t("If you lock it, it asks at once.", "Se lo blocchi tu, la chiede subito.")
+    readonly property string atOnce: set.resume && kcm.power.sleeps ? t("After sleep, or if you lock it, it asks at once.", "Dopo la sospensione, o se lo blocchi tu, la chiede subito.") : t("If you lock it, it asks at once.", "Se lo blocchi tu, la chiede subito.")
     function sentenceOf(outcome) {
         return outcome.how === "lock" ? t("It locks after %1 without use", "Si blocca dopo %1 senza uso").arg(lengthOf(outcome.after))
              : outcome.how === "sleep" ? t("It locks when it goes to sleep, after %1", "Si blocca quando si sospende, dopo %1").arg(lengthOf(outcome.after))
@@ -150,7 +150,7 @@ NgPage {
         Card {
             visible: kcm.ready
             spacing: 16
-            Accessible.name: root.t("When it locks", "Quando si blocca")
+            title: root.t("When it locks", "Quando si blocca")
             Chips {
                 page: root
                 name: root.t("Lock by itself after", "Si blocca da solo dopo")
@@ -179,6 +179,13 @@ NgPage {
             Divider {}
             SwitchRow {
                 id: resume
+                // (a virtual machine, often: it never sleeps, and there is nothing to choose. But if it would wake up open one is
+                // told, for it may sleep another day; once seen it stays, or it would go away under the pointer)
+                property bool seen
+                readonly property bool wanted: kcm.ready && (kcm.power.sleeps !== false || root.set.resume === false)
+                onWantedChanged: if (wanted) seen = true
+                Component.onCompleted: if (wanted) seen = true
+                visible: seen
                 ring: true
                 text: root.t("Lock when it goes to sleep", "Blocca quando si sospende")
                 on: root.set.resume === true
@@ -187,7 +194,8 @@ NgPage {
                     : (on && root.asks ? root.t("When it wakes up it asks for the password.", "Al risveglio chiede la password.")
                        : on ? root.t("When it wakes up it is locked, but opens without a password.", "Al risveglio è bloccato, ma si riapre senza password.")
                             : root.t("It wakes up open: anyone gets in.", "Si risveglia aperto: chiunque entra."))
-                      + (kcm.power.known && !kcm.power.rests ? root.t(" Now it sleeps only if you ask it to.", " Adesso si sospende solo se glielo chiedi tu.") : "")
+                      + (kcm.power.sleeps === false ? root.t(" Now this computer cannot sleep.", " Adesso questo computer non può sospendersi.")
+                         : kcm.power.known && !kcm.power.rests ? root.t(" Now it sleeps only if you ask it to.", " Adesso si sospende solo se glielo chiedi tu.") : "")
                 onToggled: on => { kcm.set("resume", on ? 1 : 0); settle(); }
             }
             SwitchRow {

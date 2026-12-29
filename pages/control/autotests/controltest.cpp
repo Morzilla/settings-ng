@@ -271,6 +271,19 @@ private Q_SLOTS:
         QCOMPARE(words(file, group, key, Value(), value(raw)).contains(u"many"_s), shown.isEmpty());
     }
 
+    // "plugged in" says something only where there is a battery too
+    void pluggedIn()
+    {
+        const NgHistory::Change change{u"powerdevilrc"_s, u"AC\x1d" "Display"_s, u"TurnOffDisplayIdleTimeoutSec"_s, value(u"600"_s), value(u"1800"_s)};
+        const QString laptop = NgNames::describe(change, true)[u"title"_s].toString();
+        const QString desktop = NgNames::describe(change, false)[u"title"_s].toString();
+        QCOMPARE(laptop, QString(desktop + u" (collegato)"_s));
+        QVERIFY(!desktop.isEmpty() && !desktop.contains(u'('));
+        // (one of a computer that had a battery, or of a profile copied from it)
+        const NgHistory::Change other{u"powerdevilrc"_s, u"Battery\x1d" "Display"_s, u"TurnOffDisplayIdleTimeoutSec"_s, value(u"600"_s), value(u"1800"_s)};
+        QCOMPARE(NgNames::describe(other, false)[u"title"_s].toString(), QString(desktop + u" (a batteria)"_s));
+    }
+
     void whoseNotifications()
     {
         const auto title = [this](const QString &app) {
@@ -307,6 +320,25 @@ private Q_SLOTS:
         const QVariantMap wallpaper = words(u"kdeglobals"_s, u"General"_s, u"accentColorFromWallpaper"_s, Value(), value(u"true"_s));
         QCOMPARE(wallpaper[u"title"_s].toString(), u"Colore principale preso dallo sfondo"_s);
         QCOMPARE(wallpaper[u"to"_s].toString(), u"sì"_s);
+    }
+
+    // (what the page "Screens" writes in KDE's files)
+    void ofTheScreens()
+    {
+        QCOMPARE(words(u"kwinrc"_s, u"Compositing"_s, u"AllowTearing"_s, Value(), value(u"false"_s))[u"page"_s].toString(), u"kcm_ngscreens"_s);
+        QCOMPARE(words(u"kdeglobals"_s, u"KScreen"_s, u"XwaylandClientsScale"_s, Value(), value(u"false"_s))[u"page"_s].toString(), u"kcm_ngscreens"_s);
+    }
+
+    // (the same effect has corners, on our page, and things of its own, on KDE's)
+    void cornersOfAnEffect()
+    {
+        const auto its = [this](const QString &key) {
+            return words(u"kwinrc"_s, u"Effect-overview"_s, key, Value(), value(u"3"_s));
+        };
+        QCOMPARE(its(u"BorderActivate"_s)[u"page"_s].toString(), u"kcm_ngwindows"_s);
+        QCOMPARE(its(u"GridBorderActivate"_s)[u"title"_s].toString(), u"Angoli e bordi dello schermo"_s);
+        QCOMPARE(its(u"IgnoreMinimized"_s)[u"page"_s].toString(), u"kcm_kwin_effects"_s);
+        QVERIFY(its(u"IgnoreMinimized"_s)[u"title"_s].toString().contains("IgnoreMinimized"_L1));
     }
 
     // nothing a file holds can make an entry pages long, or is turned into something else

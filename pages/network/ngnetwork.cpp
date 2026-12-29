@@ -1209,4 +1209,9 @@ QString NgNetwork::trying() const
     return m_attempt.name;
 }
 
+ComputerParts *NgNetwork::parts() const
+{
+    return ComputerParts::self();
+}
+
 #include "ngnetwork.moc"

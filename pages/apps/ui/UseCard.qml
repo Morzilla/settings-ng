@@ -31,7 +31,7 @@ QQC2.AbstractButton {
     Keys.onReturnPressed: click()
     Keys.onEnterPressed: click()
 
-    Tones { id: look; around: card.page }
+    readonly property var look: card.page.look
 
     background: Rectangle {
         radius: 14

@@ -7,6 +7,7 @@
  */
 
 #include "SettingsBase.h"
+#include "computerparts.h"
 #include "ngcategories.h"
 
 #include <QSet>
@@ -250,9 +251,7 @@ void SettingsBase::initMenuList(MenuItem *parent)
                 infoItem->setCategoryOwner(isCategoryOwner);
                 if (m_mode == SidebarMode::SystemSettings && metaData.pluginId() != QLatin1String("kcm_ngsettingshome")) {
                     infoItem->setWeight(NgCategories::placeOf(metaData).weight);
-                    if (const QString name = NgCategories::nameOf(metaData.pluginId()); !name.isEmpty()) {
-                        infoItem->setName(name);
-                    }
+                    infoItem->fitTo(*ComputerParts::self());
                 }
 
                 if (m_mode == SidebarMode::InfoCenter && metaData.pluginId() == QStringLiteral("kcm_about-distro")) {
@@ -338,7 +337,7 @@ void SettingsBase::loadCurrentView()
 
 void SettingsBase::viewChange(bool state)
 {
-    setCaption(view->moduleView()->activeModuleName(), state);
+    setCaption(view->pageName(), state);
 }
 
 void SettingsBase::slotGeometryChanged()

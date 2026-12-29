@@ -16,5 +16,4 @@ QQC2.Label {
     textFormat: Text.PlainText
     font: Kirigami.Theme.smallFont
     color: look.hint
-    Look { id: look; around: hint }
 }

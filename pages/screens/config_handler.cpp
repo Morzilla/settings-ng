@@ -12,7 +12,6 @@
 #include <cstdint>
 #include <utility>
 
-#include <kscreen/configmonitor.h>
 #include <kscreen/getconfigoperation.h>
 #include <kscreen/output.h>
 
@@ -32,7 +31,8 @@ void ConfigHandler::setConfig(KScreen::ConfigPtr config)
     m_initialConfig = m_config->clone();
     m_initialControl.reset(new ControlConfig(m_initialConfig));
 
-    KScreen::ConfigMonitor::instance()->addConfig(m_config);
+    // Settings NG: what is edited here does not follow the system by itself (KCMKScreen keeps another copy that does): an
+    // answer to the last change would undo the one being made
     m_control.reset(new ControlConfig(config));
 
     m_outputModel = new OutputModel(this);

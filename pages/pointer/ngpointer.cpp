@@ -882,5 +882,10 @@ QVariantMap NgPointer::trouble() const
     return m_trouble;
 }
 
+ComputerParts *NgPointer::parts() const
+{
+    return ComputerParts::self();
+}
+
 #include "moc_ngpointer.cpp"
 #include "ngpointer.moc"

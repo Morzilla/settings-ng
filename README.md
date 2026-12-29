@@ -73,7 +73,7 @@ pages themselves are KDE's own settings modules; Settings NG decides where each 
   in use; a click unfolds the ones that can do it, with what each one does not open, and “Undo”. Below, any other kind of
   file: one types its extension or drops a file, and sees or changes what opens it, for that kind alone. It writes the
   user's `mimeapps.list` as KDE's page does, line by line, so that the rest of the file stays as it is; opening it changes
-  nothing. Phone numbers, maps, calendars and archives stay on KDE's page, listed as "Advanced default apps". See
+  nothing. Phone numbers, maps, calendars and archives stay on KDE's page, listed as "Advanced apps". See
   `pages/apps/`.
 - **Accessibility**: by what is hard (seeing, hearing, typing, pointing, things that move), with what is on at the top and
   a button to turn each off. The enlarged screen, the magnifying glass, the inverted and the corrected colours and the
@@ -90,8 +90,16 @@ pages themselves are KDE's own settings modules; Settings NG decides where each 
   on again), and nothing is started or closed from there.
   Scripts at other moments and the firmware stay on KDE's pages, listed as "Advanced autostart" and "Advanced session".
   See `pages/session/` (`entries.cpp` has the rules, as systemd applies them).
+- **Screens**: drawn to scale and called by a plain name ("Dell 27-inch"), dragged where they stand on the desk or moved with
+  Shift and the arrows; side by side, all the same, or only one, chosen by its picture; for the chosen screen the brightness,
+  the size of texts and windows, the resolution, which way up it stands, how smooth it is and HDR; colour profiles, games,
+  television settings and the rest are folded below. Every change acts at once and can be undone while the page is
+  open, until a screen is plugged in or unplugged or something else changes them. One that could leave you without a picture asks
+  "Can you see well like this?" and goes back by itself after 15 seconds, also if a screen is unplugged meanwhile, or if the
+  program is closed or stops working: a small program of its own (`ng-settings-screens-guard`) sees to it. See `pages/screens/`.
 - **Devices & volumes**: where the sound goes, what hears you, how loud each app is, and the system sounds: whether there
-  are any, which ones, and a button to hear them. Ports and profiles stay on KDE's page, listed as "Advanced audio"; new
+  are any, which ones, and a button to hear them. Plugs, profiles, left and right and a test are folded under each device; an
+  app can be moved to another one from its line. The names of the devices stay on KDE's page, listed as "Advanced audio"; new
   sounds are installed from "System sound themes". See `pages/sound/`.
 - **Date & time**: the clock, the city whose hour it shows and when the clocks go forward or back; whether the time is set by
   itself, and if not the date and the hour typed by hand, with how far the clock goes said before it is done (a step of more
@@ -100,7 +108,20 @@ pages themselves are KDE's own settings modules; Settings NG decides where each 
   Every change goes through systemd's service (`org.freedesktop.timedate1`), which asks for the password; if that is not
   given nothing changes and what was typed stays. The way dates are written and the other cities of the panel's clock
   are only shown, with where they are changed: programs follow the region, and Plasma keeps the panel's settings in
-  memory. The map of the time zones stays on KDE's page, listed as "Advanced date and time". See `pages/clock/`.
+  memory. The map of the time zones stays on KDE's page, listed as "Advanced clock". See `pages/clock/`.
+- **Using windows**: one click or two to open things, with a folder to try it on; what a window does when it is brought to
+  an edge or double clicked on its title, where new ones open, and how one chooses the one to type in; the desktops as
+  small screens, to add, name and remove (KWin says where the windows go; one that comes back with "Undo" is a new one for
+  it, so tiles arranged by hand on it and window rules that name it are not kept); a drawing of the screen to choose what
+  each corner and edge does; the lists of Alt+Tab as pictures, with KDE's own sample to try them, and whether minimised
+  windows and those of the other desktops are in them; the speed of the animations, windows that wobble, darker ones
+  behind, the blur behind the glass. The blur is one switch whatever does it: KDE's effect or one made from it (Better
+  Blur DX, Better Blur, Glass, any other with "blur" in its name). It is on when any of them is; it turns off the one at
+  work and brings back the one that was on last, and never leaves two of them on. Everything acts at once and has its
+  undo, one key at a time; a desktop is asked of KWin, never written in its file. Their order is changed by dragging them
+  in KWin's own view, whose keys are shown: there is no way to do it from outside. The rest stays on KDE's pages, linked
+  at the foot: "Advanced windows", "Advanced desktops", "Advanced corners", "Advanced Alt+Tab", "All the effects", the
+  rules, the scripts, the activities, the shortcuts and "Clicks and scrolling". See `pages/windows/`.
 - **Sidebar**: each category is a row with a coloured icon; only the open one shows its pages.
 - **Shorter names** for some pages (Screens, Devices & volumes, Language & region…).
 

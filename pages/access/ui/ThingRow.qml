@@ -92,7 +92,7 @@ ColumnLayout {
         visible: children.length > 0 && thing.open && thing.barred !== "locked" && thing.barred !== "missing"
         Layout.fillWidth: true
         // (under the name, not under the glyph: unless there is little room)
-        Layout.leftMargin: thing.page.narrow ? 0 : 50
+        Layout.leftMargin: thing.page.tight ? 0 : 50
         spacing: 10
     }
 }

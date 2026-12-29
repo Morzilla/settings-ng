@@ -15,12 +15,15 @@ ItemDelegate {
     property bool selected: delegate.highlighted || delegate.pressed
     property bool isSearching: false
     property real leadingPadding: 0
+    // Settings NG: a page for those who want more (a lighter row)
+    property bool advanced: false
     required property bool showDefaultIndicator
     required property QtObject /*QAction*/ auxiliaryAction
 
     width: ListView.view?.width ?? 0
 
     Accessible.name: text
+    Accessible.description: advanced ? (Qt.locale().name.startsWith("it") ? "Pagina avanzata" : "Advanced page") : ""
     Accessible.onPressAction: clicked()
 
     contentItem: RowLayout {
@@ -33,6 +36,7 @@ ItemDelegate {
             icon: icon.fromControlsIcon(delegate.icon)
             title: delegate.text
             selected: delegate.selected
+            opacity: delegate.advanced && !delegate.selected ? 0.8 : 1
         }
 
         Kirigami.Badge {

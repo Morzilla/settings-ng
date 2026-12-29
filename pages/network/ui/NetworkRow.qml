@@ -111,7 +111,6 @@ Rectangle {
     border.color: open ? look.cardEdge : "transparent"
     opacity: gone ? 0.6 : 1
 
-    Look { id: look; around: row }
 
     ColumnLayout {
         id: column
@@ -159,7 +158,7 @@ Rectangle {
                     font: Kirigami.Theme.smallFont
                     color: row.connecting || row.connected ? look.accent : look.hint
                 }
-                QQC2.BusyIndicator { visible: row.trying; implicitWidth: 20; implicitHeight: 20 }
+                Busy { turning: row.trying; size: 20 }
                 QQC2.Button {
                     // (open, the row has its own beside the password)
                     visible: row.trying && !row.open
