@@ -99,6 +99,11 @@ void KWinKeyboard::ask()
             list.beginStructure();
             list >> one.code >> one.label >> one.name;
             list.endStructure();
+            // (no layout set anywhere, neither in Plasma nor for the computer: KWin leaves the choice to xkbcommon, which
+            // takes this one, and has no code to tell)
+            if (one.code.isEmpty()) {
+                one.code = u"us"_s;
+            }
             layouts.append(one);
         }
         list.endArray();

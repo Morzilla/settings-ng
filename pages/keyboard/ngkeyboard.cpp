@@ -216,7 +216,8 @@ QList<Unit> NgKeyboard::computers() const
     QList<Unit> units;
     for (qsizetype i = 0; i < now.size(); ++i) {
         Unit unit{now[i].code, {}, now[i].label};
-        const QString likely = told.value(i).layout == now[i].code ? told[i].variant : QString();
+        const Unit same = told.value(i); // (KWin may have more of them)
+        const QString likely = same.layout == now[i].code ? same.variant : QString();
         unit.variant = NgLayouts::variantOf(NgLayouts::layouts(), now[i].code, now[i].name, likely);
         units.append(unit);
     }
