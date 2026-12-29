@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: CC0-1.0
-%global commit      7eb3c96b27d43981564bff5b8aa5561a535faf23
+%global commit      c8ee51e77ac12f15e098bd37edfd4fcbcdf9d6eb
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
-%global snapdate    202612220015
+%global snapdate    202612291808
 # snapdate: date and time of the commit (YYYYMMDDHHMM), so that two snapshots of one day sort in order
 
 # Settings NG is a program of its own (ng-settings), beside the system's System Settings, which it leaves as it is.
@@ -169,5 +169,12 @@ rm -f %{buildroot}%{_datadir}/applications/kcm_ng*.desktop
 %{_userunitdir}/ng-settings-history.service
 
 %changelog
+* Tue Dec 29 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.8.4^202612291808gitc8ee51e-1
+- New pages: Screens, drawn to scale with a way back, and Using windows, with desktops, corners and Alt+Tab
+- Sound: plugs, profiles, balance and a test under each device
+- Pages open sooner, and a click is answered at once
+- Desktop computers: no page speaks of a battery, touchpad or Wi-Fi that is not there
+- Keyboard: no crash where no layout is set anywhere
+
 * Tue Dec 22 2026 Morzilla <3956663+Morzilla@users.noreply.github.com> - 6.8.4^202612220015git7eb3c96-1
 - First package
