@@ -242,7 +242,7 @@ void ModuleView::cover(const QString &title)
         focused->clearFocus();
     }
     d->mStandIn->setPage(title, headerHeight());
-    d->mStandIn->setGeometry(rect());
+    d->mStandIn->setGeometry(rect().marginsRemoved(layout()->contentsMargins()));
     d->mStandIn->show();
     d->mStandIn->raise();
     d->mBody->hide();
@@ -286,7 +286,7 @@ StandIn *ModuleView::standIn() const
 void ModuleView::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
-    d->mStandIn->setGeometry(rect());
+    d->mStandIn->setGeometry(rect().marginsRemoved(layout()->contentsMargins()));
 }
 
 ModuleView::~ModuleView()
@@ -729,6 +729,15 @@ void ModuleView::setHeaderHeight(qreal height)
     }
 
     d->mCustomHeader->setMinimumHeight(height);
+}
+
+void ModuleView::setTopInset(int inset)
+{
+    if (layout()->contentsMargins().top() == inset) {
+        return;
+    }
+    layout()->setContentsMargins(0, inset, 0, 0);
+    d->mStandIn->setGeometry(rect().marginsRemoved(layout()->contentsMargins()));
 }
 
 qreal ModuleView::headerHeight() const

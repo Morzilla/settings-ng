@@ -123,6 +123,8 @@ public:
 
     qreal headerHeight() const;
     void setHeaderHeight(qreal height);
+    // Settings NG: how far down the page starts: as much as the sidebar's content does
+    void setTopInset(int inset);
 
     void setActiveModule(const QString &pluginId);
 

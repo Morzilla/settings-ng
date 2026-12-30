@@ -881,6 +881,14 @@ void SidebarMode::initWidget()
         }
     });
 
+    // Settings NG: a theme can set the sidebar's content in from the top (Breeze NG's panels in relief do, by 6 px). The
+    // page beside it comes down by as much, or the line under its title and the one under the search are not one line
+    const auto levelPage = [this, item] {
+        d->moduleView->setTopInset(qMax(0, qRound(item->y())));
+    };
+    connect(item, &QQuickItem::yChanged, d->moduleView, levelPage);
+    levelPage();
+
     d->quickWidget->installEventFilter(this);
 
     d->mainLayout->addWidget(d->quickWidget);
